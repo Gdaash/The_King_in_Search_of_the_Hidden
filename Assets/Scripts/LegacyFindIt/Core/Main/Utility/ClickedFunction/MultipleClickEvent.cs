@@ -1,4 +1,5 @@
-﻿using System;
+using Input = GameFoundation.InputSupport.PlayerInput;
+using System;
 using System.Collections;
 using DeskCat.FindIt.Scripts.Core.Model;
 using UnityEngine;

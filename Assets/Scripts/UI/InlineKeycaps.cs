@@ -7,24 +7,46 @@ using UnityEngine.UI;
 namespace GameFoundation.UI
 {
     // Key references keep their place in the text flow; artwork follows the rendered glyphs.
+    [DefaultExecutionOrder(700)]
     public sealed class InlineKeycaps : MonoBehaviour
     {
         private TMP_Text text;
         private string previousText;
         private Vector2 previousSize;
+        private string previousScheme;
+        private string source, rendered, renderedScheme;
+        private int previousVisible;
+        public string Source => text != null && text.text == rendered ? source : text?.text;
+        public static bool HasTokens(string value) => value != null && (value.Contains("{key:") || value.Contains("{control:"));
         private readonly List<Image> keys = new();
         public static void SetText(TMP_Text target, string value)
         {
             var view = target.GetComponent<InlineKeycaps>() ?? target.gameObject.AddComponent<InlineKeycaps>();
             view.text = target;
-            target.text = Regex.Replace(value, @"\{key:([A-Za-z0-9]+)\}",
-                "<link=\"key:$1\"><nobr><color=#00000000> $1 </color></nobr></link>");
+            if (view.source == value && target.text == view.rendered && view.renderedScheme == GameFoundation.InputSupport.ControllerGlyphs.Scheme) return;
+            view.source = value ?? "";
+            view.Render();
+        }
+
+        private void Render()
+        {
+            renderedScheme = GameFoundation.InputSupport.ControllerGlyphs.Scheme;
+            rendered = Regex.Replace(source, @"\{(key|control):([A-Za-z0-9]+)\}", match => {
+                string label = GameFoundation.InputSupport.ControllerGlyphs.Resolve(match.Groups[1].Value, match.Groups[2].Value);
+                return "<link=\"key:" + label + "\"><nobr><color=#00000000> " + label + " </color></nobr></link>";
+            });
+            text.text = rendered;
         }
 
         private void LateUpdate()
         {
             if (text == null) return;
-            if (previousText == text.text && previousSize == text.rectTransform.rect.size && !text.havePropertiesChanged) return;
+            string scheme = GameFoundation.InputSupport.ControllerGlyphs.Scheme;
+            if (text.text != rendered) { source = text.text; Render(); }
+            else if (renderedScheme != scheme) Render();
+            if (previousText == text.text && previousSize == text.rectTransform.rect.size && previousScheme == scheme && previousVisible == text.maxVisibleCharacters && !text.havePropertiesChanged) return;
+            previousVisible = text.maxVisibleCharacters;
+            previousScheme = scheme;
             previousText = text.text;
             previousSize = text.rectTransform.rect.size;
             text.ForceMeshUpdate();
@@ -34,6 +56,7 @@ namespace GameFoundation.UI
                 var link = text.textInfo.linkInfo[i];
                 string id = link.GetLinkID();
                 if (!id.StartsWith("key:")) continue;
+                if (link.linkTextfirstCharacterIndex + link.linkTextLength > text.maxVisibleCharacters) continue;
                 var first = text.textInfo.characterInfo[link.linkTextfirstCharacterIndex];
                 var last = text.textInfo.characterInfo[link.linkTextfirstCharacterIndex + link.linkTextLength - 1];
                 if (used == keys.Count)

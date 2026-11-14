@@ -1,3 +1,4 @@
+using Input = GameFoundation.InputSupport.PlayerInput;
 using System.Collections.Generic;
 using GameFoundation.Base;
 using TMPro;

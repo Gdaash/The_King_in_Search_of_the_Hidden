@@ -8,6 +8,7 @@ using System.Collections;
 public class TooltipManager : MonoBehaviour
 {
     public static TooltipManager Instance;
+    private const float ExtraLineSpacingPercent = 20f;
 
     [SerializeField] private Text tooltipText; // Ссылка на текст внутри префаба
     [SerializeField] private TMP_FontAsset tooltipFont;
@@ -50,6 +51,7 @@ public class TooltipManager : MonoBehaviour
             tooltipText.fontSize = Mathf.Max(1, Mathf.RoundToInt(tooltipText.fontSize * _textRect.localScale.x));
             _textRect.localScale = Vector3.one;
             tooltipText.resizeTextForBestFit = false;
+            tooltipText.lineSpacing = 1f + ExtraLineSpacingPercent / 100f;
             tooltipText.horizontalOverflow = HorizontalWrapMode.Wrap;
             tooltipText.verticalOverflow = VerticalWrapMode.Overflow;
             tooltipText.raycastTarget = false;
@@ -57,7 +59,11 @@ public class TooltipManager : MonoBehaviour
             {
                 QuestReadingText.Ensure(tooltipText, tooltipFont);
                 readingText = tooltipText.GetComponent<QuestReadingText>();
-                if (readingText != null) readingText.Display.wordSpacing = wordSpacing;
+                if (readingText != null)
+                {
+                    readingText.Display.wordSpacing = wordSpacing;
+                    readingText.Display.lineSpacing = ExtraLineSpacingPercent;
+                }
             }
         }
 
@@ -66,6 +72,7 @@ public class TooltipManager : MonoBehaviour
         _canvasGroup.blocksRaycasts = false;
     }
 
+    private string inputScheme;
     private void Update()
     {
         // Если тултип активен, обновляем его положение вслед за целью
@@ -73,6 +80,8 @@ public class TooltipManager : MonoBehaviour
         {
             string language=GameFoundation.Localization.LocalizationService.Instance?.Language;
             if(language!=_displayedLanguage&&tooltipText!=null){_displayedLanguage=language;tooltipText.text=GameFoundation.Localization.GameText.Get(_sourceText) + _priceSuffix;ResizeToText();}
+            string scheme = GameFoundation.InputSupport.ControllerGlyphs.Scheme;
+            if (scheme != inputScheme) { inputScheme = scheme; readingText?.Refresh(); ResizeToText(); }
             UpdatePosition();
         }
     }
@@ -80,13 +89,14 @@ public class TooltipManager : MonoBehaviour
     private void OnDestroy() { if (Instance == this) Instance = null; }
 
     public void Show(string description, RectTransform target, bool alwaysBelow = false, Sprite priceIcon = null, int price = 0, bool priceAffordable = true,
-        Sprite secondPriceIcon = null, int secondPrice = 0, bool secondPriceAffordable = true)
+        Sprite secondPriceIcon = null, int secondPrice = 0, bool secondPriceAffordable = true, bool aboveTargetCanvas = false, TMP_SpriteAsset inlineIcons = null)
     {
+        if (readingText != null) readingText.Display.spriteAsset = inlineIcons;
         _currentTarget = target;
         _alwaysBelow = alwaysBelow;
         _priceSuffix = priceIcon == null ? string.Empty :
             $"  <color=#{(priceAffordable ? "8CD97A" : "FC7D80")}>{price}</color>";
-        if (priceIcon != null)
+        if (priceIcon != null || aboveTargetCanvas)
         {
             if (_priceCanvas == null && !TryGetComponent(out _priceCanvas))
                 _priceCanvas = gameObject.AddComponent<Canvas>();
@@ -120,7 +130,7 @@ public class TooltipManager : MonoBehaviour
         if (tooltipText != null)
         {
             _sourceText=GameFoundation.Localization.GameText.Source(description);
-            tooltipText.supportRichText = _originalRichText || priceIcon != null;
+            tooltipText.supportRichText = _originalRichText || priceIcon != null || inlineIcons != null;
             _displayedLanguage=GameFoundation.Localization.LocalizationService.Instance?.Language;
             tooltipText.text = GameFoundation.Localization.GameText.Get(_sourceText) + _priceSuffix;
             ResizeToText();

@@ -115,6 +115,19 @@ public sealed class DangerLevelNotificationView : MonoBehaviour
         Destroy(gameObject);
     }
 
+    public IEnumerator PlayWeaponDisabled(string message)
+    {
+        if (skullContainer != null) skullContainer.gameObject.SetActive(false);
+        if (titleText != null)
+        {
+            titleText.text = message;
+            titleText.enableAutoSizing = true;
+            titleText.fontSizeMin = 18;
+        }
+        gameObject.SetActive(true);
+        yield return Animate();
+    }
+
     public IEnumerator PlayAllyDeath(Sprite icon, Func<DangerLevelNotificationView> lowerNotice)
     {
         notificationBelow = lowerNotice;

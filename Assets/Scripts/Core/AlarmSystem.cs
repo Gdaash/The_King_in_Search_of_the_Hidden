@@ -331,6 +331,10 @@ public partial class AlarmSystem : MonoBehaviour
 
     private void OnDisable()
     {
+        if (weaponWarning != null) StopCoroutine(weaponWarning);
+        weaponWarning = null;
+        pendingLightNotice = lastLightNotice = null;
+        if (activeWeaponWarning != null) Destroy(activeWeaponWarning.gameObject);
         passiveAlarmElapsed = 0f;
         StopDirectedWaves();
         alarmRevision++;
@@ -502,9 +506,57 @@ public partial class AlarmSystem : MonoBehaviour
         allyDeathNotificationRoutine = null;
     }
 
+    private Coroutine weaponWarning;
+    private DangerLevelNotificationView activeWeaponWarning;
+    private Action pendingLightNotice;
+    private Action lastLightNotice;
+    private bool firstWaveWeaponChecked;
+
+    private void CheckFirstWaveWeapon()
+    {
+        if (WaveNumber != 1 || firstWaveWeaponChecked) return;
+        firstWaveWeaponChecked = true;
+        var tower = GameFoundation.MetaProgression.PortalTowerProgression.Instance;
+        if (tower == null || !tower.WeaponsAvailable ||
+            tower.ActiveWeapon != GameFoundation.MetaProgression.PortalTowerBalance.Weapon.None ||
+            GameFoundation.MetaProgression.FirstRunLightTutorial.SuppressesWeaponWarning ||
+            dangerLevelNotificationPrefab == null) return;
+        if (_energyLightNotification != null)
+        {
+            _energyLightNotification.gameObject.SetActive(false);
+            Destroy(_energyLightNotification.gameObject);
+            _energyLightNotification = null;
+            pendingLightNotice = lastLightNotice;
+        }
+        weaponWarning = StartCoroutine(PlayWeaponWarning());
+    }
+
+    private IEnumerator PlayWeaponWarning()
+    {
+        var parent = _canvas != null ? _canvas.transform : transform.parent;
+        var notice = activeWeaponWarning = Instantiate(dangerLevelNotificationPrefab, parent, false);
+        notice.name = "Portal weapon disabled notification";
+        var energyBar = FindAnyObjectByType<GameFoundation.MetaProgression.PortalTowerExperienceBar>();
+        if (energyBar != null) notice.FollowBar((RectTransform)energyBar.transform, true, energyBar.TopCrystal);
+        GameAudioController.PlayUI(GameAudioCue.Danger);
+        yield return notice.PlayWeaponDisabled(GameFoundation.Localization.GameText.Get("Внимание: оружие башни-портала отключено"));
+        if (notice != null) Destroy(notice.gameObject);
+        activeWeaponWarning = null;
+        weaponWarning = null;
+        var next = pendingLightNotice;
+        pendingLightNotice = null;
+        next?.Invoke();
+    }
+
     public void ShowEnergyLightNotification(int change, int lightCount, Sprite crystalIcon, RectTransform bar, RectTransform crystal)
     {
         if (change == 0 || dangerLevelNotificationPrefab == null || !isActiveAndEnabled) return;
+        lastLightNotice = () => ShowEnergyLightNotification(change, lightCount, crystalIcon, bar, crystal);
+        if (weaponWarning != null)
+        {
+            pendingLightNotice = lastLightNotice;
+            return;
+        }
         if (_energyLightNotification != null)
         {
             _energyLightNotification.gameObject.SetActive(false);

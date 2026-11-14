@@ -7,12 +7,41 @@ namespace GameFoundation.UI
     [DefaultExecutionOrder(1000)]
     public sealed class PopupMotion : MonoBehaviour
     {
-        private static readonly System.Collections.Generic.HashSet<PopupMotion> openPopups = new();
+        private static readonly System.Collections.Generic.List<PopupMotion> openPopups = new();
+        private static int escapeFrame = -1;
         public static bool AnyOpen => openPopups.Count > 0;
         public static event Action AllClosed;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        private static void ResetOpenPopups() { openPopups.Clear(); AllClosed = null; }
+        private static void ResetOpenPopups() { openPopups.Clear(); AllClosed = null; escapeFrame = -1; }
+
+        internal static bool ConsumeEscape()
+        {
+            if (escapeFrame == Time.frameCount) return true;
+            if (!AnyOpen) return false;
+            escapeFrame = Time.frameCount;
+            var popup = openPopups[openPopups.Count - 1];
+            if (popup.closing) return true;
+            var root = popup.transform.parent;
+            if (root.TryGetComponent<GameFoundation.Base.BuildingConstructionConfirmation>(out var construction))
+            {
+                construction.Cancel();
+                return true;
+            }
+            Button close = null;
+            foreach (var button in root.GetComponentsInChildren<Button>())
+            {
+                if (!button.isActiveAndEnabled) continue;
+                if (button.GetComponent<PopupClosePlacement>() != null || button.name == "Close")
+                {
+                    close = button;
+                    break;
+                }
+                if (button.name == "Cancel" || button.name == "Cancel Button") close = button;
+            }
+            if (close != null && close.IsInteractable()) close.onClick.Invoke();
+            return true;
+        }
         [SerializeField] private float moveTime = .25f;
         [SerializeField] private float settleTime = .1f;
         [SerializeField] private float closeTime = .25f;
@@ -82,12 +111,13 @@ namespace GameFoundation.UI
 
         private void Open(RectTransform target, Graphic shade, CanvasGroup shadeGroup)
         {
+            openPopups.Remove(this);
             openPopups.Add(this);
             Restore();
             window = target;
             fit = target.GetComponent<CanvasWindowFit>();
-            if (fit == null && target.GetComponentInParent<Canvas>() is Canvas canvas)
-                CanvasWindowFit.CenterVertically(target, canvas.rootCanvas.transform as RectTransform);
+            if (fit == null) fit = target.gameObject.AddComponent<CanvasWindowFit>();
+            if (fit.enabled) fit.Fit();
             if (!target.TryGetComponent(out group)) group = target.gameObject.AddComponent<CanvasGroup>();
             dimmer = shadeGroup;
             backdrop = shade;

@@ -134,6 +134,7 @@ public partial class AlarmSystem
             editorCountdownAdditions.Clear();
 #endif
             WaveChanged?.Invoke();
+            CheckFirstWaveWeapon();
             // A group appears together. Small batches only distribute initialization over frames.
             int ordinal = 0;
             foreach (var unit in composition.units)

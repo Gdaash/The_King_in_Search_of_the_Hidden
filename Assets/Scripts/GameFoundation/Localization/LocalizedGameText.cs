@@ -16,12 +16,12 @@ namespace GameFoundation.Localization
         void LateUpdate()
         {
             if(!tmp&&!legacy)return;
-            string current=tmp?tmp.text:legacy.text;
+            string current=tmp?(tmp.GetComponent<GameFoundation.UI.InlineKeycaps>()?.Source ?? tmp.text):legacy.text;
             var service=LocalizationService.Instance;if(!service)return;
             if(!initialized||current!=rendered){source=GameText.Source(current);initialized=true;}
             if(current==rendered&&language==service.Language)return;
             language=service.Language;rendered=GameText.Get(source);
-            if(current!=rendered){if(tmp)tmp.text=rendered;else legacy.text=rendered;}
+            if(current!=rendered){if(tmp){if(GameFoundation.UI.InlineKeycaps.HasTokens(rendered))GameFoundation.UI.InlineKeycaps.SetText(tmp,rendered);else tmp.text=rendered;}else legacy.text=rendered;}
         }
     }
 }

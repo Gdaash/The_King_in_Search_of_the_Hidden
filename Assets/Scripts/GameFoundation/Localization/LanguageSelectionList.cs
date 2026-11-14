@@ -65,6 +65,7 @@ namespace GameFoundation.Localization
         public void ApplyLayout(int languageCount)
         {
             float rows=Mathf.Ceil(languageCount/2f);container.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical,rows*68-16);
+            if (!firstLaunch && GetComponent<GameFoundation.Settings.SettingsControlsView>() is var controls && controls != null) { controls.ApplyLayout(); return; }
             float extra=Mathf.Max(0,rows-1)*68;
             if(firstLaunch && window!=null)window.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical,160+extra);
             if(firstLaunch)

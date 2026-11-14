@@ -18,6 +18,13 @@ public class ClickRequester : ResourceRequester
     protected override void Update()
     {
         base.Update(); 
+        if (GameFoundation.InputSupport.ControllerInput.Active &&
+            GameFoundation.InputSupport.PlayerInput.GetMouseButtonDown(0) &&
+            !GameFoundation.UI.PopupMotion.AnyOpen && !GameFoundation.MetaProgression.FirstRunLightTutorial.BlocksInput &&
+            Camera.main != null && TryGetComponent<Collider2D>(out var hit) &&
+            hit.OverlapPoint(Camera.main.ScreenToWorldPoint(GameFoundation.InputSupport.PlayerInput.mousePosition)) &&
+            (UnityEngine.EventSystems.EventSystem.current == null || !UnityEngine.EventSystems.EventSystem.current.IsPointerOverGameObject()))
+            OnMouseDown();
 
         // Если здание активно, не в процессе производства, НЕ ПЕРЕПОЛНЕНО и пришло время клика
         if (gameObject.activeInHierarchy && !_isProcessing && !IsStorageFull() && Time.time >= _nextAutoClickTime)

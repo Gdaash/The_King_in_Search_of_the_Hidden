@@ -1,3 +1,4 @@
+using Input = GameFoundation.InputSupport.PlayerInput;
 using GameFoundation.MetaProgression;
 using UnityEngine;
 

@@ -1,3 +1,4 @@
+using Input = GameFoundation.InputSupport.PlayerInput;
 using System.Collections.Generic;
 using GameFoundation.Localization;
 using GameFoundation.Quests;
@@ -18,12 +19,14 @@ namespace GameFoundation.MetaProgression
         [SerializeField] private GameObject firstHexForest;
         [SerializeField, Min(0)] private float lightIntroDelay = .6f;
         public static bool BlocksInput { get; private set; }
+        internal static bool SuppressesWeaponWarning => BlocksInput || (active != null && active.weaponLessonPending);
         public static bool AllowsLightDrag { get; private set; }
         public static bool AllowsLightActivation => active != null && active.step == Step.Activate;
         public static bool AllowsMilitaryToggle { get; private set; }
         private static FirstRunLightTutorial active;
         enum Step { Inactive, Activate, Scout, Opening, Drag, Workers, Supplies, EmergencyReturn, Complete, Mining, Carriers, Delivery, LegacyCrystalIntro, FoodWarning, Activating, Military, MilitaryIntro, EnergyCrystalIntro, WeaponIntro, WeaponOn, WeaponReady, AlarmIntro, IncomingWave, AlarmSettling, FirstHarvest, EnergyDepleted, SecondBeam, SecondBeamLost }
         private Step step;
+        private string instructionSource, instructionScheme;
         public static bool WaitsForLightExplanation => active != null &&
             (active.step == Step.Activate || active.step == Step.Activating || active.step == Step.Scout);
         private Vector2 firstHex;
@@ -160,6 +163,9 @@ namespace GameFoundation.MetaProgression
 
         private void LateUpdate()
         {
+            if (window.activeInHierarchy && instructionSource != null &&
+                instructionScheme != GameFoundation.InputSupport.ControllerGlyphs.Scheme)
+                RefreshInstruction();
             if ((!energyCrystalPending && !weaponLessonPending && !energyDepletedPending && !secondBeamPending && !secondBeamLostPending) ||
                 BlocksInput || lights.Escaped ||
                 PortalTowerProgression.IsChoosingUpgrade || WorldEscapeController.ResultsActive || PortalCloudTransition.IsLoading ||
@@ -342,8 +348,17 @@ namespace GameFoundation.MetaProgression
         private void Show(string text)
         {
             continueHint.SetActive(false);nextButton.gameObject.SetActive(false);
-            GameFoundation.UI.InlineKeycaps.SetText(instruction, GameText.Get(text));
+            instructionSource = text;
+            RefreshInstruction();
             window.SetActive(true);
+        }
+        private void RefreshInstruction()
+        {
+            instructionScheme = GameFoundation.InputSupport.ControllerGlyphs.Scheme;
+            string displayed = GameText.Get(instructionSource);
+            if (GameFoundation.InputSupport.ControllerInput.Active)
+                displayed = System.Text.RegularExpressions.Regex.Replace(displayed, "<size=64><sprite=0></size>", step == Step.Military ? "{control:Context}" : step == Step.Drag ? "{control:Drag}" : "{control:Confirm}");
+            GameFoundation.UI.InlineKeycaps.SetText(instruction, displayed);
         }
         private void ShowNext()
         {
@@ -560,15 +575,18 @@ namespace GameFoundation.MetaProgression
             var label = labelRoot.GetComponent<TextMeshProUGUI>();label.font = instruction.font;label.fontSize = 24;label.alignment = TextAlignmentOptions.Center;label.color = new Color(.95f,.91f,.76f);label.raycastTarget = false;
             var lr = label.rectTransform;lr.anchorMin = Vector2.zero;lr.anchorMax = Vector2.one;lr.offsetMin = new Vector2(20,8);lr.offsetMax = new Vector2(-20,-8);
             var group = root.GetComponent<CanvasGroup>();group.blocksRaycasts = false;group.interactable = false;
-            float started = Time.unscaledTime;float dismissed = -1;string previousLanguage = null;
+            float started = Time.unscaledTime;float dismissed = -1;string previousLanguage = null, previousScheme = null;
             while (root != null && lights != null && !lights.Escaped)
             {
                 string language = LocalizationService.Instance?.Language;
-                if (previousLanguage != language || string.IsNullOrEmpty(label.text))
+                string scheme = GameFoundation.InputSupport.ControllerGlyphs.Scheme;
+                if (previousLanguage != language || previousScheme != scheme || string.IsNullOrEmpty(label.text))
                 {
                     previousLanguage = language;
+                    previousScheme = scheme;
                     const string key = "world.tutorial.camera_hint";string format = LocalizationService.Instance?.Get(key);
                     GameFoundation.UI.InlineKeycaps.SetText(label, string.Format(string.IsNullOrEmpty(format) || format == key ? "Перемещать камеру: {0}" : format, "{key:W} {key:A} {key:S} {key:D}"));
+                    if (GameFoundation.InputSupport.ControllerInput.Active) label.text = GameFoundation.InputSupport.ControllerGlyphs.Format(GameFoundation.InputSupport.ControllerPrompts.Camera);
                     rect.sizeDelta = new Vector2(Mathf.Ceil(label.GetPreferredValues(label.text).x) + 48, 56);
                 }
                 bool blocked = BlocksInput || PortalTowerProgression.IsChoosingUpgrade;

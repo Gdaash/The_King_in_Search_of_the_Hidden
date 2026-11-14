@@ -1,3 +1,4 @@
+using Input = GameFoundation.InputSupport.PlayerInput;
 using UnityEngine;
 
 public class BuildingPlacer : MonoBehaviour

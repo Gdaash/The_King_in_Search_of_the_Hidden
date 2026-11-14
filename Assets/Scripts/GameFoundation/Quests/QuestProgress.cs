@@ -143,7 +143,7 @@ namespace GameFoundation.Quests
                 if (quest != null && quest.opportunisticTutorial && quest.parallelQuest == parallel && IsAccepted(quest) && !IsClaimed(quest) && !IsFailed(quest)) return quest;
             foreach (var quest in catalog.quests)
             {
-                if (quest == null || quest.opportunisticTutorial || quest.parallelQuest != parallel || IsFailed(quest)) continue;
+                if (quest == null || RoyalTributeService.IsRoyal(quest) || quest.opportunisticTutorial || quest.parallelQuest != parallel || IsFailed(quest)) continue;
                 if (!IsClaimed(quest))
                 {
                     if (parallel && !IsAccepted(quest)) continue;

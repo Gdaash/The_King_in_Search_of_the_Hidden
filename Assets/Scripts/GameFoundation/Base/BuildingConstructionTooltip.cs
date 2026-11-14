@@ -1,4 +1,5 @@
-﻿using UnityEngine;
+using Input = GameFoundation.InputSupport.PlayerInput;
+using UnityEngine;
 using UnityEngine.UI;
 
 namespace GameFoundation.Base

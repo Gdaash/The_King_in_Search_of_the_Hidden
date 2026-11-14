@@ -1,3 +1,4 @@
+using Input = GameFoundation.InputSupport.PlayerInput;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -20,7 +21,9 @@ namespace GameFoundation.Settings
             // The popup is inactive while closed, so its launcher owns the opening shortcut.
             if (!GameFoundation.Base.BuildingConstructionEffect.BlocksInput && Input.GetKeyDown(KeyCode.Escape) && (!menu || !menu.gameObject.activeInHierarchy && menu.ClosedFrame != Time.frameCount) &&
                 !GameFoundation.MetaProgression.PortalCloudTransition.IsLoading)
-                Open();
+            {
+                if (!GameFoundation.UI.PopupMotion.ConsumeEscape()) Open();
+            }
         }
         public void Open()
         {

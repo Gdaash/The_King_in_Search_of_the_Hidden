@@ -1,3 +1,4 @@
+using Input = GameFoundation.InputSupport.PlayerInput;
 using System;
 using System.Collections.Generic;
 using UnityEngine;
@@ -189,7 +190,7 @@ namespace GameFoundation.MetaProgression
                 const string key = "world.lights.manual_mode_hint";
                 string hint = GameFoundation.Localization.LocalizationService.Instance?.Get(key);
                 if (string.IsNullOrEmpty(hint) || hint == key)
-                    hint = GameFoundation.Localization.GameText.Get("Автоповтор выключен. ЛКМ по гексу с лучом запускает работу.");
+                    hint = GameFoundation.Localization.GameText.Get("Автоповтор выключен. Нажми {control:Confirm} на гекс с лучом, чтобы запустить работу.");
                 GameFoundation.UI.GameNotifications.Post(hint);
             }
             for (int i = 0; i < lights.Length; i++)

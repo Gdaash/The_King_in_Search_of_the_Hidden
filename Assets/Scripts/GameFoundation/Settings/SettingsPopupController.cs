@@ -135,6 +135,7 @@ namespace GameFoundation.Settings
             resolutionLabel.raycastTarget = false;
             resolutionDropdown.onValueChanged.AddListener(SelectResolution);
             PositionResolutionRow(((RectTransform)fullscreenToggle.transform).anchoredPosition.y - 60);
+            GetComponent<SettingsControlsView>()?.RegisterGeneral(resolutionRow.gameObject);
         }
 
         public void PositionResolutionRow(float y)

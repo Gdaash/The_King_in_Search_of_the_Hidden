@@ -17,14 +17,15 @@ namespace GameFoundation.Base
         private bool hovering;
         private string shown;
         private string actionDetail;
+        private TMPro.TMP_SpriteAsset inlineIcons;
         private string reasonText;
         private static BaseDisabledButtonHint owner;
 
-        public static void Set(Button button, Reason reason, string actionDetail = null, string reasonText = null)
+        public static void Set(Button button, Reason reason, string actionDetail = null, string reasonText = null, TMPro.TMP_SpriteAsset inlineIcons = null)
         {
             if (button == null) return;
             var hint = button.GetComponent<BaseDisabledButtonHint>() ?? button.gameObject.AddComponent<BaseDisabledButtonHint>();
-            hint.button = button; hint.reason = reason; hint.actionDetail = actionDetail; hint.reasonText = reasonText;
+            hint.button = button; hint.reason = reason; hint.actionDetail = actionDetail; hint.reasonText = reasonText; hint.inlineIcons = inlineIcons;
         }
         public void OnPointerEnter(PointerEventData _) { hovering = true; Refresh(); }
         public void OnPointerExit(PointerEventData _) { hovering = false; Hide(); }
@@ -43,7 +44,7 @@ namespace GameFoundation.Base
             if (TooltipManager.Instance == null) return;
             if (shown == text && owner == this) return;
             BuildingConstructionTooltip.Instance?.Hide();
-            TooltipManager.Instance.Show(text, (RectTransform)transform, true);
+            TooltipManager.Instance.Show(text, (RectTransform)transform, true, aboveTargetCanvas: true, inlineIcons: inlineIcons);
             owner = this; shown = text;
         }
         private void Hide()

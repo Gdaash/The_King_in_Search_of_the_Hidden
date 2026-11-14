@@ -1,4 +1,5 @@
-﻿using UnityEngine;
+using Input = GameFoundation.InputSupport.PlayerInput;
+using UnityEngine;
 
 namespace DeskCat.FindIt.Scripts.Core.Main.System
 {

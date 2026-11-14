@@ -158,8 +158,8 @@ namespace GameFoundation.Quests
         {
             displayedLanguage = GameFoundation.Localization.LocalizationService.Instance?.Language;
             speaker.text = GameFoundation.Localization.GameText.Get(current.speakerName);
-            dialogue.text = activeLines[line] == RoyalTributeService.DebtLineTemplate ? RoyalTributeService.DebtLine :
-                GameFoundation.Localization.GameText.Get(GameFoundation.Localization.GameText.Source(activeLines[line]));
+            GameFoundation.UI.InlineKeycaps.SetText(dialogue, activeLines[line] == RoyalTributeService.DebtLineTemplate ? RoyalTributeService.DebtLine :
+                GameFoundation.Localization.GameText.Get(GameFoundation.Localization.GameText.Source(activeLines[line])));
             StopTyping();
             dialogue.ForceMeshUpdate();
             dialogue.maxVisibleCharacters = 0;
@@ -176,7 +176,7 @@ namespace GameFoundation.Quests
         private void UpdateButtonLabel()
         {
             if (current == null) return;
-            nextLabel.text = line < activeLines.Length - 1 ? GameFoundation.Localization.GameText.Get("Далее") : current.quest != null ? GameFoundation.Localization.GameText.Get("Взять задание") : GameFoundation.Localization.GameText.Get("Закрыть");
+            nextLabel.text = line < activeLines.Length - 1 ? GameFoundation.Localization.GameText.Get("Далее") : current.quest != null && !RoyalTributeService.IsRoyal(current.quest) ? GameFoundation.Localization.GameText.Get("Взять задание") : GameFoundation.Localization.GameText.Get("Закрыть");
             if (buttonTheme != null) nextLabel.color = line < activeLines.Length - 1 ? buttonTheme.neutralLabelColor :
                 current.quest != null ? buttonTheme.positiveLabelColor : buttonTheme.neutralLabelColor;
         }
@@ -191,7 +191,8 @@ namespace GameFoundation.Quests
             window.SetActive(false); current = null;
             var callback = externalClosed; externalClosed = null;
             if (temporaryConversation) { temporaryConversation = false; Destroy(finished.gameObject); callback?.Invoke(); }
-            if (finished.quest != null && QuestProgress.Accept(finished.quest)) StartCoroutine(PresentQuest(finished.quest.parallelQuest ? parallelQuestPanel : questPanel, allowOverPopups: finished.allowOverPopups || finished.quest.allowOverPopups));
+            if (finished.quest != null && QuestProgress.Accept(finished.quest) && !RoyalTributeService.IsRoyal(finished.quest))
+                StartCoroutine(PresentQuest(finished.quest.parallelQuest ? parallelQuestPanel : questPanel, allowOverPopups: finished.allowOverPopups || finished.quest.allowOverPopups));
             else { presenting = false; Evaluate(); }
             if (finished.quest == null) GameAudioController.PlayUI(GameAudioCue.DialogueClose, .6f);
         }

@@ -102,11 +102,13 @@ namespace GameFoundation.Quests
             {
                 var service = GameFoundation.Localization.LocalizationService.Instance;
                 string hint = service != null ? service.Get("dialogue.hold") : "\u0417\u0430\u0436\u043c\u0438";
-                if (tooltipLabel.text == hint) return;
-                tooltipLabel.text = hint;
-                float textWidth = Mathf.Max(64f, Mathf.Ceil(tooltipLabel.GetPreferredValues(hint).x));
+                bool controller = GameFoundation.InputSupport.ControllerInput.Active;
+                holdTooltip.transform.Find("LMB Icon").gameObject.SetActive(!controller);
+                if (controller) hint += "  {control:Confirm}";
+                GameFoundation.UI.InlineKeycaps.SetText(tooltipLabel, hint);
+                float textWidth = Mathf.Max(64f, Mathf.Ceil(tooltipLabel.GetPreferredValues(tooltipLabel.text).x));
                 var icon = holdTooltip.transform.Find("LMB Icon").GetComponent<Image>();
-                float iconWidth = icon.rectTransform.rect.width;
+                float iconWidth = controller ? 0 : icon.rectTransform.rect.width;
                 float width = Mathf.Max(180f, textWidth + iconWidth + 52f);
                 ((RectTransform)holdTooltip.transform).sizeDelta = new Vector2(width, 56f);
                 float left = -(textWidth + 12f + iconWidth) * .5f;

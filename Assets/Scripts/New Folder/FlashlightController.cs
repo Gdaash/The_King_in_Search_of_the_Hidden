@@ -1,3 +1,4 @@
+using Input = GameFoundation.InputSupport.PlayerInput;
 using UnityEngine;
 using UnityEngine.Rendering.Universal;
 using System.Collections;

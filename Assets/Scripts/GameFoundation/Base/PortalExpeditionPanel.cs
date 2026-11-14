@@ -326,6 +326,7 @@ namespace GameFoundation.Base
             var button = rect.gameObject.AddComponent<Button>();
             button.targetGraphic = image;
             button.transition = Selectable.Transition.None;
+            image.canvasRenderer.SetColor(Color.white);
             button.onClick.AddListener(click);
             rect.gameObject.AddComponent<GameFoundation.UI.UnifiedButtonFeedback>();
             label = Label(rect, "Label", w - 24, h - 6, 0, 0, 22);

@@ -177,6 +177,16 @@ public class ResourceRequester : MonoBehaviour {
     }
 
     protected virtual void Awake() { 
+        if (retainHumansBetweenCycles)
+        {
+            var food = Resources.Load<ResourceType>("ResourceTypes/Berry");
+            if (food != null)
+            {
+                var ration = requirements.FirstOrDefault(r => r.resourceType == food);
+                if (ration == null) requirements.Add(new ResourceRequirement { resourceType = food, requiredAmount = 1 });
+                else ration.requiredAmount = 1;
+            }
+        }
         if (iconsContainer != null) _containerBasePos = iconsContainer.localPosition;
         _myCollider = GetComponent<Collider2D>();
         if (storageFullVisual != null) storageFullVisual.SetActive(false);
@@ -354,7 +364,11 @@ public class ResourceRequester : MonoBehaviour {
             OnAllResourcesReceived?.Invoke();
             if (_crystalControlled)
                 foreach (var timer in GetComponentsInChildren<TimerController>(true))
-                    if (timer.CrystalOwner == this) timer.ResumeCrystalCycle();
+                    if (timer.CrystalOwner == this && !timer.IsRunning)
+                    {
+                        if (retainHumansBetweenCycles) timer.ResetTimer();
+                        else timer.ResumeCrystalCycle();
+                    }
         }
     }
 

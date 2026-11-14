@@ -1,3 +1,4 @@
+using Input = GameFoundation.InputSupport.PlayerInput;
 using TMPro;
 using UnityEngine;
 using GameFoundation.UI;

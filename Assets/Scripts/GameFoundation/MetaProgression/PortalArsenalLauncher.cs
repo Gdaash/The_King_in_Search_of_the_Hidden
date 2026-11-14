@@ -1,3 +1,4 @@
+using Input = GameFoundation.InputSupport.PlayerInput;
 using GameFoundation.Settings;
 using UnityEngine;
 using UnityEngine.EventSystems;

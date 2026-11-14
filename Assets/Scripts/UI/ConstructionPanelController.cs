@@ -1,3 +1,4 @@
+using Input = GameFoundation.InputSupport.PlayerInput;
 using UnityEngine;
 using UnityEngine.EventSystems; // Важно для сброса фокуса
 

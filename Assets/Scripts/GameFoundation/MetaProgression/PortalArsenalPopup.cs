@@ -1,3 +1,4 @@
+using Input = GameFoundation.InputSupport.PlayerInput;
 using System.Collections.Generic;
 using System.Linq;
 using GameFoundation.Localization;
@@ -25,6 +26,7 @@ namespace GameFoundation.MetaProgression
         [SerializeField] private RectTransform statHeader;
         public PortalWeaponSlots weaponSlots;
         public TMP_Text slotInstructions;
+        private string instructionScheme;
         public ArcherTower baseTowerPreview;
         public bool IsBaseArsenal { get; private set; }
         public PortalTowerBalance.Weapon SelectedWeapon { get; private set; } = PortalTowerBalance.Weapon.Bolts;
@@ -101,9 +103,18 @@ namespace GameFoundation.MetaProgression
             GameFoundation.Audio.GameAudioController.PlayUI(GameFoundation.Audio.GameAudioCue.UiConfirm);
         }
         private void ResourceChanged(ResourceType type, int amount) => Refresh();
+        private void RefreshSlotInstructions()
+        {
+            instructionScheme = GameFoundation.InputSupport.ControllerGlyphs.Scheme;
+            if (slotInstructions != null && IsBaseArsenal)
+                GameFoundation.UI.InlineKeycaps.SetText(slotInstructions, GameFoundation.InputSupport.ControllerInput.Active
+                    ? GameFoundation.InputSupport.ControllerPrompts.Slots
+                    : T("slots.instructions", "Перетащите оружие в ячейку или нажмите её номер. Клавиша {key:1} выключает оружие."));
+        }
         private void Update()
         {
             if (opened != this) return;
+            if (instructionScheme != GameFoundation.InputSupport.ControllerGlyphs.Scheme) RefreshSlotInstructions();
             if ((!IsBaseArsenal && (progression == null || progression.ExpeditionEnded)) || PortalCloudTransition.IsLoading || WorldEscapeController.ResultsActive) { Close(true, false); return; }
             if (Input.GetKeyDown(KeyCode.Escape)) Close();
         }
@@ -197,7 +208,7 @@ namespace GameFoundation.MetaProgression
                 }
                 row.SetSelected(IsBaseArsenal ? SelectedWeapon == entry.weapon : active);
             }
-            if (slotInstructions != null && IsBaseArsenal) GameFoundation.UI.InlineKeycaps.SetText(slotInstructions, T("slots.instructions", "Перетащите оружие в ячейку или нажмите её номер. Клавиша {key:1} выключает оружие."));
+            RefreshSlotInstructions();
             RefreshDetails();
         }
         private void RefreshDetails()

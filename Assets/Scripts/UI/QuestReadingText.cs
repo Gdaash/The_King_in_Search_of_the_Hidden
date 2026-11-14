@@ -53,7 +53,7 @@ namespace GameFoundation.UI
         {
             if (source == null || display == null) return;
             display.enabled = source.enabled;
-            bool hasKeys = source.text.Contains("{key:");
+            bool hasKeys = InlineKeycaps.HasTokens(source.text);
             if (hasKeys) InlineKeycaps.SetText(display, source.text);
             else if (display.text != source.text) display.text = source.text;
             display.fontSize = source.fontSize;

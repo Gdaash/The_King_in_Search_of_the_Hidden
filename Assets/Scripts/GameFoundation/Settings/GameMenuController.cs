@@ -1,3 +1,4 @@
+using Input = GameFoundation.InputSupport.PlayerInput;
 using GameFoundation.Localization;
 using GameFoundation.MetaProgression;
 using GameFoundation.Saves;

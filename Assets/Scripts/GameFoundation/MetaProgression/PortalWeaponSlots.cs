@@ -1,4 +1,5 @@
-﻿using GameFoundation.Audio;
+using Input = GameFoundation.InputSupport.PlayerInput;
+using GameFoundation.Audio;
 using GameFoundation.Localization;
 using GameFoundation.Saves;
 using GameFoundation.Settings;
@@ -86,6 +87,18 @@ namespace GameFoundation.MetaProgression
             for (int i = 0; i < visibleSlotCount; i++)
                 if (Input.GetKeyDown((KeyCode)((int)KeyCode.Alpha1 + i)) || Input.GetKeyDown((KeyCode)((int)KeyCode.Keypad1 + i)))
                 { Activate(i); break; }
+        }
+        public void Cycle(int direction)
+        {
+            if (!HasVisibleBattleSlots || !BattleInputAllowed) return;
+            int current = 0;
+            for (int i = 0; i < visibleSlotCount; i++)
+                if (WeaponAt(i) == progression.ActiveWeapon) { current = i; break; }
+            for (int step = 1; step <= visibleSlotCount; step++)
+            {
+                int index = (current + direction * step + visibleSlotCount * 2) % visibleSlotCount;
+                if (index == 0 || WeaponAt(index) != PortalTowerBalance.Weapon.None) { Activate(index); return; }
+            }
         }
         public bool Assign(int index, PortalTowerBalance.Weapon weapon)
         {
