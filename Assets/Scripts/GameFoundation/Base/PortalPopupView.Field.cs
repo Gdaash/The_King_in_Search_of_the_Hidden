@@ -12,7 +12,7 @@ namespace GameFoundation.Base
     public sealed partial class PortalPopupView
     {
         private TMP_Text fieldDanger, scoutLevel, mapCaption, resourcesCaption, scoutCaption, scoutMessage;
-        private Button lowerDanger, raiseDanger, improveScout, findBuildings, contracts;
+        private Button lowerDanger, raiseDanger, improveScout, findBuildings, contracts, chooseTarget;
         private readonly List<(ResourceType type,TMP_Text count)> fieldRows = new();
         private int displayedDanger = -1, displayedSeed;
         internal void InstallFieldPortal(RectTransform map,RectTransform post,RectTransform list,Text oldCaption)
@@ -31,8 +31,8 @@ namespace GameFoundation.Base
             {
                 var resource=ResourceCatalog.Find(FieldExpedition.ResourceIds[i]);
                 if(resource==null)continue;
-                float x=i%2==0?-128:128,y=50-i/2*46;
-                var row=FieldControls.Rect(map,resource.Id,x,y,246,45);
+                float x=i%2==0?-119:119,y=50-i/2*46;
+                var row=FieldControls.Rect(map,resource.Id,x,y,230,45);
                 row.gameObject.AddComponent<Image>().color=i/2%2==0?new Color(.17f,.14f,.195f):new Color(.135f,.11f,.16f);
                 var icon=FieldControls.Rect(row,"Icon",-67,0,48,48).gameObject.AddComponent<Image>();
                 ResourceIconSizing.Apply(icon,resource.resourceIcon);
@@ -51,6 +51,7 @@ namespace GameFoundation.Base
                 if(Reconnaissance.Level>0 && !Reconnaissance.SurveyBuildings)
                     BuildingUpgradeService.TryPurchaseDistrictCost(FieldExpedition.Settings.buildingSurveyPrice,()=>SaveSlotPrefs.SetInt("field.survey.buildings",1));
                 Refresh();});
+            chooseTarget = FieldControls.Bind(scout, "Target", () => OpenReconnaissance(true));
             contracts=FieldControls.Bind(scout,"Contracts",()=>{
                 var district=FindFirstObjectByType<MilitaryBuildingsController>();
                 district?.OpenReconContracts(()=>{UnityEngine.EventSystems.EventSystem.current?.SetSelectedGameObject(contracts.gameObject);Refresh();});});
@@ -84,6 +85,15 @@ namespace GameFoundation.Base
             improveScout.gameObject.SetActive(Reconnaissance.NextCost!=null);
             var price=FieldExpedition.Settings.buildingSurveyPrice;
             SetPrice(findBuildings,"Поиск зданий",Reconnaissance.SurveyBuildings?null:price,level>0 && !Reconnaissance.SurveyBuildings && BuildingUpgradeService.CanPurchaseDistrictCost(price));
+            findBuildings.gameObject.SetActive(!Reconnaissance.SurveyBuildings);
+            chooseTarget.interactable = level > 0;
+            string target = confirmedBuilding != FieldSite.Empty ? FieldExpedition.Name(confirmedBuilding) : confirmedResource?.DisplayName;
+            chooseTarget.GetComponentInChildren<TMP_Text>().text = string.IsNullOrEmpty(target)
+                ? GameText.Get("Выбрать цель разведки") : GameText.Get("Цель разведки") + " · " + target;
+            var actions = new[] { improveScout, findBuildings, chooseTarget, contracts };
+            int actionRow = 0;
+            foreach (var action in actions.Where(action => action.gameObject.activeSelf))
+                ((RectTransform)action.transform).anchoredPosition = new Vector2(0, 32 - actionRow++ * 78);
             contracts.GetComponentInChildren<TMP_Text>().text=GameText.Get("Задания на вылазку");contracts.interactable=level>0;
         }
         private static void SetPrice(Button button,string caption,BuildingUpgradeCatalog.Level cost,bool enabled)

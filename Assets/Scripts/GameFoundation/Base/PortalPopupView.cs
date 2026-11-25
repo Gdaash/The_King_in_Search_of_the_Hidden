@@ -89,6 +89,8 @@ namespace GameFoundation.Base
         private void OnDisable()
         {
             CloseReconnaissance(false);
+            confirmedResource = null;
+            confirmedBuilding = FieldSite.Empty;
             GlobalResourceManager.OnResourceChanged -= OnResourceChanged;
             closeButton.onClick.RemoveListener(Close);
             travelButton.onClick.RemoveListener(Travel);
@@ -197,7 +199,17 @@ namespace GameFoundation.Base
 
         private void ContinueTravel()
         {
-            if (Reconnaissance.Level > 0 && OpenReconnaissance()) return;
+            if (Reconnaissance.Level > 0)
+            {
+                bool hasTarget = confirmedResource != null || confirmedBuilding != FieldSite.Empty;
+                if (hasTarget && (!GuidedReconnaissance || confirmedResource?.Id == "MagicOre"))
+                {
+                    scoutBuilding = confirmedBuilding;
+                    Depart(confirmedResource);
+                    return;
+                }
+                if (OpenReconnaissance()) return;
+            }
             Depart(null);
         }
 

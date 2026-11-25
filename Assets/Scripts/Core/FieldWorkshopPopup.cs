@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using System.Collections.Generic;
 using GameFoundation.Base;
 using GameFoundation.Localization;
 using GameFoundation.MetaProgression;
@@ -71,6 +72,34 @@ internal static class FieldControls
         if(action!=null) button.onClick.AddListener(()=>action());
         return button;
     }
+    // Search only inside this modal. Diagonal neighbours are useful between differently sized rows.
+    internal static void ConfineNavigation(IEnumerable<Button> controls)
+    {
+        var buttons = controls.Where(b => b != null && b.IsActive() && b.IsInteractable()).ToArray();
+        foreach (var button in buttons)
+        {
+            Vector2 position = button.transform.position;
+            Button Next(Vector2 direction)
+            {
+                Button best = null;
+                float bestScore = 0;
+                foreach (var other in buttons)
+                {
+                    Vector2 delta = (Vector2)other.transform.position - position;
+                    float distance = delta.magnitude;
+                    if (distance < .001f) continue;
+                    float alignment = Vector2.Dot(direction, delta / distance);
+                    if (alignment <= .45f) continue;
+                    float score = alignment * alignment * alignment / distance;
+                    if (score > bestScore) { best = other; bestScore = score; }
+                }
+                return best;
+            }
+            button.navigation = new Navigation { mode = Navigation.Mode.Explicit,
+                selectOnLeft = Next(Vector2.left), selectOnRight = Next(Vector2.right),
+                selectOnUp = Next(Vector2.up), selectOnDown = Next(Vector2.down) };
+        }
+    }
     internal static void Amount(Transform parent, ResourceType resource, int count,float x,float y)
     {
         if(resource==null)return;
@@ -105,12 +134,14 @@ public sealed class FieldWorkshopPopup : MonoBehaviour
         if(recipes.Length==0){Close();return;}
         var selected=shop.Current??recipes[0];
         int cycles=shop.Current==null?1:shop.Remaining;
-        float height=426+recipes.Length*68;
+        float height=486+(recipes.Length-1)*72;
         var window=FieldControls.Dialog(overlay,FieldExpedition.Name(shop.kind),760,height,Close);
-        float top=height*.5f;
+        var productHeading = FieldControls.Label(window, GameText.Get("Продукция"), -142, 0, 345, 36);
+        var costHeading = FieldControls.Label(window, GameText.Get("Материалы"), 188, 0, 262, 36);
+        productHeading.alignment = TextAlignmentOptions.MidlineLeft;
         var controls=FieldControls.Panel(window,"Field Workshop Controls");
         controls.anchorMin=controls.anchorMax=new Vector2(.5f,0);
-        controls.anchoredPosition=new Vector2(0,150);
+        controls.anchoredPosition=new Vector2(0,187);
         var selection=controls.Find("Selection").GetComponent<TMP_Text>();
         var improve=controls.Find("Upgrade").GetComponent<Button>();
         var upgradeLabel=improve.transform.Find("Caption").GetComponent<TMP_Text>();
@@ -120,12 +151,21 @@ public sealed class FieldWorkshopPopup : MonoBehaviour
             Enum.TryParse<EquipmentKind>(selected.id,out var k)?k:EquipmentKind.None;
         var orders=controls.Find("Count").GetComponent<TMP_Text>();
         var buttons=new Button[recipes.Length];
+        var styles=new PopupChoiceRowStyle[recipes.Length];
         void Refresh()
         {
             selection.text=GameText.Get("Циклы")+" · "+selected.output.DisplayName;
             var kind=Improvement();
             var info=EntityBalance.Improvement(kind);
             improve.gameObject.SetActive(info!=null);
+            float footerReduction = info == null ? 66 : 0;
+            selection.rectTransform.anchoredPosition = new Vector2(0, 76 - footerReduction);
+            window.sizeDelta = new Vector2(760, height - footerReduction);
+            float top = window.sizeDelta.y * .5f;
+            productHeading.rectTransform.anchoredPosition = new Vector2(-142, top - 88);
+            costHeading.rectTransform.anchoredPosition = new Vector2(188, top - 88);
+            for (int i = 0; i < buttons.Length; i++)
+                ((RectTransform)buttons[i].transform).anchoredPosition = new Vector2(0, top - 143 - i * 72);
             if(info!=null)
             {
                 int current=EquipmentUpgrades.Level(kind);
@@ -138,7 +178,8 @@ public sealed class FieldWorkshopPopup : MonoBehaviour
             if(selected.rollSuccess)selection.text+=" · "+EquipmentUpgrades.LeatherSuccessPercent+"%";
             orders.text=cycles<0?"∞":cycles.ToString();
             for(int i=0;i<buttons.Length;i++)if(buttons[i]!=null)
-                buttons[i].image.color=recipes[i]==selected?new Color(1f,.83f,.52f):Color.white;
+                styles[i].SetSelected(recipes[i]==selected);
+            FieldControls.ConfineNavigation(window.GetComponentsInChildren<Button>());
         }
         improve.onClick.AddListener(()=>{
             var kind=Improvement();var info=EntityBalance.Improvement(kind);
@@ -148,9 +189,10 @@ public sealed class FieldWorkshopPopup : MonoBehaviour
         for(int i=0;i<recipes.Length;i++)
         {
             var recipe=recipes[i];
-            var button=FieldControls.Button(window,"",0,top-110-i*68,680,61,()=>{selected=recipe;Refresh();});
+            var button=FieldControls.Button(window,"",0,0,680,61,()=>{selected=recipe;Refresh();});
             button.name=recipe.id;
             buttons[i]=button;
+            styles[i]=new PopupChoiceRowStyle(button, button.image);
             FieldControls.Amount(button.transform,recipe.output,recipe.outputAmount,-293,0);
             FieldControls.Label(button.transform,recipe.output.DisplayName,-68,0,294,54).alignment=TextAlignmentOptions.MidlineLeft;
             FieldControls.Amount(button.transform,recipe.input,recipe.inputAmount,134,0);

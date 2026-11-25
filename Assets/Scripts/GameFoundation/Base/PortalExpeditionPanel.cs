@@ -35,7 +35,7 @@ namespace GameFoundation.Base
             var detail = (RectTransform)view.title.transform.parent;
             var window = (RectTransform)detail.parent;
             float detailScale = ColumnWidth / detail.rect.width;
-            const float leftWidth = ColumnWidth + 48, detailWidth = ColumnWidth, rightWidth = ColumnWidth, gap = 24;
+            const float leftWidth = ColumnWidth, detailWidth = ColumnWidth, rightWidth = ColumnWidth, gap = 24;
             float contentWidth = leftWidth + detailWidth + rightWidth + gap * 2;
             float width = contentWidth + 80;
             float left = -contentWidth * .5f + leftWidth * .5f;
@@ -118,9 +118,9 @@ namespace GameFoundation.Base
             }
             var panel = Rect("Expedition", window, rightWidth, detail.rect.height, right, detail.anchoredPosition.y);
             PanelBackground(panel);
-            partyTitle = Label(panel, "Party title", ColumnWidth - 48, 36, 0, 248, titleSize);
-            partyTitle.alignment = TextAlignmentOptions.MidlineLeft;
-            partyTitle.color = titleColor;
+            partyTitle = Label(panel, "Party title", ColumnWidth - 48, 48, 0, 240, 30);
+            partyTitle.alignment = TextAlignmentOptions.Center;
+            partyTitle.color = theme.popupTitleColor;
             for (int i = 0; i < PartyIds.Length; i++)
             {
                 var type = ResourceCatalog.Find(PartyIds[i]);
@@ -131,7 +131,7 @@ namespace GameFoundation.Base
             }
 
             troopTitle = Label(panel, "Troops title", ColumnWidth - 48, 36, 0, 67, titleSize);
-            troopTitle.alignment = partyTitle.alignment;
+            troopTitle.alignment = TextAlignmentOptions.MidlineLeft;
             troopTitle.color = titleColor;
             troopScroll = CreateTroopScroll(panel);
 
@@ -197,7 +197,7 @@ namespace GameFoundation.Base
             if (configureLoadout != null) configureLoadout.gameObject.SetActive(weaponsVisible);
             foreach (var rect in new[] { (RectTransform)view.travelButton.transform, (RectTransform)view.status.transform })
                 rect.anchoredPosition = new Vector2(weaponsVisible && configureLoadout != null ? 290 : 0, rect.anchoredPosition.y);
-            partyTitle.text = PortalPopupView.Tr("expedition.roster_heading", "Состав отряда").ToUpperInvariant();
+            partyTitle.text = PortalPopupView.Tr("expedition.roster_heading", "Состав отряда");
             if (configureLoadout != null)
             {
                 configureLoadout.interactable = !noWeapons && BuildingUpgradeService.IsBuilt(MagicTowerId) &&

@@ -32,7 +32,10 @@ public sealed class FieldWorkshop : MonoBehaviour
         production.OnActionExecuted.AddListener(Finished);
         marker = new GameObject("Recipe question").AddComponent<TextMeshPro>();
         marker.transform.SetParent(transform,false);
-        marker.transform.localPosition=new Vector3(0,1,0);
+        var artwork = production.transform.Find("Artwork").GetComponent<SpriteRenderer>();
+        float roof = artwork.sprite.vertices.Max(vertex => vertex.y);
+        Vector3 roofPosition = transform.InverseTransformPoint(artwork.transform.TransformPoint(0, roof, 0));
+        marker.transform.localPosition = new Vector3(0, roofPosition.y + .32f, 0);
         marker.font=Resources.Load<TMP_FontAsset>("Fonts/Pixellari Reading UI");
         marker.text="?";marker.fontSize=6;marker.color=new Color32(255,220,124,255);
         marker.alignment=TextAlignmentOptions.Center;

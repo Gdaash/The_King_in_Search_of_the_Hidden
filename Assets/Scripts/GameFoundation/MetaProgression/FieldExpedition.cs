@@ -14,6 +14,7 @@ namespace GameFoundation.MetaProgression
         {
             public FieldSite site;
             public GameObject[] variants;
+            public Sprite surveyIcon;
         }
         [Header("Префабы гексов, от бедного к богатому. У мастерских: сломанная, целая")]
         public Source[] sources;
@@ -53,13 +54,12 @@ namespace GameFoundation.MetaProgression
         public static string Name(FieldSite kind) => GameFoundation.Localization.GameText.Get(kind switch {
             FieldSite.Carpenter=>"Столярный цех",FieldSite.Forge=>"Кузница",FieldSite.Leatherworks=>"Кожевенная мастерская",
             FieldSite.CharcoalPit=>"Яма углежога",FieldSite.Mill=>"Мельница",_=>kind.ToString()});
-        public static string IconId(FieldSite kind) => kind switch {FieldSite.Carpenter=>"Board",FieldSite.Forge=>"Sword",FieldSite.Leatherworks=>"Leather",FieldSite.CharcoalPit=>"Coal",_=>"Flour"};
         public static string WorkshopId(FieldSite kind) => kind switch {FieldSite.Carpenter=>"blacksmith",FieldSite.Forge=>"craft_smithy",FieldSite.Leatherworks=>"craft_leather_shop",FieldSite.CharcoalPit=>"craft_charcoal_pit",_=>"field_mill"};
 
         public Sprite BuildingSprite(FieldSite site)
         {
             var source=sources.First(s=>s.site==site);
-            return source.variants[1].GetComponent<FieldWorkshop>().production.GetComponent<SpriteRenderer>().sprite;
+            return source.surveyIcon;
         }
         public readonly struct Tile
         {
