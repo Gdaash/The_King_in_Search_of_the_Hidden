@@ -13,6 +13,8 @@ public sealed class ProjectReferences : ScriptableObject
     public PortalLocationDefinition[] portalLocations = Array.Empty<PortalLocationDefinition>();
     public GameAudioLibrary audioLibrary;
     public BuildingUpgradeCatalog buildingUpgrades;
+    public GameObject[] balancePrefabs = Array.Empty<GameObject>();
+    [HideInInspector] public int prefabBalanceVersion;
     public ThoseUnderHexCrtSettings crtSettings;
     public Material crtOverlayMaterial;
     private static ProjectReferences instance;

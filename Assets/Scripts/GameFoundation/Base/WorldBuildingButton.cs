@@ -28,6 +28,7 @@ namespace GameFoundation.Base
         private readonly List<Material> originalMaterials = new();
         private RectTransform rect;
         private Transform artwork;
+        private bool residentHintVisible;
         public GameObject PointerTarget => !Built && constructionButton != null ? constructionButton.gameObject : gameObject;
         internal bool AcceptsMapInput => construction == null || !construction.DistrictInterior;
         private bool Built => construction == null || construction.IsBuilt;
@@ -35,7 +36,7 @@ namespace GameFoundation.Base
         private void Awake() => Resolve();
         private void OnEnable() { BuildingUpgradeService.Changed += Refresh; }
         private void Start() { Refresh(); UpdatePosition(); }
-        private void OnDisable() { BuildingUpgradeService.Changed -= Refresh; }
+        private void OnDisable() { BuildingUpgradeService.Changed -= Refresh; TooltipManager.Instance?.HideFor(rect); residentHintVisible = false; }
         public void Resolve()
         {
             rect = (RectTransform)transform;
@@ -63,7 +64,33 @@ namespace GameFoundation.Base
                 button.targetGraphic.enabled = showControl;
             if (buildingLabel != null) buildingLabel.SetActive(showControl);
         }
-        private void LateUpdate() => UpdatePosition();
+        private void LateUpdate()
+        {
+            if (rect == null) Resolve();
+            UpdatePosition();
+            RefreshResidentHint();
+        }
+
+        private void RefreshResidentHint()
+        {
+            if (construction == null || construction.BuildingId != "magic_library") return;
+            bool hovered = false;
+            if (AcceptsMapInput && !GameFoundation.UI.PopupMotion.AnyOpen && Camera.main != null &&
+                (UnityEngine.EventSystems.EventSystem.current == null || !UnityEngine.EventSystems.EventSystem.current.IsPointerOverGameObject()))
+            {
+                Vector2 point = Camera.main.ScreenToWorldPoint(GameFoundation.InputSupport.PlayerInput.mousePosition);
+                foreach (var sprite in sprites)
+                {
+                    if (sprite == null || !sprite.enabled || !sprite.gameObject.activeInHierarchy) continue;
+                    var hit = sprite.GetComponent<PolygonCollider2D>();
+                    if (hit != null && hit.OverlapPoint(point)) { hovered = true; break; }
+                }
+            }
+            if (hovered && !residentHintVisible)
+                TooltipManager.Instance?.Show(GameFoundation.Base.PortalPopupView.Tr("base.magic_tower.resident", "Здесь живёт Стайк Пью."), rect, followPointer: true);
+            else if (!hovered && residentHintVisible) TooltipManager.Instance?.HideFor(rect);
+            residentHintVisible = hovered && TooltipManager.Instance != null;
+        }
         private float ScreenScale => Mathf.Min(Screen.width / documentSize.x, Screen.height / documentSize.y);
         private Vector2 PixelToScreen(Vector2 p) =>
             (new Vector2(Screen.width, Screen.height) - documentSize * ScreenScale) * .5f +

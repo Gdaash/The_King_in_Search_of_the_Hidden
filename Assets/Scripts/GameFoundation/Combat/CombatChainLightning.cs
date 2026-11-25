@@ -10,9 +10,10 @@ namespace GameFoundation.Combat
     {
         /// <summary>Each hop rolls independently. Secondary hits cannot start another chain.</summary>
         public static int Resolve(Health initial, float damage, Transform attacker, Func<float> roll = null,
-            float chance = CombatHitEffects.LightningJumpChance)
+            float chance = -1, PortalTowerBalance.Weapon? sourceWeapon = null)
         {
-            if (initial == null || damage <= 0) return 0;
+            if (chance < 0) chance = CombatHitEffects.LightningJumpChance;
+            if (initial == null || damage <= 0 || sourceWeapon == PortalTowerBalance.Weapon.ElectricOrb) return 0;
             // Any nearest living target on the struck side is eligible, including ground and flying units.
             string tag = initial.CompareTag("Enemy1") ? "Enemy1" : initial.tag;
             var candidates = new List<Health>();
@@ -22,12 +23,13 @@ namespace GameFoundation.Combat
             int jumps = 0;
             var portal = PortalTowerProgression.FromAttack(attacker);
             // These run upgrades apply to both electrical weapons, including a sphere already in flight.
-            const PortalTowerBalance.Weapon electric = PortalTowerBalance.Weapon.Lightning;
+            var electric = (sourceWeapon ?? portal?.ActiveWeapon) == PortalTowerBalance.Weapon.ElectricOrb
+                ? PortalTowerBalance.Weapon.ElectricOrb : PortalTowerBalance.Weapon.Lightning;
             bool firstGuaranteed = portal?.RunAdjustment(electric, Stat.Chain) > 0;
-            chance = Mathf.Clamp01(chance + (portal?.RunAdjustment(electric, Stat.ChainChance) ?? 0) / 100f);
-            float retention = Mathf.Clamp01(CombatHitEffects.LightningDamageFraction +
+            chance = Mathf.Clamp01((portal?.RingStat(electric, "chainChance", chance * 100) ?? chance * 100) / 100 + (portal?.RunAdjustment(electric, Stat.ChainChance) ?? 0) / 100f);
+            float retention = Mathf.Clamp01((portal?.RingStat(electric, "chainDamage", CombatHitEffects.LightningDamageFraction * 100) ?? CombatHitEffects.LightningDamageFraction * 100) / 100 +
                 (portal?.RunAdjustment(electric, Stat.ChainRetention) ?? 0) / 100f);
-            int limit = CombatHitEffects.MaximumLightningJumps + (portal?.RunAdjustment(electric, Stat.ChainLimit) ?? 0);
+            int limit = portal != null ? portal.ConsumeChainCount(electric) : CombatHitEffects.MaximumLightningJumps;
             for (int i = 0; i < limit; i++)
             {
                 if (!(firstGuaranteed && i == 0) && !CombatHitEffects.Procs(roll != null ? roll() : UnityEngine.Random.value, chance)) break;

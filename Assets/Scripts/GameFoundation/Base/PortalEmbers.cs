@@ -29,15 +29,32 @@ namespace GameFoundation.Base
 
         private void Awake()
         {
+            EnsurePool();
+        }
+
+        private void EnsurePool()
+        {
+            if (pool != null) return;
+            var existing = new System.Collections.Generic.List<SpriteRenderer>();
+            foreach (Transform child in transform)
+                if (child.name == "Portal vortex particle" && child.TryGetComponent<SpriteRenderer>(out var renderer)) existing.Add(renderer);
             pool = new Ember[Mathf.Clamp(maximumParticles, 16, 256)];
             for (int i = 0; i < pool.Length; i++)
             {
-                var child = new GameObject("Portal vortex particle"); child.transform.SetParent(transform, false);
-                child.layer = gameObject.layer;
-                var sr = child.AddComponent<SpriteRenderer>(); sr.enabled = false;
+                SpriteRenderer sr;
+                if (i < existing.Count) sr = existing[i];
+                else
+                {
+                    var child = new GameObject("Portal vortex particle"); child.transform.SetParent(transform, false);
+                    child.layer = gameObject.layer;
+                    sr = child.AddComponent<SpriteRenderer>();
+                }
+                sr.enabled = false;
                 if (portal != null) { sr.sortingLayerID = portal.sortingLayerID; sr.sortingOrder = portal.sortingOrder + 1; }
                 pool[i] = new Ember { sprite = sr };
             }
+            for (int i = pool.Length; i < existing.Count; i++) existing[i].enabled = false;
+            warmed = false;
         }
 
         private void OnEnable() { elapsed = pending = 0; nextParticle = nextArm = 0; warmed = false; }
@@ -52,14 +69,15 @@ namespace GameFoundation.Base
         // Read the light after its Update flicker so both effects share this frame's centre and radius.
         private void LateUpdate()
         {
-            if (pool == null) return;
+            EnsurePool();
             if (portal == null || !portal.enabled || !portal.gameObject.activeInHierarchy || portalLight == null || !portalLight.isActiveAndEnabled ||
                 fragments == null || fragments.Length == 0)
             {
                 if (warmed) Clear();
                 return;
             }
-            float dt = Time.deltaTime;
+            // Ambient portal decoration continues while gameplay is paused by a dialogue.
+            float dt = Time.unscaledDeltaTime;
             elapsed += dt;
             if (!warmed)
             {

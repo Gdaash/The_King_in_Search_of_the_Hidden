@@ -1,4 +1,4 @@
-﻿using UnityEngine;
+using UnityEngine;
 using System.Collections.Generic;
 using System.Linq;
 
@@ -96,7 +96,7 @@ public class OrderManager : MonoBehaviour
         if (Instance != null)
         {
             foreach (HumanUnit human in Instance._allHumanUnits)
-                if (human != null && CombatTargetRegistry.IsAlive(human.transform) && human.GetCurrentJob() == null && human.IsReturningToWarehouse())
+                if (human != null && CombatTargetRegistry.IsAlive(human.transform) && human.GetCurrentJob() == null && (human.IsReturningToWarehouse() || human.IsRecoveringCart))
                     away++;
 
             foreach (Porter porter in Instance._allPorters)
@@ -106,7 +106,7 @@ public class OrderManager : MonoBehaviour
         else
         {
             foreach (HumanUnit human in Object.FindObjectsByType<HumanUnit>(FindObjectsInactive.Exclude))
-                if (human != null && CombatTargetRegistry.IsAlive(human.transform) && human.GetCurrentJob() == null && human.IsReturningToWarehouse())
+                if (human != null && CombatTargetRegistry.IsAlive(human.transform) && human.GetCurrentJob() == null && (human.IsReturningToWarehouse() || human.IsRecoveringCart))
                     away++;
 
             foreach (Porter porter in Object.FindObjectsByType<Porter>(FindObjectsInactive.Exclude))
@@ -183,8 +183,15 @@ public class OrderManager : MonoBehaviour
             .OrderByDescending(o => o.requester.priority + o.bonusPriority)
             .ToList();
 
-        var allResources = Object.FindObjectsByType<ResourceItem>(FindObjectsInactive.Exclude, FindObjectsSortMode.None)
-            .Where(i => !i.isReserved && i.gameObject.activeInHierarchy && i.IsIlluminated)
+        var groundResources = Object.FindObjectsByType<ResourceItem>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+        var warehouse = Warehouse.Instance;
+        if (warehouse != null)
+            foreach (var cart in groundResources.Where(item => item.IsRecoverableCart && !item.isReserved)
+                .OrderBy(item => (item.transform.position - warehouse.GetSpawnPoint()).sqrMagnitude))
+                if (!warehouse.DispatchCartRecovery(cart)) break;
+
+        var allResources = groundResources
+            .Where(i => !i.IsRecoverableCart && !i.isReserved && i.gameObject.activeInHierarchy && i.IsIlluminated)
             .ToList();
 
         // === 1. РАСПРЕДЕЛЕНИЕ ДЛЯ НОСИЛЬЩИКОВ (ПРИОРИТЕТ: ЗДАНИЯ) ===
@@ -201,7 +208,7 @@ public class OrderManager : MonoBehaviour
                 foreach (var neededType in neededTypes)
                 {
                     // Ищем ресурс на карте
-                    var bestResource = allResources.Where(res => res.type == neededType)
+                    var bestResource = allResources.Where(res => ResourceCatalog.Matches(neededType, res.type))
                         .OrderBy(res => Vector2.SqrMagnitude(res.transform.position - order.requester.transform.position))
                         .FirstOrDefault();
 
@@ -334,7 +341,7 @@ public class OrderManager : MonoBehaviour
                 }
             }
 
-            var unneededResources = allResources.Where(r => !neededByBuildings.Contains(r.type)).ToList();
+            var unneededResources = allResources.Where(r => !neededByBuildings.Any(type => ResourceCatalog.Matches(type, r.type))).ToList();
 
             if (unneededResources.Count > 0)
             {

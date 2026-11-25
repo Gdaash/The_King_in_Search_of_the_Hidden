@@ -44,6 +44,15 @@ namespace GameFoundation.MetaProgression
             var slingerPrefab = Resources.Load<GameObject>("Units/Slinger");
             if (slinger != null && slingerPrefab != null && !additionalUnitTypes.Exists(unit => unit?.resource == slinger))
                 additionalUnitTypes.Add(new UnitControl { resource = slinger, prefab = slingerPrefab });
+            // Prepared allies have no recruitment offer yet, but use normal deployment/return
+            // bookkeeping if they are granted by future progression.
+            foreach (string id in new[] { "Dendroid", "Werewolf" })
+            {
+                var resource = ResourceCatalog.Find(id);
+                var prefab = Resources.Load<GameObject>("Units/" + id);
+                if (resource != null && prefab != null && !additionalUnitTypes.Exists(unit => unit?.resource == resource))
+                    additionalUnitTypes.Add(new UnitControl { resource = resource, prefab = prefab });
+            }
             foreach (var control in Controls) Bind(control);
         }
 
@@ -123,6 +132,7 @@ namespace GameFoundation.MetaProgression
 
         private void DeployAll(UnitControl control)
         {
+            if (!ExpeditionLocationRules.TroopsAllowed) return;
             if (control.resource == null || GlobalResourceManager.Instance == null) return;
             int count = GlobalResourceManager.Instance.GetResourceAmount(control.resource);
             IReadOnlyList<MilitaryProfile> profiles = MilitaryExperienceService.GetStored(control.resource, count);
@@ -131,6 +141,7 @@ namespace GameFoundation.MetaProgression
 
         private void Summon(UnitControl control, MilitaryProfile profile)
         {
+            if (!ExpeditionLocationRules.TroopsAllowed) return;
             if (portal == null || control.resource == null || control.prefab == null ||
                 GlobalResourceManager.Instance == null ||
                 !GlobalResourceManager.Instance.TrySpendResource(control.resource, 1)) return;
@@ -204,7 +215,7 @@ namespace GameFoundation.MetaProgression
             {
                 if(unit==null)continue;
                 if(unit.TryGetComponent<Health>(out var health)&&health.IsDead)WorldCasualties.Death(control.resource,unit);
-                else WorldCasualties.DidNotReturn(control.resource,1);
+                else WorldCasualties.DidNotReturn(control.resource,1,unit.GetComponent<MilitaryExperience>()?.Profile);
                 unit.GetComponent<MilitaryExperience>()?.Die();Destroy(unit);
             }
             control.deployed.Clear();
@@ -258,8 +269,9 @@ namespace GameFoundation.MetaProgression
 
         private void HandleWarriorDeath(UnitControl control, GameObject unit)
         {
-            if (!control.deployed.Remove(unit)) return;
+            // Roster refresh can prune the dead body before its delayed OnDeath event.
             unit?.GetComponent<MilitaryExperience>()?.Die();
+            control.deployed.Remove(unit);
             Refresh();
         }
 
@@ -282,7 +294,13 @@ namespace GameFoundation.MetaProgression
         }
 
         private static void RemoveDestroyed(UnitControl control) => control.deployed.RemoveAll(unit =>
-            unit == null || (unit.TryGetComponent<Health>(out var health) && health.IsDead));
+        {
+            if (unit == null) return true;
+            if (!unit.TryGetComponent<Health>(out var health) || !health.IsDead) return false;
+            // Settle the profile now, including escape/scene teardown during the death animation.
+            unit.GetComponent<MilitaryExperience>()?.Die();
+            return true;
+        });
 
         public void AbandonDeployedUnits()
         {

@@ -9,12 +9,25 @@ namespace GameFoundation.Quests
     {
         [SerializeField] private QuestCatalog catalog;
         [SerializeField] private bool showParallelQuest;
+        private bool showRingTutorial;
+        internal void BindRingTutorial(QuestPanel above)
+        {
+            showRingTutorial = true;
+            transform.SetSiblingIndex(above.transform.GetSiblingIndex());
+            var legacyStack = GetComponent<QuestPanelStackBelow>();
+            if (legacyStack != null) legacyStack.enabled = false;
+            var canvas = above.GetComponentInParent<Canvas>()?.rootCanvas;
+            if (canvas != null)
+                foreach (var journal in canvas.GetComponentsInChildren<JournalHudLayout>(true))
+                    if (journal.InsertQuestAfter(above, this)) break;
+            Refresh();
+        }
         [SerializeField] private Text deadlineLabel;
         [SerializeField] private QuestObjectiveRow penaltyRow;
         private GameFoundation.MetaProgression.DayCycleService observedDay;
-        public string CurrentQuestId => QuestProgress.Current(catalog, showParallelQuest)?.id;
-        public bool HasQuest => QuestProgress.Current(catalog, showParallelQuest) != null;
-        public bool HasDeadline => (QuestProgress.Current(catalog, showParallelQuest)?.deadlineDays ?? 0) > 0;
+        public string CurrentQuestId => QuestProgress.Current(catalog, showParallelQuest, showRingTutorial)?.id;
+        public bool HasQuest => QuestProgress.Current(catalog, showParallelQuest, showRingTutorial) != null;
+        public bool HasDeadline => (QuestProgress.Current(catalog, showParallelQuest, showRingTutorial)?.deadlineDays ?? 0) > 0;
         [SerializeField] private Text title;
         [SerializeField] private Sprite completedStarSprite;
         private RisingLabelStars completedStars;
@@ -77,7 +90,7 @@ namespace GameFoundation.Quests
         {
             get
             {
-                var quest = QuestProgress.Current(catalog, showParallelQuest);
+                var quest = QuestProgress.Current(catalog, showParallelQuest, showRingTutorial);
                 return CanClaimHere && !RoyalTributeService.IsRoyal(quest) &&
                     QuestProgress.IsReadyToClaim(quest, GlobalResourceManager.Instance) ? quest : null;
             }
@@ -178,7 +191,7 @@ namespace GameFoundation.Quests
                     layout.flexibleHeight = 0;
                 }
             }
-            var quest = QuestProgress.Current(catalog, showParallelQuest);
+            var quest = QuestProgress.Current(catalog, showParallelQuest, showRingTutorial);
             var visibility = GetComponent<CanvasGroup>();
             if (visibility != null) { visibility.alpha = quest != null ? 1 : 0; visibility.blocksRaycasts = quest != null; visibility.interactable = quest != null; }
             if (quest == null) { RefreshCompletionTitle(false); if (claimButton != null) claimButton.gameObject.SetActive(false); return; }
@@ -186,6 +199,7 @@ namespace GameFoundation.Quests
             bool completed = QuestProgress.IsComplete(quest);
             title.text = GameFoundation.Localization.GameText.Get(quest.title);
             description.text = RoyalTributeService.Description(quest);
+            description.gameObject.SetActive(!string.IsNullOrWhiteSpace(description.text));
             description.GetComponent<QuestReadingText>()?.FitLayoutToText();
             bool claimed = QuestProgress.IsClaimed(quest);
             bool ready = QuestProgress.IsReadyToClaim(quest, resources);

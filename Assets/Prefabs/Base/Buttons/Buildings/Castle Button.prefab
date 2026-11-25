@@ -1,5 +1,37 @@
 %YAML 1.1
 %TAG !u! tag:unity3d.com,2011:
+--- !u!1 &2418091487061895158
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 4144829127776528350}
+  m_Layer: 0
+  m_Name: Balance settings
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &4144829127776528350
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2418091487061895158}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 8788595094356669787}
+  m_Father: {fileID: 7483892603224822349}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &3567365158517392561
 GameObject:
   m_ObjectHideFlags: 0
@@ -150,6 +182,162 @@ MonoBehaviour:
   m_FillOrigin: 0
   m_UseSpriteMesh: 1
   m_PixelsPerUnitMultiplier: 1
+--- !u!1 &8096864801961122185
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 8788595094356669787}
+  - component: {fileID: 4548791809472120240}
+  m_Layer: 0
+  m_Name: castle
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &8788595094356669787
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8096864801961122185}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 4144829127776528350}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &4548791809472120240
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8096864801961122185}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 225263df8620a0647b1fc29fed80fce4, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::GameFoundation.Base.EntityBalanceSettings
+  entityId: castle
+  building:
+    id: castle
+    nameKey: 
+    displayName: castle
+    builtByDefault: 0
+    effect: 0
+    capacityResource: {fileID: 0}
+    capacityBeforeConstruction: 0
+    constructionCapacity: 0
+    constructionCost:
+      additionalCapacity: 1
+      resourceA: {fileID: 11400000, guid: 45c32916e7e552e44b4498d5417db2bc, type: 2}
+      costA: 0
+      resourceB: {fileID: 11400000, guid: 80528df5024cfad4d940509df98d860c, type: 2}
+      costB: 280
+    levels: []
+  recipes: []
+  improvements: []
+  recruits: []
+  trainingPrices: []
+  ring:
+    createPrice: 8
+    shufflePrice: 5
+    editPrices: 03000000060000000a000000
+    editRisks: 080000000c0000000f000000
+    riskIncrease: 2
+    qualityPrices: 0a000000140000002800000050000000
+    qualityRiskMultipliers:
+    - 1
+    - 0.4
+    - 0.2
+    - 0.08
+    - 0.025
+    baseGrowthPercent: 10
+    cellGrowthPercent: 100
+    cellStrengthMultiplier: 1.35
+    fallbackCellPercent: 15
+    cellVariationPercent: 50
+    minimumOpeningPairs: 01000000010000000100000001000000
+    maximumOpeningPairs: 01000000010000000200000002000000
+    sectorPrices: 0100000001000000020000000300000005000000080000000d000000150000002200000037000000
+    slotPrices: 050000001e000000320000003c00000046000000
+    energyPerDust: 10
+    crystalDust: 050000000a0000000f000000
+    upgradeCrystalChancePerDanger: 10
+    upgradeCrystalChanceDecrease: 5
+    upgradeCrystalMinimumChance: 5
+    upgradeCrystalQualityWeights: {x: 50, y: 35, z: 15}
+  daily:
+    extraHouseCapacity: 5
+    bakeryInputPerLevel: 1
+    breadPerFlour: 2
+    crownsForFedDay: 1
+    crownsLostForStarvation: 1
+    homelessDeathChance: 0.5
+  arrivals:
+    firstArrival: 2
+    minimumArrival: 1
+    maximumArrival: 3
+  contracts:
+    templates: []
+    bonuses: []
+    oreValue: 20
+    dustValue: 2
+    reservedDustValue: 6
+    minimumBonusRemainder: 22
+    bonusChance: 0.5
+    locationDeliveryTargets: {x: 2, y: 4, z: 6}
+    locationDeliveryPoints: {x: 35, y: 60, z: 90}
+    cartTargets: {x: 1, y: 1, z: 2}
+    cartPoints: {x: 35, y: 45, z: 60}
+  progression:
+    recruitFirstSeconds: 100
+    recruitIncrement: 20
+    veteranFirstSeconds: 600
+    veteranIncrement: 120
+    statGrowthPerRank: 0.1
+    enemyGrowthPerRank: 0.1
+    enemyArmorGrowthPerRank: 0.025
+  hitEffects:
+    stunChance: 0.1
+    igniteChance: 0.2
+    echoChance: 0.15
+    lightningJumpChance: 0.15
+    chillFraction: 0.35
+    stunSeconds: 0.45
+    stunRecoverySeconds: 1
+    burnSeconds: 3
+    burnTickSeconds: 1
+    echoDelaySeconds: 0.4
+    chillSeconds: 1.5
+    burnDamageFraction: 0.35
+    echoDamageFraction: 0.5
+    lightningDamageFraction: 0.5
+    maximumLightningJumps: 3
+  spawn:
+    forestSecondRingOreChance: 0.3
+    steppeCartHexChance: 0.25
+    cartCargoChance: 0.3
+    forestChanceRing: 2
+    forestGuaranteedOreRing: 3
+    minimumCarts: 1
+    maximumCarts: 4
+    cargoBaseQuantity: 2
+    cargoQuantityStep: 2
+    hexesForLocationUnlock: 36
+  crystalUpgrades: []
+  sharedSettings:
+  - {fileID: 11400000, guid: f11190a92bbd68a4abadae2d3171de98, type: 2}
+  - {fileID: 11400000, guid: 965087ed5c30c4442a00fc7d34cf5d23, type: 2}
+  - {fileID: 11400000, guid: 36b5259d5a5eecd4392ee6260bec6152, type: 2}
 --- !u!1001 &4194896546772564592
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -454,6 +642,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 3727388993410057302, guid: 058fe73ec1401de44bda68785718dfa5, type: 3}
       insertIndex: -1
       addedObject: {fileID: 4831133540342255308}
+    - targetCorrespondingSourceObject: {fileID: 3727388993410057302, guid: 058fe73ec1401de44bda68785718dfa5, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 4144829127776528350}
     m_AddedComponents:
     - targetCorrespondingSourceObject: {fileID: 4355781941448677211, guid: 058fe73ec1401de44bda68785718dfa5, type: 3}
       insertIndex: -1
@@ -464,6 +655,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 4355781941448677211, guid: 058fe73ec1401de44bda68785718dfa5, type: 3}
       insertIndex: -1
       addedObject: {fileID: 1082873167104747415}
+    - targetCorrespondingSourceObject: {fileID: 4355781941448677211, guid: 058fe73ec1401de44bda68785718dfa5, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 2808263284620306591}
     - targetCorrespondingSourceObject: {fileID: 4427634738440944126, guid: 058fe73ec1401de44bda68785718dfa5, type: 3}
       insertIndex: 3
       addedObject: {fileID: 543372063827337162}
@@ -521,6 +715,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::GameFoundation.Base.BaseBuildingConstruction
   buildingId: castle
   requiredUnlock: {fileID: 11400000, guid: d6c8f5e1a5f8bd843b387b086ae5426a, type: 2}
+  districtInterior: 0
   nameKey: base.base_panel.castle.label
   fallbackName: "\u0417\u0430\u043C\u043E\u043A"
   descriptionKey: base.building.castle.description
@@ -558,6 +753,18 @@ MonoBehaviour:
   laboratoryStats: {fileID: 0}
   highlight: {fileID: 8547811985863693922}
   upgradeBuildingId: 
+--- !u!114 &2808263284620306591
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7499795994441662784}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ec3d6e1e523490e4eb6f187a52913284, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::GameFoundation.Base.EntityBalanceRoot
 --- !u!1 &7571789537496035301 stripped
 GameObject:
   m_CorrespondingSourceObject: {fileID: 4427634738440944126, guid: 058fe73ec1401de44bda68785718dfa5, type: 3}

@@ -6,35 +6,49 @@ using Definition = GameFoundation.MetaProgression.PortalTowerBalance.WeaponDefin
 
 namespace GameFoundation.MetaProgression
 {
-    internal static class CombatUpgradeCatalog
+    public static class CombatUpgradeCatalog
     {
-        internal enum Stat
+        public enum Stat
         {
             Damage, Interval, Area, Range, Duration, Speed, Energy, Projectiles,
             Control, Chain, FirstHit, Support, Armor, Drain, Tick,
-            ChainChance, ChainRetention, ChainLimit
+            ChainChance, ChainRetention, ChainLimit, ProjectileMultiplier
         }
 
-        internal readonly struct Upgrade
+        public readonly struct Upgrade
         {
             public readonly Stat bonus, drawback;
-            public readonly int benefit;
+            public readonly float benefit;
             private readonly Vector3Int penalties;
 
             public Upgrade(Stat bonus, int benefit, Stat drawback, int green, int blue, int purple)
             {
                 this.bonus = bonus;
-                this.benefit = benefit;
+                this.benefit = bonus == Stat.Chain ? benefit : benefit * 1.2f;
                 this.drawback = drawback;
-                penalties = new Vector3Int(green, blue, purple);
+                penalties = new Vector3Int(Mathf.RoundToInt(green * .7f),
+                    Mathf.RoundToInt(blue * .7f), Mathf.RoundToInt(purple * .7f));
             }
 
             public int Penalty(PortalTowerProgression.UpgradeCrystal quality) => penalties[(int)quality];
+            public Upgrade(Stat bonus, float benefit, Stat drawback, Vector3Int penalties)
+            { this.bonus = bonus; this.benefit = benefit; this.drawback = drawback; this.penalties = penalties; }
             public bool Applies(Definition weapon) => Supports(weapon, bonus) && Supports(weapon, drawback);
             public Stat OfferType => bonus is Stat.ChainChance or Stat.ChainRetention or Stat.ChainLimit ? Stat.Chain : bonus;
         }
 
-        public static readonly IReadOnlyList<Upgrade> All = new Upgrade[]
+        public static IReadOnlyList<Upgrade> All
+        {
+            get
+            {
+                var configured = GameFoundation.Base.EntityBalance.Find("magic_library")?.crystalUpgrades;
+                if (configured == null || configured.Count == 0) return defaults;
+                var result = new Upgrade[configured.Count];
+                for (int i = 0; i < result.Length; i++) { var row = configured[i]; result[i] = new Upgrade(row.bonus, row.benefit, row.drawback, row.penalties); }
+                return result;
+            }
+        }
+        private static readonly IReadOnlyList<Upgrade> defaults = new Upgrade[]
         {
             new(Stat.Projectiles, 1, Stat.Energy, 75, 50, 35),
             new(Stat.Damage, 80, Stat.Interval, 80, 60, 40),
@@ -84,11 +98,12 @@ namespace GameFoundation.MetaProgression
                 w.combat != null && w.combat.targetMode == CombatWeapon.TargetMode.Area,
             Stat.Range => w.range > 0,
             Stat.Duration => w.HasDuration,
+            Stat.ProjectileMultiplier => !w.continuous && !w.IsSupport,
             Stat.Speed or Stat.Projectiles => w.deliveryMethod == PortalTowerBalance.DeliveryMethod.Projectile && !w.IsSupport,
             Stat.Energy => w.energyPerSecond <= 0,
             Stat.Control => !w.IsSupport && w.damageType is DamageType.Ice or DamageType.Physical,
             Stat.Chain or Stat.FirstHit or Stat.ChainChance or Stat.ChainRetention or Stat.ChainLimit
-                => !w.IsSupport && w.damageType == DamageType.Electric,
+                => !w.IsSupport && w.weapon != Weapon.ElectricOrb && w.damageType == DamageType.Electric,
             Stat.Support => w.weapon is Weapon.HealingRay or Weapon.MagicShield,
             Stat.Armor or Stat.Drain => w.weapon == Weapon.DefenseField,
             Stat.Tick => w.HasTicks && !w.IsSupport,

@@ -37,7 +37,8 @@ namespace GameFoundation.MetaProgression
             [Min(0)] public float energyPerSecond;
             [Min(0)] public float supportAmount;
             [Min(.01f)] public float energyModeDamageScale = 1f;
-            public float BaseDamageScale(bool energyMode) => .5f * (energyMode ? energyModeDamageScale : 1f);
+            [Min(0), Tooltip("Базовый множитель урона этого оружия до усилений.")] public float baseDamageScale = .5f;
+            public float BaseDamageScale(bool energyMode) => baseDamageScale * (energyMode ? energyModeDamageScale : 1f);
             public bool IsSupport => weapon == Weapon.HealingRay || weapon == Weapon.MagicShield || weapon == Weapon.DefenseField;
             public DeliveryMethod deliveryMethod;
             public bool disabled;

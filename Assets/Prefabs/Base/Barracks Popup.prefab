@@ -1150,6 +1150,7 @@ RectTransform:
   - {fileID: 3174732344165720050}
   - {fileID: 6311375494643617233}
   - {fileID: 2263179030084897751}
+  - {fileID: 3467315100492610937}
   m_Father: {fileID: 6566852948333014643}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
@@ -1171,8 +1172,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::GameFoundation.UI.CanvasWindowFit
   margin: 20
   footerSpace: 196
-  alignBelowResources: 1
-  topInset: 110
 --- !u!1 &1695942163107655018
 GameObject:
   m_ObjectHideFlags: 0
@@ -1282,6 +1281,249 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::GameFoundation.UI.QuestReadingText
   source: {fileID: 5591837603649501888}
   display: {fileID: 668699115100776239}
+--- !u!1 &1940976792715933957
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 8004967335156243192}
+  - component: {fileID: 8502712350573164670}
+  m_Layer: 0
+  m_Name: "\u0413\u0430\u0440\u043D\u0438\u0437\u043E\u043D"
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &8004967335156243192
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1940976792715933957}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 7255475716640556648}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &8502712350573164670
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1940976792715933957}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 225263df8620a0647b1fc29fed80fce4, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::GameFoundation.Base.EntityBalanceSettings
+  entityId: garrison
+  building:
+    id: garrison
+    nameKey: base.garrison.title
+    displayName: "\u0413\u0430\u0440\u043D\u0438\u0437\u043E\u043D"
+    builtByDefault: 1
+    effect: 0
+    capacityResource: {fileID: 0}
+    capacityBeforeConstruction: 0
+    constructionCapacity: 2
+    constructionCost:
+      additionalCapacity: 1
+      resourceA: {fileID: 0}
+      costA: 0
+      resourceB: {fileID: 0}
+      costB: 0
+    levels:
+    - additionalCapacity: 1
+      resourceA: {fileID: 11400000, guid: 45c32916e7e552e44b4498d5417db2bc, type: 2}
+      costA: 3
+      resourceB: {fileID: 11400000, guid: 80528df5024cfad4d940509df98d860c, type: 2}
+      costB: 1
+    - additionalCapacity: 1
+      resourceA: {fileID: 11400000, guid: 45c32916e7e552e44b4498d5417db2bc, type: 2}
+      costA: 5
+      resourceB: {fileID: 11400000, guid: 80528df5024cfad4d940509df98d860c, type: 2}
+      costB: 2
+    - additionalCapacity: 1
+      resourceA: {fileID: 11400000, guid: 45c32916e7e552e44b4498d5417db2bc, type: 2}
+      costA: 7
+      resourceB: {fileID: 11400000, guid: 80528df5024cfad4d940509df98d860c, type: 2}
+      costB: 3
+    - additionalCapacity: 1
+      resourceA: {fileID: 11400000, guid: 45c32916e7e552e44b4498d5417db2bc, type: 2}
+      costA: 9
+      resourceB: {fileID: 11400000, guid: 80528df5024cfad4d940509df98d860c, type: 2}
+      costB: 4
+    - additionalCapacity: 1
+      resourceA: {fileID: 11400000, guid: 45c32916e7e552e44b4498d5417db2bc, type: 2}
+      costA: 11
+      resourceB: {fileID: 11400000, guid: 80528df5024cfad4d940509df98d860c, type: 2}
+      costB: 5
+    - additionalCapacity: 1
+      resourceA: {fileID: 11400000, guid: 45c32916e7e552e44b4498d5417db2bc, type: 2}
+      costA: 13
+      resourceB: {fileID: 11400000, guid: 80528df5024cfad4d940509df98d860c, type: 2}
+      costB: 6
+    - additionalCapacity: 1
+      resourceA: {fileID: 11400000, guid: 45c32916e7e552e44b4498d5417db2bc, type: 2}
+      costA: 15
+      resourceB: {fileID: 11400000, guid: 80528df5024cfad4d940509df98d860c, type: 2}
+      costB: 7
+    - additionalCapacity: 1
+      resourceA: {fileID: 11400000, guid: 45c32916e7e552e44b4498d5417db2bc, type: 2}
+      costA: 17
+      resourceB: {fileID: 11400000, guid: 80528df5024cfad4d940509df98d860c, type: 2}
+      costB: 8
+    - additionalCapacity: 1
+      resourceA: {fileID: 11400000, guid: 45c32916e7e552e44b4498d5417db2bc, type: 2}
+      costA: 19
+      resourceB: {fileID: 11400000, guid: 80528df5024cfad4d940509df98d860c, type: 2}
+      costB: 9
+    - additionalCapacity: 1
+      resourceA: {fileID: 11400000, guid: 45c32916e7e552e44b4498d5417db2bc, type: 2}
+      costA: 21
+      resourceB: {fileID: 11400000, guid: 80528df5024cfad4d940509df98d860c, type: 2}
+      costB: 10
+    - additionalCapacity: 1
+      resourceA: {fileID: 11400000, guid: 45c32916e7e552e44b4498d5417db2bc, type: 2}
+      costA: 23
+      resourceB: {fileID: 11400000, guid: 80528df5024cfad4d940509df98d860c, type: 2}
+      costB: 11
+    - additionalCapacity: 1
+      resourceA: {fileID: 11400000, guid: 45c32916e7e552e44b4498d5417db2bc, type: 2}
+      costA: 25
+      resourceB: {fileID: 11400000, guid: 80528df5024cfad4d940509df98d860c, type: 2}
+      costB: 12
+    - additionalCapacity: 1
+      resourceA: {fileID: 11400000, guid: 45c32916e7e552e44b4498d5417db2bc, type: 2}
+      costA: 27
+      resourceB: {fileID: 11400000, guid: 80528df5024cfad4d940509df98d860c, type: 2}
+      costB: 13
+    - additionalCapacity: 1
+      resourceA: {fileID: 11400000, guid: 45c32916e7e552e44b4498d5417db2bc, type: 2}
+      costA: 29
+      resourceB: {fileID: 11400000, guid: 80528df5024cfad4d940509df98d860c, type: 2}
+      costB: 14
+    - additionalCapacity: 1
+      resourceA: {fileID: 11400000, guid: 45c32916e7e552e44b4498d5417db2bc, type: 2}
+      costA: 31
+      resourceB: {fileID: 11400000, guid: 80528df5024cfad4d940509df98d860c, type: 2}
+      costB: 15
+    - additionalCapacity: 1
+      resourceA: {fileID: 11400000, guid: 45c32916e7e552e44b4498d5417db2bc, type: 2}
+      costA: 33
+      resourceB: {fileID: 11400000, guid: 80528df5024cfad4d940509df98d860c, type: 2}
+      costB: 16
+    - additionalCapacity: 1
+      resourceA: {fileID: 11400000, guid: 45c32916e7e552e44b4498d5417db2bc, type: 2}
+      costA: 35
+      resourceB: {fileID: 11400000, guid: 80528df5024cfad4d940509df98d860c, type: 2}
+      costB: 17
+    - additionalCapacity: 1
+      resourceA: {fileID: 11400000, guid: 45c32916e7e552e44b4498d5417db2bc, type: 2}
+      costA: 37
+      resourceB: {fileID: 11400000, guid: 80528df5024cfad4d940509df98d860c, type: 2}
+      costB: 18
+  recipes: []
+  improvements: []
+  recruits: []
+  trainingPrices: []
+  ring:
+    createPrice: 8
+    shufflePrice: 5
+    editPrices: 03000000060000000a000000
+    editRisks: 080000000c0000000f000000
+    riskIncrease: 2
+    qualityPrices: 0a000000140000002800000050000000
+    qualityRiskMultipliers:
+    - 1
+    - 0.4
+    - 0.2
+    - 0.08
+    - 0.025
+    baseGrowthPercent: 10
+    cellGrowthPercent: 100
+    cellStrengthMultiplier: 1.35
+    fallbackCellPercent: 15
+    cellVariationPercent: 50
+    minimumOpeningPairs: 01000000010000000100000001000000
+    maximumOpeningPairs: 01000000010000000200000002000000
+    sectorPrices: 0100000001000000020000000300000005000000080000000d000000150000002200000037000000
+    slotPrices: 050000001e000000320000003c00000046000000
+    energyPerDust: 10
+    crystalDust: 050000000a0000000f000000
+    upgradeCrystalChancePerDanger: 10
+    upgradeCrystalChanceDecrease: 5
+    upgradeCrystalMinimumChance: 5
+    upgradeCrystalQualityWeights: {x: 50, y: 35, z: 15}
+  daily:
+    extraHouseCapacity: 5
+    bakeryInputPerLevel: 1
+    breadPerFlour: 2
+    crownsForFedDay: 1
+    crownsLostForStarvation: 1
+    homelessDeathChance: 0.5
+  arrivals:
+    firstArrival: 2
+    minimumArrival: 1
+    maximumArrival: 3
+  contracts:
+    templates: []
+    bonuses: []
+    oreValue: 20
+    dustValue: 2
+    reservedDustValue: 6
+    minimumBonusRemainder: 22
+    bonusChance: 0.5
+    locationDeliveryTargets: {x: 2, y: 4, z: 6}
+    locationDeliveryPoints: {x: 35, y: 60, z: 90}
+    cartTargets: {x: 1, y: 1, z: 2}
+    cartPoints: {x: 35, y: 45, z: 60}
+  progression:
+    recruitFirstSeconds: 100
+    recruitIncrement: 20
+    veteranFirstSeconds: 600
+    veteranIncrement: 120
+    statGrowthPerRank: 0.1
+    enemyGrowthPerRank: 0.1
+    enemyArmorGrowthPerRank: 0.025
+  hitEffects:
+    stunChance: 0.1
+    igniteChance: 0.2
+    echoChance: 0.15
+    lightningJumpChance: 0.15
+    chillFraction: 0.35
+    stunSeconds: 0.45
+    stunRecoverySeconds: 1
+    burnSeconds: 3
+    burnTickSeconds: 1
+    echoDelaySeconds: 0.4
+    chillSeconds: 1.5
+    burnDamageFraction: 0.35
+    echoDamageFraction: 0.5
+    lightningDamageFraction: 0.5
+    maximumLightningJumps: 3
+  spawn:
+    forestSecondRingOreChance: 0.3
+    steppeCartHexChance: 0.25
+    cartCargoChance: 0.3
+    forestChanceRing: 2
+    forestGuaranteedOreRing: 3
+    minimumCarts: 1
+    maximumCarts: 4
+    cargoBaseQuantity: 2
+    cargoQuantityStep: 2
+    hexesForLocationUnlock: 36
+  crystalUpgrades: []
+  sharedSettings: []
 --- !u!1 &2561611081024024953
 GameObject:
   m_ObjectHideFlags: 0
@@ -1540,7 +1782,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: dd8b39d924e003148b06930e08cf4bec, type: 3}
+  m_Sprite: {fileID: 21300000, guid: 494848e457fd4000b76edf07699bfe46, type: 3}
   m_Type: 0
   m_PreserveAspect: 1
   m_FillCenter: 1
@@ -2507,6 +2749,252 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::GameFoundation.UI.QuestReadingText
   source: {fileID: 9034010645727047417}
   display: {fileID: 1837263232359804490}
+--- !u!1 &3901501747575170829
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1306570120362441256}
+  - component: {fileID: 845401274245732687}
+  m_Layer: 0
+  m_Name: reconnaissance
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1306570120362441256
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3901501747575170829}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 7255475716640556648}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &845401274245732687
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3901501747575170829}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 225263df8620a0647b1fc29fed80fce4, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::GameFoundation.Base.EntityBalanceSettings
+  entityId: reconnaissance
+  building:
+    id: reconnaissance
+    nameKey: 
+    displayName: reconnaissance
+    builtByDefault: 0
+    effect: 0
+    capacityResource: {fileID: 0}
+    capacityBeforeConstruction: 0
+    constructionCapacity: 0
+    constructionCost:
+      additionalCapacity: 1
+      resourceA: {fileID: 0}
+      costA: 0
+      resourceB: {fileID: 0}
+      costB: 0
+    levels: []
+  recipes: []
+  improvements: []
+  recruits: []
+  trainingPrices:
+  - additionalCapacity: 1
+    resourceA: {fileID: 11400000, guid: 45c32916e7e552e44b4498d5417db2bc, type: 2}
+    costA: 4
+    resourceB: {fileID: 11400000, guid: 80528df5024cfad4d940509df98d860c, type: 2}
+    costB: 0
+  - additionalCapacity: 1
+    resourceA: {fileID: 11400000, guid: 45c32916e7e552e44b4498d5417db2bc, type: 2}
+    costA: 10
+    resourceB: {fileID: 11400000, guid: 80528df5024cfad4d940509df98d860c, type: 2}
+    costB: 5
+  - additionalCapacity: 1
+    resourceA: {fileID: 11400000, guid: 45c32916e7e552e44b4498d5417db2bc, type: 2}
+    costA: 14
+    resourceB: {fileID: 11400000, guid: 80528df5024cfad4d940509df98d860c, type: 2}
+    costB: 8
+  ring:
+    createPrice: 8
+    shufflePrice: 5
+    editPrices: 03000000060000000a000000
+    editRisks: 080000000c0000000f000000
+    riskIncrease: 2
+    qualityPrices: 0a000000140000002800000050000000
+    qualityRiskMultipliers:
+    - 1
+    - 0.4
+    - 0.2
+    - 0.08
+    - 0.025
+    baseGrowthPercent: 10
+    cellGrowthPercent: 100
+    cellStrengthMultiplier: 1.35
+    fallbackCellPercent: 15
+    cellVariationPercent: 50
+    minimumOpeningPairs: 01000000010000000100000001000000
+    maximumOpeningPairs: 01000000010000000200000002000000
+    sectorPrices: 0100000001000000020000000300000005000000080000000d000000150000002200000037000000
+    slotPrices: 050000001e000000320000003c00000046000000
+    energyPerDust: 10
+    crystalDust: 050000000a0000000f000000
+    upgradeCrystalChancePerDanger: 10
+    upgradeCrystalChanceDecrease: 5
+    upgradeCrystalMinimumChance: 5
+    upgradeCrystalQualityWeights: {x: 50, y: 35, z: 15}
+  daily:
+    extraHouseCapacity: 5
+    bakeryInputPerLevel: 1
+    breadPerFlour: 2
+    crownsForFedDay: 1
+    crownsLostForStarvation: 1
+    homelessDeathChance: 0.5
+  arrivals:
+    firstArrival: 2
+    minimumArrival: 1
+    maximumArrival: 3
+  contracts:
+    templates:
+    - kind: hex
+      resource: 
+      location: 
+      targets: {x: 12, y: 18, z: 30}
+      points: {x: 35, y: 55, z: 100}
+      firstDay: 1
+      minimumArmy: 0
+    - kind: safe
+      resource: 
+      location: 
+      targets: {x: 12, y: 18, z: 24}
+      points: {x: 50, y: 75, z: 105}
+      firstDay: 1
+      minimumArmy: 0
+    - kind: kill
+      resource: Octopus
+      location: forest
+      targets: {x: 15, y: 25, z: 40}
+      points: {x: 35, y: 55, z: 85}
+      firstDay: 1
+      minimumArmy: 0
+    - kind: wave
+      resource: 
+      location: 
+      targets: {x: 2, y: 3, z: 4}
+      points: {x: 40, y: 65, z: 90}
+      firstDay: 1
+      minimumArmy: 0
+    - kind: army
+      resource: 
+      location: 
+      targets: {x: 2, y: 3, z: 4}
+      points: {x: 60, y: 90, z: 130}
+      firstDay: 1
+      minimumArmy: 6
+    - kind: dust
+      resource: 
+      location: 
+      targets: {x: 1, y: 2, z: 3}
+      points: {x: 35, y: 60, z: 95}
+      firstDay: 3
+      minimumArmy: 0
+    - kind: deliver
+      resource: Wood
+      location: forest
+      targets: {x: 10, y: 15, z: 20}
+      points: {x: 30, y: 40, z: 55}
+      firstDay: 1
+      minimumArmy: 0
+    - kind: deliver
+      resource: Berry
+      location: forest
+      targets: {x: 6, y: 10, z: 16}
+      points: {x: 30, y: 45, z: 70}
+      firstDay: 1
+      minimumArmy: 0
+    - kind: scout
+      resource: MagicOre
+      location: forest
+      targets: {x: 1, y: 1, z: 1}
+      points: {x: 30, y: 30, z: 30}
+      firstDay: 1
+      minimumArmy: 0
+    bonuses:
+    - resource: {fileID: 11400000, guid: 45c32916e7e552e44b4498d5417db2bc, type: 2}
+      value: 3
+      requiredBuilding: 
+    - resource: {fileID: 11400000, guid: 714190a53afc597489061d209836bb13, type: 2}
+      value: 7
+      requiredBuilding: 
+    - resource: {fileID: 11400000, guid: 36462f98f18148458d72142f1002b1d3, type: 2}
+      value: 16
+      requiredBuilding: 
+    - resource: {fileID: 11400000, guid: a10a6a3e8d324c83bdd10ee0d968d9e2, type: 2}
+      value: 30
+      requiredBuilding: 
+    - resource: {fileID: 11400000, guid: 32339e39c8111f8429efc731a671646b, type: 2}
+      value: 20
+      requiredBuilding: barracks
+    oreValue: 20
+    dustValue: 2
+    reservedDustValue: 6
+    minimumBonusRemainder: 22
+    bonusChance: 0.5
+    locationDeliveryTargets: {x: 2, y: 4, z: 6}
+    locationDeliveryPoints: {x: 35, y: 60, z: 90}
+    cartTargets: {x: 1, y: 1, z: 2}
+    cartPoints: {x: 35, y: 45, z: 60}
+  progression:
+    recruitFirstSeconds: 100
+    recruitIncrement: 20
+    veteranFirstSeconds: 600
+    veteranIncrement: 120
+    statGrowthPerRank: 0.1
+    enemyGrowthPerRank: 0.1
+    enemyArmorGrowthPerRank: 0.025
+  hitEffects:
+    stunChance: 0.1
+    igniteChance: 0.2
+    echoChance: 0.15
+    lightningJumpChance: 0.15
+    chillFraction: 0.35
+    stunSeconds: 0.45
+    stunRecoverySeconds: 1
+    burnSeconds: 3
+    burnTickSeconds: 1
+    echoDelaySeconds: 0.4
+    chillSeconds: 1.5
+    burnDamageFraction: 0.35
+    echoDamageFraction: 0.5
+    lightningDamageFraction: 0.5
+    maximumLightningJumps: 3
+  spawn:
+    forestSecondRingOreChance: 0.3
+    steppeCartHexChance: 0.25
+    cartCargoChance: 0.3
+    forestChanceRing: 2
+    forestGuaranteedOreRing: 3
+    minimumCarts: 1
+    maximumCarts: 4
+    cargoBaseQuantity: 2
+    cargoQuantityStep: 2
+    hexesForLocationUnlock: 36
+  crystalUpgrades: []
+  sharedSettings: []
 --- !u!1 &3922259898518402481
 GameObject:
   m_ObjectHideFlags: 0
@@ -4034,7 +4522,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: dd8b39d924e003148b06930e08cf4bec, type: 3}
+  m_Sprite: {fileID: 21300000, guid: 494848e457fd4000b76edf07699bfe46, type: 3}
   m_Type: 0
   m_PreserveAspect: 1
   m_FillCenter: 1
@@ -4155,6 +4643,219 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::GameFoundation.UI.QuestReadingText
   source: {fileID: 8455846228109720897}
   display: {fileID: 4842623448535514303}
+--- !u!1 &5424349051134832990
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1966581945564938459}
+  - component: {fileID: 6766851304908464394}
+  m_Layer: 0
+  m_Name: "\u041A\u0430\u0437\u0430\u0440\u043C\u0430"
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1966581945564938459
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5424349051134832990}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 7255475716640556648}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &6766851304908464394
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5424349051134832990}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 225263df8620a0647b1fc29fed80fce4, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::GameFoundation.Base.EntityBalanceSettings
+  entityId: barracks
+  building:
+    id: barracks
+    nameKey: base.barracks
+    displayName: "\u041A\u0430\u0437\u0430\u0440\u043C\u0430"
+    builtByDefault: 0
+    effect: 0
+    capacityResource: {fileID: 11400000, guid: c14b57b8f262efa488a593a71e3675fe, type: 2}
+    capacityBeforeConstruction: 0
+    constructionCapacity: 0
+    constructionCost:
+      additionalCapacity: 1
+      resourceA: {fileID: 11400000, guid: 45c32916e7e552e44b4498d5417db2bc, type: 2}
+      costA: 10
+      resourceB: {fileID: 11400000, guid: 80528df5024cfad4d940509df98d860c, type: 2}
+      costB: 0
+    levels: []
+  recipes: []
+  improvements: []
+  recruits:
+  - warrior: {fileID: 11400000, guid: c14b57b8f262efa488a593a71e3675fe, type: 2}
+    weapon: {fileID: 11400000, guid: 32339e39c8111f8429efc731a671646b, type: 2}
+    armor: {fileID: 0}
+    weaponAmount: 1
+    armorAmount: 1
+  - warrior: {fileID: 11400000, guid: b1342ecb6cf14d898d50f4e697fe21ad, type: 2}
+    weapon: {fileID: 11400000, guid: 97bd517d1bb98ff4b9da0cfebb78104b, type: 2}
+    armor: {fileID: 0}
+    weaponAmount: 1
+    armorAmount: 1
+  trainingPrices:
+  - additionalCapacity: 1
+    resourceA: {fileID: 11400000, guid: 45c32916e7e552e44b4498d5417db2bc, type: 2}
+    costA: 5
+    resourceB: {fileID: 11400000, guid: 80528df5024cfad4d940509df98d860c, type: 2}
+    costB: 3
+  - additionalCapacity: 1
+    resourceA: {fileID: 11400000, guid: 45c32916e7e552e44b4498d5417db2bc, type: 2}
+    costA: 10
+    resourceB: {fileID: 11400000, guid: 80528df5024cfad4d940509df98d860c, type: 2}
+    costB: 6
+  - additionalCapacity: 1
+    resourceA: {fileID: 11400000, guid: 45c32916e7e552e44b4498d5417db2bc, type: 2}
+    costA: 15
+    resourceB: {fileID: 11400000, guid: 80528df5024cfad4d940509df98d860c, type: 2}
+    costB: 9
+  - additionalCapacity: 1
+    resourceA: {fileID: 11400000, guid: 45c32916e7e552e44b4498d5417db2bc, type: 2}
+    costA: 20
+    resourceB: {fileID: 11400000, guid: 80528df5024cfad4d940509df98d860c, type: 2}
+    costB: 12
+  - additionalCapacity: 1
+    resourceA: {fileID: 11400000, guid: 45c32916e7e552e44b4498d5417db2bc, type: 2}
+    costA: 25
+    resourceB: {fileID: 11400000, guid: 80528df5024cfad4d940509df98d860c, type: 2}
+    costB: 15
+  - additionalCapacity: 1
+    resourceA: {fileID: 11400000, guid: 45c32916e7e552e44b4498d5417db2bc, type: 2}
+    costA: 30
+    resourceB: {fileID: 11400000, guid: 80528df5024cfad4d940509df98d860c, type: 2}
+    costB: 18
+  - additionalCapacity: 1
+    resourceA: {fileID: 11400000, guid: 45c32916e7e552e44b4498d5417db2bc, type: 2}
+    costA: 35
+    resourceB: {fileID: 11400000, guid: 80528df5024cfad4d940509df98d860c, type: 2}
+    costB: 21
+  - additionalCapacity: 1
+    resourceA: {fileID: 11400000, guid: 45c32916e7e552e44b4498d5417db2bc, type: 2}
+    costA: 40
+    resourceB: {fileID: 11400000, guid: 80528df5024cfad4d940509df98d860c, type: 2}
+    costB: 24
+  - additionalCapacity: 1
+    resourceA: {fileID: 11400000, guid: 45c32916e7e552e44b4498d5417db2bc, type: 2}
+    costA: 45
+    resourceB: {fileID: 11400000, guid: 80528df5024cfad4d940509df98d860c, type: 2}
+    costB: 27
+  - additionalCapacity: 1
+    resourceA: {fileID: 11400000, guid: 45c32916e7e552e44b4498d5417db2bc, type: 2}
+    costA: 50
+    resourceB: {fileID: 11400000, guid: 80528df5024cfad4d940509df98d860c, type: 2}
+    costB: 30
+  ring:
+    createPrice: 8
+    shufflePrice: 5
+    editPrices: 03000000060000000a000000
+    editRisks: 080000000c0000000f000000
+    riskIncrease: 2
+    qualityPrices: 0a000000140000002800000050000000
+    qualityRiskMultipliers:
+    - 1
+    - 0.4
+    - 0.2
+    - 0.08
+    - 0.025
+    baseGrowthPercent: 10
+    cellGrowthPercent: 100
+    cellStrengthMultiplier: 1.35
+    fallbackCellPercent: 15
+    cellVariationPercent: 50
+    minimumOpeningPairs: 01000000010000000100000001000000
+    maximumOpeningPairs: 01000000010000000200000002000000
+    sectorPrices: 0100000001000000020000000300000005000000080000000d000000150000002200000037000000
+    slotPrices: 050000001e000000320000003c00000046000000
+    energyPerDust: 10
+    crystalDust: 050000000a0000000f000000
+    upgradeCrystalChancePerDanger: 10
+    upgradeCrystalChanceDecrease: 5
+    upgradeCrystalMinimumChance: 5
+    upgradeCrystalQualityWeights: {x: 50, y: 35, z: 15}
+  daily:
+    extraHouseCapacity: 5
+    bakeryInputPerLevel: 1
+    breadPerFlour: 2
+    crownsForFedDay: 1
+    crownsLostForStarvation: 1
+    homelessDeathChance: 0.5
+  arrivals:
+    firstArrival: 2
+    minimumArrival: 1
+    maximumArrival: 3
+  contracts:
+    templates: []
+    bonuses: []
+    oreValue: 20
+    dustValue: 2
+    reservedDustValue: 6
+    minimumBonusRemainder: 22
+    bonusChance: 0.5
+    locationDeliveryTargets: {x: 2, y: 4, z: 6}
+    locationDeliveryPoints: {x: 35, y: 60, z: 90}
+    cartTargets: {x: 1, y: 1, z: 2}
+    cartPoints: {x: 35, y: 45, z: 60}
+  progression:
+    recruitFirstSeconds: 100
+    recruitIncrement: 20
+    veteranFirstSeconds: 600
+    veteranIncrement: 120
+    statGrowthPerRank: 0.1
+    enemyGrowthPerRank: 0.1
+    enemyArmorGrowthPerRank: 0.025
+  hitEffects:
+    stunChance: 0.1
+    igniteChance: 0.2
+    echoChance: 0.15
+    lightningJumpChance: 0.15
+    chillFraction: 0.35
+    stunSeconds: 0.45
+    stunRecoverySeconds: 1
+    burnSeconds: 3
+    burnTickSeconds: 1
+    echoDelaySeconds: 0.4
+    chillSeconds: 1.5
+    burnDamageFraction: 0.35
+    echoDamageFraction: 0.5
+    lightningDamageFraction: 0.5
+    maximumLightningJumps: 3
+  spawn:
+    forestSecondRingOreChance: 0.3
+    steppeCartHexChance: 0.25
+    cartCargoChance: 0.3
+    forestChanceRing: 2
+    forestGuaranteedOreRing: 3
+    minimumCarts: 1
+    maximumCarts: 4
+    cargoBaseQuantity: 2
+    cargoQuantityStep: 2
+    hexesForLocationUnlock: 36
+  crystalUpgrades: []
+  sharedSettings: []
 --- !u!1 &5779082620237718430
 GameObject:
   m_ObjectHideFlags: 0
@@ -4974,6 +5675,40 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::GameFoundation.UI.QuestReadingText
   source: {fileID: 1084116903556090411}
   display: {fileID: 8628901578122466472}
+--- !u!1 &7211998172307626022
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 7255475716640556648}
+  m_Layer: 0
+  m_Name: Balance settings
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &7255475716640556648
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7211998172307626022}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 1966581945564938459}
+  - {fileID: 8004967335156243192}
+  - {fileID: 1306570120362441256}
+  m_Father: {fileID: 6566852948333014643}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &7406726575544038365
 GameObject:
   m_ObjectHideFlags: 0
@@ -5838,6 +6573,7 @@ GameObject:
   - component: {fileID: 9019080671111665245}
   - component: {fileID: 1762126231950237491}
   - component: {fileID: 7240805931736441165}
+  - component: {fileID: 342020417440036162}
   m_Layer: 0
   m_Name: Barracks Popup
   m_TagString: Untagged
@@ -5858,6 +6594,7 @@ RectTransform:
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 902889514168427875}
+  - {fileID: 7255475716640556648}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 0}
@@ -5936,6 +6673,18 @@ MonoBehaviour:
   totalFoodAmount: {fileID: 1344040785863435689}
   affordableColor: {r: 0.55, g: 0.85, b: 0.54, a: 1}
   unaffordableColor: {r: 1, g: 0.38, b: 0.37, a: 1}
+--- !u!114 &342020417440036162
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8428082277505563060}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ec3d6e1e523490e4eb6f187a52913284, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::GameFoundation.Base.EntityBalanceRoot
 --- !u!1 &8457393539046562450
 GameObject:
   m_ObjectHideFlags: 0
@@ -6336,6 +7085,10 @@ MonoBehaviour:
   - {fileID: 3361220207078391030}
   minimumAmountWidth: 24
   iconAmountGap: 6
+  horizontalPadding: 20
+  priceGroupGap: 14
+  labelGap: 16
+  wrapLabel: 0
 --- !u!114 &8639071946456455870
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -12394,3 +13147,105 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::GameFoundation.Localization.LocalizedGameText
   source: 
+--- !u!1001 &6570859617608762154
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 902889514168427875}
+    m_Modifications:
+    - target: {fileID: 2122017528306877147, guid: a6abf1b1890676f4bbdf5c63b71d7ec0, type: 3}
+      propertyPath: m_Name
+      value: Recruit Training
+      objectReference: {fileID: 0}
+    - target: {fileID: 7723113386219814483, guid: a6abf1b1890676f4bbdf5c63b71d7ec0, type: 3}
+      propertyPath: m_Pivot.x
+      value: 0.5
+      objectReference: {fileID: 0}
+    - target: {fileID: 7723113386219814483, guid: a6abf1b1890676f4bbdf5c63b71d7ec0, type: 3}
+      propertyPath: m_Pivot.y
+      value: 0.5
+      objectReference: {fileID: 0}
+    - target: {fileID: 7723113386219814483, guid: a6abf1b1890676f4bbdf5c63b71d7ec0, type: 3}
+      propertyPath: m_AnchorMax.x
+      value: 0.5
+      objectReference: {fileID: 0}
+    - target: {fileID: 7723113386219814483, guid: a6abf1b1890676f4bbdf5c63b71d7ec0, type: 3}
+      propertyPath: m_AnchorMax.y
+      value: 0.5
+      objectReference: {fileID: 0}
+    - target: {fileID: 7723113386219814483, guid: a6abf1b1890676f4bbdf5c63b71d7ec0, type: 3}
+      propertyPath: m_AnchorMin.x
+      value: 0.5
+      objectReference: {fileID: 0}
+    - target: {fileID: 7723113386219814483, guid: a6abf1b1890676f4bbdf5c63b71d7ec0, type: 3}
+      propertyPath: m_AnchorMin.y
+      value: 0.5
+      objectReference: {fileID: 0}
+    - target: {fileID: 7723113386219814483, guid: a6abf1b1890676f4bbdf5c63b71d7ec0, type: 3}
+      propertyPath: m_SizeDelta.x
+      value: 380
+      objectReference: {fileID: 0}
+    - target: {fileID: 7723113386219814483, guid: a6abf1b1890676f4bbdf5c63b71d7ec0, type: 3}
+      propertyPath: m_SizeDelta.y
+      value: 280
+      objectReference: {fileID: 0}
+    - target: {fileID: 7723113386219814483, guid: a6abf1b1890676f4bbdf5c63b71d7ec0, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7723113386219814483, guid: a6abf1b1890676f4bbdf5c63b71d7ec0, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7723113386219814483, guid: a6abf1b1890676f4bbdf5c63b71d7ec0, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7723113386219814483, guid: a6abf1b1890676f4bbdf5c63b71d7ec0, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 7723113386219814483, guid: a6abf1b1890676f4bbdf5c63b71d7ec0, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7723113386219814483, guid: a6abf1b1890676f4bbdf5c63b71d7ec0, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7723113386219814483, guid: a6abf1b1890676f4bbdf5c63b71d7ec0, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7723113386219814483, guid: a6abf1b1890676f4bbdf5c63b71d7ec0, type: 3}
+      propertyPath: m_AnchoredPosition.x
+      value: -324
+      objectReference: {fileID: 0}
+    - target: {fileID: 7723113386219814483, guid: a6abf1b1890676f4bbdf5c63b71d7ec0, type: 3}
+      propertyPath: m_AnchoredPosition.y
+      value: -155
+      objectReference: {fileID: 0}
+    - target: {fileID: 7723113386219814483, guid: a6abf1b1890676f4bbdf5c63b71d7ec0, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7723113386219814483, guid: a6abf1b1890676f4bbdf5c63b71d7ec0, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7723113386219814483, guid: a6abf1b1890676f4bbdf5c63b71d7ec0, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: a6abf1b1890676f4bbdf5c63b71d7ec0, type: 3}
+--- !u!224 &3467315100492610937 stripped
+RectTransform:
+  m_CorrespondingSourceObject: {fileID: 7723113386219814483, guid: a6abf1b1890676f4bbdf5c63b71d7ec0, type: 3}
+  m_PrefabInstance: {fileID: 6570859617608762154}
+  m_PrefabAsset: {fileID: 0}

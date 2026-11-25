@@ -11,7 +11,7 @@ public static class DamagePaletteValidation
  public static void Run()
  {
   Check(!System.IO.File.Exists("Assets/Sprites/Resources/Iron.png"),"Obsolete iron artwork still exists");
-  var iron=AssetDatabase.LoadAssetAtPath<ResourceType>("Assets/Resources/ResourceTypes/Iron.asset");
+  var iron=AssetDatabase.LoadAssetAtPath<ResourceType>("Assets/Resources/ResourceTypes/IronOre.asset");
   Check(AssetDatabase.GetAssetPath(iron.resourceIcon)=="Assets/Sprites/Resources/UI/IronOre.png","Iron UI still uses old sprite");
   foreach(var type in new[]{DamageType.Fire,DamageType.Ice,DamageType.Electric,DamageType.Magic})
   {var world=DamagePalette.MaterialFor(type);var ui=DamagePalette.MaterialFor(type,true);Check(world!=null&&ui!=null&&!ShaderUtil.ShaderHasError(world.shader)&&!ShaderUtil.ShaderHasError(ui.shader),"Missing or broken palette shader "+type);Check(world.GetColor("_Mid")==ui.GetColor("_Mid")&&world.GetColor("_Highlight")==ui.GetColor("_Highlight"),"UI/world palettes differ "+type);}

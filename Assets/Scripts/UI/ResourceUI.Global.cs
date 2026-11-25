@@ -1,3 +1,6 @@
+using UnityEngine.UI;
+using UnityEngine.EventSystems;
+using GameFoundation.MetaProgression;
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -33,8 +36,14 @@ public partial class ResourceUI
     private int tributeHintDays = -1, tributeHintResidents, tributeHintCarts;
     private readonly Vector3[] resourceBounds = new Vector3[4];
 
+    public UnityEngine.UI.Image CrystalDustIcon => dustCell?.icon;
+
     public UnityEngine.UI.Image GetResourceIcon(ResourceType resource)
     {
+        if (resource == null) return null;
+        if (resource.Id == "CrystalDust" && dustCell != null) return dustCell.icon;
+        foreach (var group in resourceGroups)
+            if (System.Array.IndexOf(group.ids, resource.Id) >= 0) return group.cell.icon;
         foreach (var cell in globalCells)
             if (cell != null && cell.resource == resource) return cell.icon;
         return null;
@@ -45,6 +54,9 @@ public partial class ResourceUI
         if (gameObject.scene.name == "Base")
             tribute = Resources.Load<GameFoundation.Quests.QuestDefinition>("Quests/Royal Tribute");
         CenterGlobalResourceStrip();
+        ConfigureResourceGroups();
+        LiftResourceStrip();
+        WeaponRingDiagram.DustChanged += RefreshResourceGroups;
         foreach (var cell in globalCells)
         {
             if (cell?.count == null) continue;
@@ -69,6 +81,59 @@ public partial class ResourceUI
         _waitForResources = StartCoroutine(WaitForGlobalResources());
     }
 
+    private Canvas resourceOverlay;
+    internal const int OverlayOrder = short.MaxValue - 2;
+    private RectTransform flightLayer;
+
+    internal RectTransform FlightLayer
+    {
+        get
+        {
+            if (flightLayer != null) return flightLayer;
+            var layer = new GameObject("Resource flights", typeof(RectTransform), typeof(Canvas));
+            flightLayer = (RectTransform)layer.transform;
+            flightLayer.SetParent(resourceCanvas.transform, false);
+            flightLayer.anchorMin = Vector2.zero;
+            flightLayer.anchorMax = Vector2.one;
+            flightLayer.offsetMin = flightLayer.offsetMax = Vector2.zero;
+            var canvas = layer.GetComponent<Canvas>();
+            canvas.overrideSorting = true;
+            canvas.sortingLayerID = resourceCanvas.sortingLayerID;
+            canvas.sortingOrder = resourceCanvas.sortingOrder + 1;
+            return flightLayer;
+        }
+    }
+
+    private void LiftResourceStrip()
+    {
+        if (resourceOverlay != null || resourceCanvas == null ||
+            resourceCanvas.renderMode != RenderMode.ScreenSpaceOverlay) return;
+
+        var originalCanvas = resourceCanvas;
+        var overlay = new GameObject("Resource HUD Overlay", typeof(RectTransform), typeof(Canvas),
+            typeof(CanvasScaler), typeof(GraphicRaycaster));
+        UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(overlay, gameObject.scene);
+        resourceOverlay = overlay.GetComponent<Canvas>();
+        resourceOverlay.renderMode = RenderMode.ScreenSpaceOverlay;
+        resourceOverlay.sortingOrder = OverlayOrder;
+        resourceOverlay.targetDisplay = originalCanvas.targetDisplay;
+        var scaler = overlay.GetComponent<CanvasScaler>();
+        if (originalCanvas.TryGetComponent<CanvasScaler>(out var source))
+        {
+            scaler.uiScaleMode = source.uiScaleMode;
+            scaler.referenceResolution = source.referenceResolution;
+            scaler.screenMatchMode = source.screenMatchMode;
+            scaler.matchWidthOrHeight = source.matchWidthOrHeight;
+            scaler.scaleFactor = source.scaleFactor;
+            scaler.referencePixelsPerUnit = source.referencePixelsPerUnit;
+        }
+
+        var position = resourceStrip.anchoredPosition;
+        resourceStrip.SetParent(overlay.transform, false);
+        resourceStrip.anchoredPosition = position;
+        resourceCanvas = resourceOverlay;
+    }
+
     private void CenterGlobalResourceStrip()
     {
         var rect = resourceStrip = (RectTransform)transform;
@@ -84,14 +149,6 @@ public partial class ResourceUI
             var connector = Resources.Load<Sprite>("UI/Resource Strip Connector");
             if (connector != null)
             {
-                const float humanWidth = 272f;
-                float extraWidth = Mathf.Max(0, humanWidth - human.rect.width);
-                if (extraWidth > 0 && human.Find("Count") is RectTransform count)
-                {
-                    human.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, humanWidth);
-                    count.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, count.rect.width + extraWidth);
-                    count.anchoredPosition += Vector2.right * (extraWidth * .5f);
-                }
                 const float connectorGap = 24f;
                 float edge = human.anchoredPosition.x + human.rect.width * (1f - human.pivot.x);
                 float shift = edge + connectorGap - firstResource.anchoredPosition.x;
@@ -190,7 +247,7 @@ public partial class ResourceUI
             if (carts > 0) detail += TributeTooltip.Surcharge(carts, "TributeAidCartIcon", russian);
             GameFoundation.Base.BaseDisabledButtonHint.Set(tributeFocus,
                 GameFoundation.Base.BaseDisabledButtonHint.Reason.Resources, actionDetail: detail,
-                inlineIcons: TributeTooltip.Icons(tribute.requirements[0].resource));
+                inlineIcons: TributeTooltip.Icons(tribute.requirements[0].resource), extraBottomPadding: 8f);
         }
         var edge = resourceStrip.InverseTransformPoint(leftOuterCap.TransformPoint(leftOuterCap.rect.min));
         tributeBadge.position = resourceStrip.TransformPoint(new Vector3(edge.x - 12f, resourceStrip.rect.yMax, 0));
@@ -313,6 +370,7 @@ public partial class ResourceUI
                 cell.hasAmount = true;
                 cell.count.text = FormatGlobalCount(cell.resource, cell.lastAmount);
             }
+        RefreshResourceGroups();
         _waitForResources = null;
     }
 
@@ -329,6 +387,7 @@ public partial class ResourceUI
                 cell.count.color = cell.originalColor;
             }
         }
+        WeaponRingDiagram.DustChanged -= RefreshResourceGroups;
         GlobalResourceManager.OnResourceChanged -= UpdateGlobalResource;
         GameFoundation.Base.BuildingUpgradeService.Changed -= RefreshHousingCount;
         GameFoundation.Base.CraftProduction.Changed -= RefreshHousingCount;
@@ -342,7 +401,7 @@ public partial class ResourceUI
     private void UpdateGlobalResource(ResourceType type, int amount)
     {
         foreach (var cell in globalCells)
-            if (cell?.resource == type && cell.count != null)
+            if (cell != null && cell.resource == type && cell.count != null && !resourceGroups.Exists(group => group.cell == cell))
             {
                 cell.count.text = FormatGlobalCount(type, amount);
                 if (cell.hasAmount && amount != cell.lastAmount && isActiveAndEnabled)
@@ -354,13 +413,118 @@ public partial class ResourceUI
                 cell.lastAmount = amount;
                 cell.hasAmount = true;
             }
+        RefreshResourceGroups();
+    }
+
+    private GlobalResourceCell dustCell;
+    private readonly List<(GlobalResourceCell cell, string[] ids, ResourceGroupDisclosure disclosure)> resourceGroups = new();
+
+    private void ConfigureResourceGroups()
+    {
+        if (dustCell != null) return;
+        GlobalResourceCell Find(string id) => globalCells.Find(cell => cell?.resource != null && cell.resource.Id == id);
+        var weapon = Find("Sword");
+        var bow = Find("Bow");
+        var iron = Find("IronOre");
+        if (weapon == null || bow == null || iron == null) return;
+        var dustRect = (RectTransform)bow.icon.transform.parent;
+        dustCell = bow;
+        dustCell.resource = null;
+        var dustRoot = dustCell.icon.transform.parent;
+        var dustTrigger = dustRoot.GetComponent<EventTrigger>();
+        if (dustTrigger != null) dustTrigger.triggers.Clear();
+        var dustHint = dustRoot.GetComponent<ResourceTooltipTrigger>() ?? dustRoot.gameObject.AddComponent<ResourceTooltipTrigger>();
+        dustHint.Initialize("CrystalDust", dustRect);
+        dustHint.enabled = true;
+        ResourceIconSizing.Apply(dustCell.icon, Resources.Load<Sprite>("UI/Crystal Dust"));
+        AddResourceGroup(weapon, "EquipmentGroup", "Equipment Group", ResourceCatalog.EquipmentResources);
+        AddResourceGroup(iron, "CraftGroup", "Craft Materials Group", ResourceCatalog.CraftResources);
+        var food = Find("Berry");
+        if (food != null) AddResourceGroup(food, "FoodGroup", null, ResourceCatalog.FoodResources);
+        RefreshResourceGroups();
+    }
+
+    private void AddResourceGroup(GlobalResourceCell cell, string groupName, string iconName, string[] ids)
+    {
+        var root = (RectTransform)cell.icon.transform.parent;
+        if (iconName != null) ResourceIconSizing.Apply(cell.icon, Resources.Load<Sprite>("UI/" + iconName));
+        var disclosure = root.GetComponentInChildren<ResourceGroupDisclosure>(true);
+        disclosure.Bind(root, groupName, ids);
+        resourceGroups.Add((cell, ids, disclosure));
+    }
+
+    private void RefreshResourceGroups()
+    {
+        if (dustCell?.count != null) dustCell.count.text = WeaponRingDiagram.Dust.ToString();
+        var manager = GlobalResourceManager.Instance;
+        if (manager == null) return;
+        foreach (var (cell, ids, disclosure) in resourceGroups)
+        {
+            long total = 0;
+            foreach (var id in ids)
+            {
+                var resource = ResourceCatalog.Find(id);
+                if (resource != null) total += manager.GetResourceAmount(resource);
+            }
+            cell.count.text = total.ToString();
+            disclosure.Refresh();
+        }
+    }
+
+    internal bool HasDustCell => dustCell?.icon != null && resourceCanvas != null;
+    public IEnumerator FlyCrystalDust(RectTransform source, int amount)
+    {
+        if (source == null || !HasDustCell)
+        {
+            WeaponRingDiagram.AddDust(amount);
+            yield break;
+        }
+        var canvas = (RectTransform)resourceCanvas.transform;
+        var sourceCanvas = source.GetComponentInParent<Canvas>()?.rootCanvas;
+        var from = RectTransformUtility.WorldToScreenPoint(sourceCanvas?.worldCamera, source.TransformPoint(source.rect.center));
+        RectTransformUtility.ScreenPointToWorldPointInRectangle(canvas, from, resourceCanvas.worldCamera, out var start);
+        float flight = GameFoundation.UI.BaseResourceFeedback.GainSeconds;
+        float scale = GameFoundation.UI.BaseResourceFeedback.FlightScale;
+        const float stagger = .11f;
+        var icons = new Image[Mathf.Min(amount, 8)];
+        for (int i = 0; i < icons.Length; i++)
+        {
+            icons[i] = Instantiate(dustCell.icon, FlightLayer);
+            icons[i].raycastTarget = false;
+            icons[i].gameObject.SetActive(false);
+        }
+
+        int landed = 0;
+        for (float time = 0; landed < icons.Length; time += Time.unscaledDeltaTime)
+        {
+            for (int i = landed; i < icons.Length; i++)
+            {
+                float elapsed = time - stagger * i;
+                if (elapsed < 0) break;
+                float progress = Mathf.Clamp01(elapsed / flight);
+                icons[i].rectTransform.localScale = GameFoundation.UI.BaseResourceFeedback.ScaleAtProgress(scale, progress);
+                icons[i].transform.position = Vector3.Lerp(start, dustCell.icon.transform.position,
+                    Mathf.SmoothStep(0, 1, progress));
+                if (elapsed >= flight)
+                {
+                    icons[i].gameObject.SetActive(false);
+                    Destroy(icons[i].gameObject);
+                    WeaponRingDiagram.AddDust(amount / icons.Length + (i < amount % icons.Length ? 1 : 0));
+                    landed++;
+                    continue;
+                }
+                icons[i].gameObject.SetActive(true);
+            }
+            yield return null;
+        }
+
     }
 
     private static string FormatGlobalCount(ResourceType type, int amount)
     {
         var housing = GameFoundation.Base.BuildingUpgradeService.Catalog?.Find("housing");
         return housing != null && type == housing.capacityResource
-            ? $"{amount} / {GameFoundation.Base.BuildingUpgradeService.Capacity("housing")} ({GameFoundation.Base.CraftProduction.FreeResidents(type)})"
+            ? $"{amount} / {GameFoundation.Base.BuildingUpgradeService.Capacity("housing")}"
             : amount.ToString();
     }
 

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Globalization;
 using UnityEngine;
@@ -158,10 +158,24 @@ namespace GameFoundation.Saves
             Data(slot).unfinishedRunCheckpoint = null;
             Save(slot);
         }
+        private static void PreserveLearnedTutorial(SlotData source, SlotData baseline)
+        {
+            // Leaving a run rolls resources back, but learned controls should not be forgotten.
+            foreach (var entry in source.entries)
+            {
+                if (!(entry.key.StartsWith("foundation.tutorial.required.camera", StringComparison.Ordinal) ||
+                      entry.key.StartsWith("foundation.tutorial.required.seen.", StringComparison.Ordinal) ||
+                      entry.key == "foundation.tutorial.light.completed")) continue;
+                var old = baseline.entries.Find(e => e.key == entry.key);
+                if (old == null) baseline.entries.Add(new Entry { key=entry.key,type=entry.type,value=entry.value });
+                else { old.type=entry.type; old.value=entry.value; }
+            }
+        }
         internal static bool CancelRunCheckpoint(int slot)
         {
             if (WritesSuspended || !activeRuns.Contains(slot)) return false;
             var baseline = Parse(Data(slot).unfinishedRunCheckpoint);
+            PreserveLearnedTutorial(Data(slot), baseline);
             baseline.unfinishedRunCheckpoint = null;
             Persist(slot, baseline);
             UnityEngine.PlayerPrefs.Save();

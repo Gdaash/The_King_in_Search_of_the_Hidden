@@ -11,7 +11,7 @@ namespace GameFoundation.InputSupport
         public override bool GetMouseButtonDown(int button) => PlayerInput.GetMouseButtonDown(button);
         public override bool GetMouseButtonUp(int button) => PlayerInput.GetMouseButtonUp(button);
         // A is a pointer press, never a simultaneous Submit event.
-        public override bool GetButtonDown(string name) => !ControllerInput.Active && base.GetButtonDown(name);
-        public override float GetAxisRaw(string name) => ControllerInput.Active ? 0 : base.GetAxisRaw(name);
+        public override bool GetButtonDown(string name) => !ControllerInput.Active && (!GameFoundation.Quests.TutorialInputGate.Locked || name == "Submit" && UnityEngine.EventSystems.EventSystem.current?.currentSelectedGameObject == GameFoundation.Quests.TutorialInputGate.Current?.gameObject) && base.GetButtonDown(name);
+        public override float GetAxisRaw(string name) => ControllerInput.Active || GameFoundation.Quests.TutorialInputGate.Locked ? 0 : base.GetAxisRaw(name);
     }
 }

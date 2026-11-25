@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 using GameFoundation.Base;
@@ -25,7 +25,29 @@ namespace GameFoundation.Quests
         Camera uiCamera;
         float elapsed;
         bool unlockFlight;
-        const float Duration = .8f;
+        float duration;
+        float flightScale;
+
+        void Awake()
+        {
+            duration = BaseResourceFeedback.GainSeconds;
+            flightScale = BaseResourceFeedback.FlightScale;
+        }
+
+        static QuestRewardFlight CreateResourceFlight(string name, Image destination)
+        {
+            var layer = destination.GetComponentInParent<ResourceUI>().FlightLayer;
+            var go = new GameObject(name, typeof(RectTransform), typeof(QuestRewardFlight));
+            var effect = go.GetComponent<QuestRewardFlight>();
+            effect.rect = (RectTransform)go.transform;
+            effect.rect.SetParent(layer, false);
+            effect.rect.anchorMin = Vector2.zero;
+            effect.rect.anchorMax = Vector2.one;
+            effect.rect.offsetMin = effect.rect.offsetMax = Vector2.zero;
+            var canvas = destination.canvas.rootCanvas;
+            effect.uiCamera = canvas.renderMode == RenderMode.ScreenSpaceOverlay ? null : canvas.worldCamera;
+            return effect;
+        }
 
         public static void PlayUnlocks(Canvas canvas, Vector2 screenOrigin, List<ContentUnlockDefinition> unlocks)
         {
@@ -51,6 +73,7 @@ namespace GameFoundation.Quests
                     overlay.overrideSorting = true; overlay.sortingOrder = 32010;
                     effect = go.GetComponent<QuestRewardFlight>();
                     effect.unlockFlight = true;
+                    effect.duration = .8f;
                     effect.rect = (RectTransform)go.transform;
                     effect.rect.anchorMin = Vector2.zero; effect.rect.anchorMax = Vector2.one;
                     effect.rect.offsetMin = effect.rect.offsetMax = Vector2.zero;
@@ -79,26 +102,22 @@ namespace GameFoundation.Quests
 
         public static void Play(Canvas canvas, Vector2 screenOrigin, List<QuestDefinition.ResourceReward> rewards)
         {
+            if (UnityEngine.SceneManagement.SceneManager.GetActiveScene().name == "Base" && GameFoundation.UI.BaseResourceFeedback.Source != null) return;
             if (canvas == null || rewards == null) return;
-            canvas = canvas.rootCanvas;
             var destinations = new Dictionary<ResourceType, Image>();
-            foreach (var panel in canvas.GetComponentsInChildren<ResourceUI>())
+            Image firstDestination = null;
+            foreach (var panel in Object.FindObjectsByType<ResourceUI>(FindObjectsSortMode.None))
                 if (panel.DisplaysGlobalResources)
                     foreach (var reward in rewards)
                     {
                         if (reward?.resource == null) continue;
                         var icon = panel.GetResourceIcon(reward.resource);
-                        if (icon != null && icon.isActiveAndEnabled) destinations[reward.resource] = icon;
+                        if (icon == null || !icon.isActiveAndEnabled) continue;
+                        destinations[reward.resource] = icon;
+                        firstDestination ??= icon;
                     }
-            if (destinations.Count == 0) return;
-            var go = new GameObject("Quest reward flight", typeof(RectTransform), typeof(Canvas), typeof(QuestRewardFlight));
-            go.transform.SetParent(canvas.transform, false);
-            var overlay = go.GetComponent<Canvas>(); overlay.overrideSorting = true; overlay.sortingOrder = 32010;
-            var effect = go.GetComponent<QuestRewardFlight>();
-            effect.rect = (RectTransform)go.transform;
-            effect.rect.anchorMin = Vector2.zero; effect.rect.anchorMax = Vector2.one;
-            effect.rect.offsetMin = effect.rect.offsetMax = Vector2.zero;
-            effect.uiCamera = canvas.renderMode == RenderMode.ScreenSpaceOverlay ? null : canvas.worldCamera;
+            if (firstDestination == null) return;
+            var effect = CreateResourceFlight("Quest reward flight", firstDestination);
             RectTransformUtility.ScreenPointToLocalPointInRectangle(effect.rect, screenOrigin, effect.uiCamera, out var start);
             int group = 0;
             foreach (var reward in rewards)
@@ -116,7 +135,7 @@ namespace GameFoundation.Quests
                 }
                 group++;
             }
-            if (effect.particles.Count == 0) Destroy(go);
+            if (effect.particles.Count == 0) Destroy(effect.gameObject);
         }
         /// <summary>One full-size resource icon per unit. Ownership is committed only on arrival.</summary>
         public static void PlayGrant(Canvas canvas, ResourceType resource, int count, System.Action arrived, Vector2 centerOffset = default)
@@ -124,21 +143,14 @@ namespace GameFoundation.Quests
             if (count <= 0) return;
             Image destination = null;
             if (canvas != null)
-                foreach (var ui in canvas.rootCanvas.GetComponentsInChildren<ResourceUI>())
+                foreach (var ui in Object.FindObjectsByType<ResourceUI>(FindObjectsSortMode.None))
                     if (ui.DisplaysGlobalResources && ui.GetResourceIcon(resource) is Image icon && icon.isActiveAndEnabled) destination = icon;
             if (canvas == null || destination == null)
             {
                 for (int i = 0; i < count; i++) arrived?.Invoke();
                 return;
             }
-            canvas = canvas.rootCanvas;
-            var go = new GameObject("Royal aid resource flight", typeof(RectTransform), typeof(Canvas), typeof(QuestRewardFlight));
-            go.transform.SetParent(canvas.transform, false);
-            var overlay = go.GetComponent<Canvas>(); overlay.overrideSorting = true; overlay.sortingOrder = 32010;
-            var effect = go.GetComponent<QuestRewardFlight>(); effect.rect = (RectTransform)go.transform;
-            effect.rect.anchorMin = Vector2.zero; effect.rect.anchorMax = Vector2.one;
-            effect.rect.offsetMin = effect.rect.offsetMax = Vector2.zero;
-            effect.uiCamera = canvas.renderMode == RenderMode.ScreenSpaceOverlay ? null : canvas.worldCamera;
+            var effect = CreateResourceFlight("Royal aid resource flight", destination);
             int rows = Mathf.CeilToInt(count / 8f);
             Vector2 size = resource.resourceIcon != null ? resource.resourceIcon.rect.size * 2f : new Vector2(48,48);
             for (int i = 0; i < count; i++)
@@ -154,21 +166,16 @@ namespace GameFoundation.Quests
         public static void PlayChanges(Canvas canvas, List<QuestDefinition.ResourceReward> changes, System.Action completed)
         {
             if (canvas == null || changes == null || changes.Count == 0) { completed?.Invoke(); return; }
-            canvas = canvas.rootCanvas;
-            var go = new GameObject("Resource changes flight",typeof(RectTransform),typeof(Canvas),typeof(QuestRewardFlight));
-            go.transform.SetParent(canvas.transform,false);
-            var overlay = go.GetComponent<Canvas>(); overlay.overrideSorting = true; overlay.sortingOrder = 32010;
-            var effect = go.GetComponent<QuestRewardFlight>(); effect.rect = (RectTransform)go.transform;
-            effect.rect.anchorMin = Vector2.zero; effect.rect.anchorMax = Vector2.one; effect.rect.offsetMin = effect.rect.offsetMax = Vector2.zero;
-            effect.uiCamera = canvas.renderMode == RenderMode.ScreenSpaceOverlay ? null : canvas.worldCamera;
+            QuestRewardFlight effect = null;
             int remaining = changes.Count;
             void Arrive() { if (--remaining == 0) completed?.Invoke(); }
             for (int i = 0; i < changes.Count; i++)
             {
                 var change = changes[i]; Image destination = null;
-                foreach (var panel in canvas.GetComponentsInChildren<ResourceUI>())
+                foreach (var panel in Object.FindObjectsByType<ResourceUI>(FindObjectsSortMode.None))
                     if (panel.DisplaysGlobalResources && change.resource != null) destination = panel.GetResourceIcon(change.resource) ?? destination;
                 if (destination == null || change.amount == 0) { Arrive(); continue; }
+                effect ??= CreateResourceFlight("Resource changes flight", destination);
                 var image = new GameObject("Resource delta",typeof(RectTransform),typeof(Image)).GetComponent<Image>();
                 image.transform.SetParent(effect.rect,false); image.raycastTarget = false; ResourceIconSizing.Apply(image,change.resource.resourceIcon);
                 Vector2 origin = new Vector2((i%3-1)*220,((Mathf.CeilToInt(changes.Count/3f)-1)*.5f-i/3)*80);
@@ -190,9 +197,11 @@ namespace GameFoundation.Quests
             foreach (var particle in particles)
             {
                 if (particle.image == null) continue;
-                if (particle.target == null && particle.targetRect == null) { particle.arrived?.Invoke(); particle.arrived = null; Destroy(particle.image.gameObject); continue; }
-                float t = (elapsed - particle.delay) / Duration;
-                if (t >= 1) { particle.arrived?.Invoke(); particle.arrived = null; Destroy(particle.image.gameObject); continue; }
+                if (particle.target == null && particle.targetRect == null) { using (GameFoundation.UI.BaseResourceFeedback.At(null, true)) { particle.arrived?.Invoke(); } particle.arrived = null; Destroy(particle.image.gameObject); continue; }
+                float t = (elapsed - particle.delay) / duration;
+                if (!unlockFlight && t >= 0)
+                    particle.image.rectTransform.localScale = BaseResourceFeedback.ScaleAtProgress(flightScale, t);
+                if (t >= 1) { using (GameFoundation.UI.BaseResourceFeedback.At(null, true)) { particle.arrived?.Invoke(); } particle.arrived = null; Destroy(particle.image.gameObject); continue; }
                 remaining = true;
                 if (t < 0) continue;
                 var destinationCanvas = particle.targetCanvas != null ? particle.targetCanvas : particle.target.canvas.rootCanvas;

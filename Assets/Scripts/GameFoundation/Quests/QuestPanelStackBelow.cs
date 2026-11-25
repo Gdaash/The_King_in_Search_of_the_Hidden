@@ -7,6 +7,7 @@ namespace GameFoundation.Quests
     {
         [SerializeField] private QuestPanel primaryPanel;
         [SerializeField, Min(0)] private float gap = 12;
+        internal void Bind(QuestPanel panel) => primaryPanel = panel;
         private void LateUpdate()
         {
             if (primaryPanel == null) return;

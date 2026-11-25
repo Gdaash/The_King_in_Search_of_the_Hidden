@@ -9,7 +9,7 @@ namespace GameFoundation.MetaProgression
         private bool initialized;
         public int Level { get; private set; } = 1;
         public float StatMultiplier => MultiplierForLevel(Level);
-        public static float MultiplierForLevel(int level) => 1f + (Mathf.Clamp(level, 1, 50) - 1) * .1f;
+        public static float MultiplierForLevel(int level) => 1f + (Mathf.Clamp(level, 1, 50) - 1) * (GameFoundation.Base.EntityBalance.Progression?.enemyGrowthPerRank ?? .1f);
 
         private void Awake() => Initialize(AlarmSystem.Instance != null ? AlarmSystem.Instance.EnemyLevel : 1);
 

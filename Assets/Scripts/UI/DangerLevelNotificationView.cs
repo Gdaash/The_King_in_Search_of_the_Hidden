@@ -53,7 +53,8 @@ public sealed class DangerLevelNotificationView : MonoBehaviour
             edge = Mathf.Max(edge, BarEdge(upperDecoration));
         var lower = notificationBelow?.Invoke();
         if (lower != null && lower.gameObject.activeInHierarchy)
-            edge = Mathf.Max(edge, BarEdge((RectTransform)lower.transform));
+            edge = aboveBar ? Mathf.Max(edge, BarEdge((RectTransform)lower.transform)) :
+                Mathf.Min(edge, BarEdge((RectTransform)lower.transform));
         var rect = (RectTransform)transform;
         float halfHeight = Mathf.Abs(rootCanvas.InverseTransformVector(rect.TransformVector(Vector3.up * rect.rect.height * .5f)).y);
         float y = edge + (aboveBar ? 1 : -1) * (gap + halfHeight);

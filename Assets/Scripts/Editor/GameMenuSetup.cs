@@ -32,7 +32,7 @@ public static class GameMenuSetup
         Place((RectTransform)exit.transform,new Vector2(400,48),new Vector2(0,-40));
         Place((RectTransform)cancel.transform,new Vector2(400,48),new Vector2(0,-120));
         foreach(var b in new[]{settings,exit,cancel}){b.onClick=new UnityEngine.UI.Button.ButtonClickedEvent();b.navigation=new UnityEngine.UI.Navigation{mode=UnityEngine.UI.Navigation.Mode.None};}
-        var canvas=root.AddComponent<Canvas>();canvas.overrideSorting=true;canvas.sortingOrder=32700;root.AddComponent<UnityEngine.UI.GraphicRaycaster>();
+        var canvas=root.AddComponent<Canvas>();canvas.overrideSorting=true;canvas.sortingOrder=32767;root.AddComponent<UnityEngine.UI.GraphicRaycaster>();
         var controller=root.AddComponent<GameMenuController>();var so=new SerializedObject(controller);
         Ref(so,"window",window.gameObject);Ref(so,"title",title);Ref(so,"description",description);
         Ref(so,"settingsButton",settings);Ref(so,"exitButton",exit);Ref(so,"cancelButton",cancel);

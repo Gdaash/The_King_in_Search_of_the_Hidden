@@ -1694,6 +1694,7 @@ RectTransform:
   - {fileID: 4513249914567494448}
   - {fileID: 6109279574838613384}
   - {fileID: 851839662942783146}
+  - {fileID: 6906268301688395752}
   m_Father: {fileID: 402918889062033831}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
@@ -2962,6 +2963,7 @@ MonoBehaviour:
   horizontalPadding: 20
   priceGroupGap: 14
   labelGap: 16
+  wrapLabel: 0
 --- !u!1 &2738161630422322464
 GameObject:
   m_ObjectHideFlags: 0
@@ -3632,6 +3634,219 @@ MonoBehaviour:
   m_FlexibleWidth: -1
   m_FlexibleHeight: -1
   m_LayoutPriority: 1
+--- !u!1 &3730850643513476296
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 3288776376734631277}
+  - component: {fileID: 2743171643192896221}
+  m_Layer: 0
+  m_Name: "\u0421\u0442\u0440\u0435\u043B\u044C\u0431\u0438\u0449\u0435"
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &3288776376734631277
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3730850643513476296}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 5659586564708375394}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &2743171643192896221
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3730850643513476296}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 225263df8620a0647b1fc29fed80fce4, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::GameFoundation.Base.EntityBalanceSettings
+  entityId: archery_range
+  building:
+    id: archery_range
+    nameKey: base.archery_range
+    displayName: "\u0421\u0442\u0440\u0435\u043B\u044C\u0431\u0438\u0449\u0435"
+    builtByDefault: 0
+    effect: 0
+    capacityResource: {fileID: 11400000, guid: 36bcea7d37e67cc488aa2acdbacf6b24, type: 2}
+    capacityBeforeConstruction: 0
+    constructionCapacity: 0
+    constructionCost:
+      additionalCapacity: 1
+      resourceA: {fileID: 11400000, guid: 45c32916e7e552e44b4498d5417db2bc, type: 2}
+      costA: 10
+      resourceB: {fileID: 11400000, guid: 80528df5024cfad4d940509df98d860c, type: 2}
+      costB: 0
+    levels: []
+  recipes: []
+  improvements: []
+  recruits:
+  - warrior: {fileID: 11400000, guid: 36bcea7d37e67cc488aa2acdbacf6b24, type: 2}
+    weapon: {fileID: 11400000, guid: e0aaf28648e4d0741930f50683c49d27, type: 2}
+    armor: {fileID: 11400000, guid: a88213d329024a53b1f376a3a6995184, type: 2}
+    weaponAmount: 1
+    armorAmount: 1
+  - warrior: {fileID: 11400000, guid: 3ec1e53f619b4d74a824fa34cb78016b, type: 2}
+    weapon: {fileID: 11400000, guid: 8d27b86460e7652438a931143e720ef3, type: 2}
+    armor: {fileID: 11400000, guid: defe4b73ea624182b16ccb4578dffc5d, type: 2}
+    weaponAmount: 1
+    armorAmount: 1
+  trainingPrices:
+  - additionalCapacity: 1
+    resourceA: {fileID: 11400000, guid: 45c32916e7e552e44b4498d5417db2bc, type: 2}
+    costA: 5
+    resourceB: {fileID: 11400000, guid: 80528df5024cfad4d940509df98d860c, type: 2}
+    costB: 3
+  - additionalCapacity: 1
+    resourceA: {fileID: 11400000, guid: 45c32916e7e552e44b4498d5417db2bc, type: 2}
+    costA: 10
+    resourceB: {fileID: 11400000, guid: 80528df5024cfad4d940509df98d860c, type: 2}
+    costB: 6
+  - additionalCapacity: 1
+    resourceA: {fileID: 11400000, guid: 45c32916e7e552e44b4498d5417db2bc, type: 2}
+    costA: 15
+    resourceB: {fileID: 11400000, guid: 80528df5024cfad4d940509df98d860c, type: 2}
+    costB: 9
+  - additionalCapacity: 1
+    resourceA: {fileID: 11400000, guid: 45c32916e7e552e44b4498d5417db2bc, type: 2}
+    costA: 20
+    resourceB: {fileID: 11400000, guid: 80528df5024cfad4d940509df98d860c, type: 2}
+    costB: 12
+  - additionalCapacity: 1
+    resourceA: {fileID: 11400000, guid: 45c32916e7e552e44b4498d5417db2bc, type: 2}
+    costA: 25
+    resourceB: {fileID: 11400000, guid: 80528df5024cfad4d940509df98d860c, type: 2}
+    costB: 15
+  - additionalCapacity: 1
+    resourceA: {fileID: 11400000, guid: 45c32916e7e552e44b4498d5417db2bc, type: 2}
+    costA: 30
+    resourceB: {fileID: 11400000, guid: 80528df5024cfad4d940509df98d860c, type: 2}
+    costB: 18
+  - additionalCapacity: 1
+    resourceA: {fileID: 11400000, guid: 45c32916e7e552e44b4498d5417db2bc, type: 2}
+    costA: 35
+    resourceB: {fileID: 11400000, guid: 80528df5024cfad4d940509df98d860c, type: 2}
+    costB: 21
+  - additionalCapacity: 1
+    resourceA: {fileID: 11400000, guid: 45c32916e7e552e44b4498d5417db2bc, type: 2}
+    costA: 40
+    resourceB: {fileID: 11400000, guid: 80528df5024cfad4d940509df98d860c, type: 2}
+    costB: 24
+  - additionalCapacity: 1
+    resourceA: {fileID: 11400000, guid: 45c32916e7e552e44b4498d5417db2bc, type: 2}
+    costA: 45
+    resourceB: {fileID: 11400000, guid: 80528df5024cfad4d940509df98d860c, type: 2}
+    costB: 27
+  - additionalCapacity: 1
+    resourceA: {fileID: 11400000, guid: 45c32916e7e552e44b4498d5417db2bc, type: 2}
+    costA: 50
+    resourceB: {fileID: 11400000, guid: 80528df5024cfad4d940509df98d860c, type: 2}
+    costB: 30
+  ring:
+    createPrice: 8
+    shufflePrice: 5
+    editPrices: 03000000060000000a000000
+    editRisks: 080000000c0000000f000000
+    riskIncrease: 2
+    qualityPrices: 0a000000140000002800000050000000
+    qualityRiskMultipliers:
+    - 1
+    - 0.4
+    - 0.2
+    - 0.08
+    - 0.025
+    baseGrowthPercent: 10
+    cellGrowthPercent: 100
+    cellStrengthMultiplier: 1.35
+    fallbackCellPercent: 15
+    cellVariationPercent: 50
+    minimumOpeningPairs: 01000000010000000100000001000000
+    maximumOpeningPairs: 01000000010000000200000002000000
+    sectorPrices: 0100000001000000020000000300000005000000080000000d000000150000002200000037000000
+    slotPrices: 050000001e000000320000003c00000046000000
+    energyPerDust: 10
+    crystalDust: 050000000a0000000f000000
+    upgradeCrystalChancePerDanger: 10
+    upgradeCrystalChanceDecrease: 5
+    upgradeCrystalMinimumChance: 5
+    upgradeCrystalQualityWeights: {x: 50, y: 35, z: 15}
+  daily:
+    extraHouseCapacity: 5
+    bakeryInputPerLevel: 1
+    breadPerFlour: 2
+    crownsForFedDay: 1
+    crownsLostForStarvation: 1
+    homelessDeathChance: 0.5
+  arrivals:
+    firstArrival: 2
+    minimumArrival: 1
+    maximumArrival: 3
+  contracts:
+    templates: []
+    bonuses: []
+    oreValue: 20
+    dustValue: 2
+    reservedDustValue: 6
+    minimumBonusRemainder: 22
+    bonusChance: 0.5
+    locationDeliveryTargets: {x: 2, y: 4, z: 6}
+    locationDeliveryPoints: {x: 35, y: 60, z: 90}
+    cartTargets: {x: 1, y: 1, z: 2}
+    cartPoints: {x: 35, y: 45, z: 60}
+  progression:
+    recruitFirstSeconds: 100
+    recruitIncrement: 20
+    veteranFirstSeconds: 600
+    veteranIncrement: 120
+    statGrowthPerRank: 0.1
+    enemyGrowthPerRank: 0.1
+    enemyArmorGrowthPerRank: 0.025
+  hitEffects:
+    stunChance: 0.1
+    igniteChance: 0.2
+    echoChance: 0.15
+    lightningJumpChance: 0.15
+    chillFraction: 0.35
+    stunSeconds: 0.45
+    stunRecoverySeconds: 1
+    burnSeconds: 3
+    burnTickSeconds: 1
+    echoDelaySeconds: 0.4
+    chillSeconds: 1.5
+    burnDamageFraction: 0.35
+    echoDamageFraction: 0.5
+    lightningDamageFraction: 0.5
+    maximumLightningJumps: 3
+  spawn:
+    forestSecondRingOreChance: 0.3
+    steppeCartHexChance: 0.25
+    cartCargoChance: 0.3
+    forestChanceRing: 2
+    forestGuaranteedOreRing: 3
+    minimumCarts: 1
+    maximumCarts: 4
+    cargoBaseQuantity: 2
+    cargoQuantityStep: 2
+    hexesForLocationUnlock: 36
+  crystalUpgrades: []
+  sharedSettings: []
 --- !u!1 &3850673440411106164
 GameObject:
   m_ObjectHideFlags: 0
@@ -5612,6 +5827,38 @@ RectTransform:
   m_AnchoredPosition: {x: -344, y: 168.78}
   m_SizeDelta: {x: 342, y: 48}
   m_Pivot: {x: 0.5, y: 0.5}
+--- !u!1 &5614430521990125467
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 5659586564708375394}
+  m_Layer: 0
+  m_Name: Balance settings
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &5659586564708375394
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5614430521990125467}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 3288776376734631277}
+  m_Father: {fileID: 402918889062033831}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &5739281292591609263
 GameObject:
   m_ObjectHideFlags: 0
@@ -6434,6 +6681,7 @@ GameObject:
   - component: {fileID: 6465659017448743775}
   - component: {fileID: 5448618818710445260}
   - component: {fileID: 608933999060044565}
+  - component: {fileID: 1551871533208777445}
   m_Layer: 0
   m_Name: Archery Range Popup
   m_TagString: Untagged
@@ -6454,6 +6702,7 @@ RectTransform:
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 5125546417656367891}
+  - {fileID: 5659586564708375394}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 0}
@@ -6554,6 +6803,18 @@ MonoBehaviour:
   crossbowman: {fileID: 11400000, guid: 3ec1e53f619b4d74a824fa34cb78016b, type: 2}
   crossbow: {fileID: 11400000, guid: 8d27b86460e7652438a931143e720ef3, type: 2}
   crossbowmanDescription: {fileID: 11400000, guid: 3e2ea9ab856583a4ca93c7f4af4851ac, type: 2}
+--- !u!114 &1551871533208777445
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6547295777057481922}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ec3d6e1e523490e4eb6f187a52913284, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::GameFoundation.Base.EntityBalanceRoot
 --- !u!1 &6684765227811869053
 GameObject:
   m_ObjectHideFlags: 0
@@ -9902,6 +10163,112 @@ MonoBehaviour:
   m_FlexibleWidth: -1
   m_FlexibleHeight: -1
   m_LayoutPriority: 1
+--- !u!1001 &3817360169522653627
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 5125546417656367891}
+    m_Modifications:
+    - target: {fileID: 2122017528306877147, guid: a6abf1b1890676f4bbdf5c63b71d7ec0, type: 3}
+      propertyPath: m_Name
+      value: Recruit Training
+      objectReference: {fileID: 0}
+    - target: {fileID: 7723113386219814483, guid: a6abf1b1890676f4bbdf5c63b71d7ec0, type: 3}
+      propertyPath: m_Pivot.x
+      value: 0.5
+      objectReference: {fileID: 0}
+    - target: {fileID: 7723113386219814483, guid: a6abf1b1890676f4bbdf5c63b71d7ec0, type: 3}
+      propertyPath: m_Pivot.y
+      value: 0.5
+      objectReference: {fileID: 0}
+    - target: {fileID: 7723113386219814483, guid: a6abf1b1890676f4bbdf5c63b71d7ec0, type: 3}
+      propertyPath: m_AnchorMax.x
+      value: 0.5
+      objectReference: {fileID: 0}
+    - target: {fileID: 7723113386219814483, guid: a6abf1b1890676f4bbdf5c63b71d7ec0, type: 3}
+      propertyPath: m_AnchorMax.y
+      value: 0.5
+      objectReference: {fileID: 0}
+    - target: {fileID: 7723113386219814483, guid: a6abf1b1890676f4bbdf5c63b71d7ec0, type: 3}
+      propertyPath: m_AnchorMin.x
+      value: 0.5
+      objectReference: {fileID: 0}
+    - target: {fileID: 7723113386219814483, guid: a6abf1b1890676f4bbdf5c63b71d7ec0, type: 3}
+      propertyPath: m_AnchorMin.y
+      value: 0.5
+      objectReference: {fileID: 0}
+    - target: {fileID: 7723113386219814483, guid: a6abf1b1890676f4bbdf5c63b71d7ec0, type: 3}
+      propertyPath: m_SizeDelta.x
+      value: 380
+      objectReference: {fileID: 0}
+    - target: {fileID: 7723113386219814483, guid: a6abf1b1890676f4bbdf5c63b71d7ec0, type: 3}
+      propertyPath: m_SizeDelta.y
+      value: 280
+      objectReference: {fileID: 0}
+    - target: {fileID: 7723113386219814483, guid: a6abf1b1890676f4bbdf5c63b71d7ec0, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7723113386219814483, guid: a6abf1b1890676f4bbdf5c63b71d7ec0, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7723113386219814483, guid: a6abf1b1890676f4bbdf5c63b71d7ec0, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7723113386219814483, guid: a6abf1b1890676f4bbdf5c63b71d7ec0, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 7723113386219814483, guid: a6abf1b1890676f4bbdf5c63b71d7ec0, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7723113386219814483, guid: a6abf1b1890676f4bbdf5c63b71d7ec0, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7723113386219814483, guid: a6abf1b1890676f4bbdf5c63b71d7ec0, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7723113386219814483, guid: a6abf1b1890676f4bbdf5c63b71d7ec0, type: 3}
+      propertyPath: m_AnchoredPosition.x
+      value: -324
+      objectReference: {fileID: 0}
+    - target: {fileID: 7723113386219814483, guid: a6abf1b1890676f4bbdf5c63b71d7ec0, type: 3}
+      propertyPath: m_AnchoredPosition.y
+      value: -155
+      objectReference: {fileID: 0}
+    - target: {fileID: 7723113386219814483, guid: a6abf1b1890676f4bbdf5c63b71d7ec0, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7723113386219814483, guid: a6abf1b1890676f4bbdf5c63b71d7ec0, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7723113386219814483, guid: a6abf1b1890676f4bbdf5c63b71d7ec0, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8015864524188048085, guid: a6abf1b1890676f4bbdf5c63b71d7ec0, type: 3}
+      propertyPath: facility
+      value: archery_range
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: a6abf1b1890676f4bbdf5c63b71d7ec0, type: 3}
+--- !u!224 &6906268301688395752 stripped
+RectTransform:
+  m_CorrespondingSourceObject: {fileID: 7723113386219814483, guid: a6abf1b1890676f4bbdf5c63b71d7ec0, type: 3}
+  m_PrefabInstance: {fileID: 3817360169522653627}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1001 &6891824695593180486
 PrefabInstance:
   m_ObjectHideFlags: 0

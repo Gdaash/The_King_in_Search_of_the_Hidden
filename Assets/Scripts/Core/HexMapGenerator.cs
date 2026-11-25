@@ -112,6 +112,22 @@ public class HexMapGenerator : MonoBehaviour
         return positions;
     }
 
+    internal HexBlocker[] OrderedRingHexes(HexBlocker[] hexes, int ringNumber)
+    {
+        var positions = GetRingPositions(ringNumber);
+        var ordered = new HexBlocker[positions.Count];
+        foreach (var hex in hexes)
+        {
+            Transform root = hex.transform;
+            while (root.parent != null && root.parent != transform) root = root.parent;
+            if (root.parent != transform) continue;
+            Vector3 point = root.localPosition;
+            int index = positions.FindIndex(position => ((Vector2)(position - point)).sqrMagnitude < .01f);
+            if (index >= 0) ordered[index] = hex;
+        }
+        return ordered;
+    }
+
     private List<GameObject> BuildPrefabPool(RingConfig ring)
     {
         var pool = new List<GameObject>();
@@ -130,6 +146,19 @@ public class HexMapGenerator : MonoBehaviour
             int j = Random.Range(0, i + 1);
             (list[i], list[j]) = (list[j], list[i]);
         }
+    }
+
+    internal bool ContainsStartingHex(Vector2 point)
+    {
+        // World can leave the central tile empty so that the portal supplies its artwork.
+        if (hexScale <= 0) return false;
+        Vector2 offset = point - (Vector2)centerPosition;
+        foreach (var direction in RingDirections)
+        {
+            Vector2 neighbor = (Vector2)direction * hexScale;
+            if (Vector2.Dot(offset, neighbor) > neighbor.sqrMagnitude * .5f) return false;
+        }
+        return true;
     }
 
     public bool IsFirstRingHex(Transform hexTransform)

@@ -1,4 +1,5 @@
 using GameFoundation.Localization;
+using GameFoundation.MetaProgression;
 using GameFoundation.Saves;
 using GameFoundation.UI;
 using TMPro;
@@ -24,15 +25,17 @@ namespace GameFoundation.Base
         private const float TrainingTabCenter = FirstCardTop - TrainingTabHeight * .5f - 2f;
         internal const string DistrictName = "Военный квартал";
         private readonly BaseBuildingConstruction[] buildings = new BaseBuildingConstruction[3];
-        private readonly PopupChoiceRowStyle[] cards = new PopupChoiceRowStyle[4];
+        private const int ReconTab = 4;
+        private readonly PopupChoiceRowStyle[] cards = new PopupChoiceRowStyle[5];
         private readonly PopupChoicePrice[,] prices = new PopupChoicePrice[3, 2];
-        private readonly Text[] names = new Text[4];
-        private readonly Text[] statuses = new Text[4];
+        private PopupChoicePrice reconPriceWood, reconPriceStone;
+        private readonly Text[] names = new Text[5];
+        private readonly Text[] statuses = new Text[5];
         private GameObject[] pages;
         private RectTransform district;
         private RectTransform roster;
         private readonly RectTransform[] dimmerSections = new RectTransform[4];
-        private Text title, sidebarHeading, heading, lockedLabel, buildLabel;
+        private Text title, sidebarHeading, heading, lockedLabel, buildLabel, reconDescription;
         private Button build;
         private PopupChoicePrice[] buildPrices;
         private LocalizationService language;
@@ -102,12 +105,13 @@ namespace GameFoundation.Base
                 var facility = buildings[i];
                 if (!facility.IsBuilt && facility.CanAffordConstruction) return true;
                 if (!facility.IsBuilt) continue;
+                if (RecruitTraining.CanUpgrade(facility.BuildingId)) return true;
                 var training = pages[i].GetComponent<MilitaryTrainingView>();
                 if (i == 0 && rangeTraining.CanTrainSlinger(training)) return true;
                 if (training.TryGetComponent<RangeTrainingTabs>(out var range) ? range.CanTrain : training.CanArmWarrior)
                     return true;
             }
-            return BuildingUpgradeService.CanUpgrade(BuildingUpgradeService.Garrison);
+            return Reconnaissance.CanBuildOrUpgrade || BuildingUpgradeService.CanUpgrade(BuildingUpgradeService.Garrison);
         }
 
         private void Open()
@@ -153,7 +157,9 @@ namespace GameFoundation.Base
 
         private void Close()
         {
-            PopupMotion.Hide(district.gameObject);
+            var onClosed = returnToRecon;
+            returnToRecon = null;
+            PopupMotion.Hide(district.gameObject, onClosed);
         }
 
         private void CreateDistrict()
@@ -194,10 +200,11 @@ namespace GameFoundation.Base
             sidebarHeading = Label(sidebar, titleTemplate, "Buildings", new Vector2(332, 42), new Vector2(0, 407), 24, TextAnchor.MiddleLeft);
             var priceFont = Resources.Load<TMP_FontAsset>("Fonts/Pixellari Reading UI");
             const float rowHeight = 94f;
-            for (int i = 0; i < cards.Length; i++)
+            var buildingOrder = new[] { GarrisonTab, 0, ReconTab, 1, 2 };
+            for (int rowIndex = 0; rowIndex < buildingOrder.Length; rowIndex++)
             {
-                int index = i;
-                var row = Rect(sidebar, "Building choice", new Vector2(332, rowHeight), new Vector2(0, FirstCardTop - rowHeight * .5f - 110 * i));
+                int i = buildingOrder[rowIndex];
+                var row = Rect(sidebar, "Building choice", new Vector2(332, rowHeight), new Vector2(0, FirstCardTop - rowHeight * .5f - 110 * rowIndex));
                 var image = row.gameObject.AddComponent<Image>();
                 var button = row.gameObject.AddComponent<Button>();
                 button.targetGraphic = image;
@@ -210,7 +217,16 @@ namespace GameFoundation.Base
                     prices[i, 1] = new PopupChoicePrice(row, priceFont, 90, 13);
                     EmbedPage(pages[i], details, frame);
                 }
-                button.onClick.AddListener(() => { selected = index; Refresh(); });
+                if (i == ReconTab)
+                {
+                    reconPriceWood = new PopupChoicePrice(row, priceFont, 12, 13);
+                    reconPriceStone = new PopupChoicePrice(row, priceFont, 90, 13);
+                    GameFoundation.Quests.QuestTutorialArrow.Attach(button, () => selected != ReconTab &&
+                        Reconnaissance.Level == 0 && GameFoundation.Quests.StartingExpeditionQuests.Active("first_reconnaissance"), pointFromLeft: true);
+                }
+                if (i == 0)
+                    GameFoundation.Quests.QuestTutorialArrow.Attach(button, () => selected != 0 && GameFoundation.Quests.RequiredTutorialProgress.NeedsRecruitment, pointFromLeft: true);
+                button.onClick.AddListener(() => { selected = i; Refresh(); });
             }
 
             AddBarracksTabs();
@@ -231,8 +247,18 @@ namespace GameFoundation.Base
             var feedback = build.GetComponent<UnifiedButtonFeedback>();
             if (feedback != null && build.targetGraphic != null && build.targetGraphic.gameObject != build.gameObject)
                 build.targetGraphic.gameObject.SetActive(true);
-            build.onClick.AddListener(() => buildings[selected].Build(district.gameObject));
+            build.onClick.AddListener(() =>
+            {
+                if (selected == ReconTab) Reconnaissance.BuildOrUpgrade();
+                else buildings[selected].Build(district.gameObject);
+            });
+            GameFoundation.Quests.QuestTutorialArrow.Attach(build, () => selected == ReconTab &&
+                Reconnaissance.Level == 0 && build.IsInteractable() &&
+                GameFoundation.Quests.StartingExpeditionQuests.Active("first_reconnaissance"));
+            reconDescription = Label(details, titleTemplate, "Reconnaissance description", new Vector2(1000, 100),
+                new Vector2(0, 220), 24, TextAnchor.MiddleCenter);
             CreateGarrison(details, titleTemplate);
+            CreateContracts(details, titleTemplate);
             sidebarHeading.color = heading.color = SubtitleColor;
             foreach (RectTransform column in new[] { sidebar, details })
                 foreach (RectTransform child in column)
@@ -261,6 +287,15 @@ namespace GameFoundation.Base
             Move(window, "Arm", -324, 204, TrainingColumnWidth, 66);
             Move(window, "Disarm", -324, 126, TrainingColumnWidth, 66);
             Move(window, "Disarm Hint", -324, 53, TrainingColumnWidth, 64);
+            Move(window, "Recruit Training", -324, -155, TrainingColumnWidth, 280);
+            if (window.Find("Recruit Training") is Transform trainingPanel && trainingPanel.TryGetComponent<Image>(out var trainingFrame))
+            {
+                trainingFrame.sprite = frame.sprite;
+                trainingFrame.type = frame.type;
+                trainingFrame.pixelsPerUnitMultiplier = frame.pixelsPerUnitMultiplier;
+                trainingFrame.color = frame.color;
+                trainingFrame.fillCenter = frame.fillCenter;
+            }
             var card = (RectTransform)window.Find("Unit Description Card");
             Place(card, new Vector2(640, UnitCardHeight), new Vector2(218, FirstCardTop - UnitCardHeight * .5f));
             var cardFrame = card.GetComponent<Image>();
@@ -277,13 +312,16 @@ namespace GameFoundation.Base
         private void AddBarracksTabs()
         {
             var view = barracksPopup.GetComponent<MilitaryTrainingView>();
+            GameFoundation.Quests.QuestTutorialArrow.Attach(view.ArmButton, () => slingersSelected == false &&
+                view.ArmButton.IsInteractable() && GameFoundation.Quests.RequiredTutorialProgress.NeedsRecruitment, pointFromLeft: true);
             var definition = view.GetComponentInChildren<UnitDescriptionView>(true).Definition;
             var spear = ResourceCatalog.Find("Spear");
             var spearman = ResourceCatalog.Find("Spearman");
             var window = view.transform.Find("Window");
             var template = archeryRangePopup.transform.Find("Window/Archers Tab").GetComponent<Button>();
-            slingersTab = AddTrainingTab(template, window, "base.range.slingers", -422);
-            spearmenTab = AddTrainingTab(template, window, "base.barracks.spearmen", -226);
+            spearmenTab = AddTrainingTab(template, window, "base.barracks.spearmen", -422);
+            GameFoundation.Quests.QuestTutorialArrow.Attach(spearmenTab, () => slingersSelected && GameFoundation.Quests.RequiredTutorialProgress.NeedsRecruitment, pointFromLeft: true);
+            slingersTab = AddTrainingTab(template, window, "base.range.slingers", -226);
             spearmenTab.onClick.AddListener(() =>
             {
                 slingersSelected = false;
@@ -296,7 +334,7 @@ namespace GameFoundation.Base
                 rangeTraining.SelectSlinger(view);
                 RefreshBarracksIndicators(view);
             });
-            slingersTab.onClick.Invoke();
+            spearmenTab.onClick.Invoke();
         }
 
         private void RefreshBarracksIndicators(MilitaryTrainingView view)
@@ -353,7 +391,42 @@ namespace GameFoundation.Base
             if (selected == 1 && archeryRangePopup.activeInHierarchy) rangeTraining.RefreshIndicators();
             if (selected == 2) RangeTrainingTabs.Tint(knightsTab, true, fortPopup.GetComponent<MilitaryTrainingView>().CanArmWarrior);
             RefreshGarrison();
+            int reconLevel = Reconnaissance.Level;
+            var reconCost = Reconnaissance.NextCost;
+            names[ReconTab].text = PortalPopupView.Tr("base.recon.name", "Пост разведки");
+            (statuses[ReconTab].text, statuses[ReconTab].color) = PopupChoiceRowStyle.PurchaseStatus(
+                reconLevel > 0, false, Reconnaissance.CanBuildOrUpgrade, construction: true);
+            reconPriceWood.Set(reconCost?.resourceA, reconCost?.costA ?? 0);
+            reconPriceStone.Set(reconCost?.resourceB, reconCost?.costB ?? 0);
+            PopupChoiceRowStyle.PlaceCaptions(names[ReconTab], statuses[ReconTab], 20, reconCost != null ? 166 : 20, 20);
+            cards[ReconTab].SetSelected(selected == ReconTab);
+            reconDescription.gameObject.SetActive(selected == ReconTab);
             heading.text = names[selected].text;
+            RefreshContracts();
+            ((RectTransform)build.transform).anchoredPosition = new Vector2(0, selected == ReconTab && reconLevel > 0 ? 255 : -60);
+            reconDescription.rectTransform.anchoredPosition = new Vector2(0, reconLevel > 0 ? 260 : 160);
+            reconDescription.rectTransform.sizeDelta = new Vector2(reconLevel > 0 ? 510 : 1000, 92);
+            if (reconLevel > 0)
+            {
+                reconDescription.rectTransform.anchoredPosition += Vector2.left * 260;
+                ((RectTransform)build.transform).anchoredPosition += Vector2.right * 260;
+            }
+            if (selected == ReconTab)
+            {
+                var cost = reconCost;
+                reconDescription.text = PortalPopupView.Tr("base.recon.description",
+                    "Разведчики помечают гексы перед вылазкой. В одном из них есть выбранный ресурс.") +
+                    "\n" + string.Format(PortalPopupView.Tr("base.recon.markers", "Отмечаемые гексы: {0}"), Reconnaissance.MarkerCount);
+                build.gameObject.SetActive(cost != null);
+                build.interactable = Reconnaissance.CanBuildOrUpgrade;
+                buildLabel.text = reconLevel == 0 ? GameText.Get("Построить") : GameText.Get("Улучшить");
+                buildLabel.color = build.interactable ? new Color(.55f, .85f, .54f) : new Color(.64f, .59f, .68f);
+                buildPrices[0].Set(cost?.resourceA, cost?.costA ?? 0);
+                buildPrices[1].Set(cost?.resourceB, cost?.costB ?? 0);
+                BaseDisabledButtonHint.Set(build, BaseDisabledButtonHint.Reason.Resources);
+                lockedLabel.gameObject.SetActive(false);
+                return;
+            }
             if (selected == GarrisonTab)
             {
                 build.gameObject.SetActive(false);

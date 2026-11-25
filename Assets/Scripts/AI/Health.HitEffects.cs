@@ -7,7 +7,7 @@ public partial class Health
     private struct EchoHit { public float at, damage; public Transform attacker; public Color color; }
     private readonly List<EchoHit> echoes = new();
     private EnemyMovement effectMovement;
-    private float stunnedUntil, stunImmuneUntil, chilledUntil;
+    private float stunnedUntil, stunImmuneUntil;
     private float burnUntil, nextBurnTick, burnTickDamage;
     private Transform burnAttacker;
     private CombatStatusVfx hitVfx;
@@ -15,26 +15,28 @@ public partial class Health
     public bool IsStunned => !_dead && Time.time < stunnedUntil;
     public bool IsBurning => !_dead && burnTickDamage > 0 && Time.time <= burnUntil;
 
-    private void ApplyHitEffect(DamageType presentation, float resolvedDamage, Transform attacker, float lightningJumpChance)
+    private void ApplyHitEffect(DamageType presentation, float resolvedDamage, Transform attacker, float lightningJumpChance, GameFoundation.MetaProgression.PortalTowerBalance.Weapon? sourceWeapon)
     {
         if (effectMovement == null) effectMovement = GetComponent<EnemyMovement>();
         var portal = GameFoundation.MetaProgression.PortalTowerProgression.FromAttack(attacker);
+        var weapon = sourceWeapon ?? portal?.ActiveWeapon ?? GameFoundation.MetaProgression.PortalTowerBalance.Weapon.None;
+        float Stat(string key, float value) => portal?.RingStat(weapon, key, value) ?? value;
         float controlDuration = portal?.RunMultiplier(GameFoundation.MetaProgression.PortalTowerBalance.Weapon.FrostSeal,
             GameFoundation.MetaProgression.CombatUpgradeCatalog.Stat.Control) ?? 1;
         switch (presentation)
         {
             case DamageType.Physical:
                 if (effectMovement != null && Time.time >= stunImmuneUntil &&
-                    CombatHitEffects.Procs(Random.value, CombatHitEffects.StunChance))
+                    CombatHitEffects.Procs(Random.value, Stat("stunChance", CombatHitEffects.StunChance * 100) / 100))
                 {
-                    stunnedUntil = Time.time + CombatHitEffects.StunSeconds * controlDuration;
+                    stunnedUntil = Time.time + Stat("stunDuration", CombatHitEffects.StunSeconds) * controlDuration;
                     stunImmuneUntil = stunnedUntil + CombatHitEffects.StunRecoverySeconds;
                     if (TryGetComponent<Rigidbody2D>(out var body)) body.linearVelocity = Vector2.zero;
                     HitVfx.ShowStun(stunnedUntil);
                 }
                 break;
             case DamageType.Fire:
-                if (!CombatHitEffects.Procs(Random.value, CombatHitEffects.IgniteChance)) break;
+                if (!CombatHitEffects.Procs(Random.value, Stat("burnChance", CombatHitEffects.IgniteChance * 100) / 100)) break;
                 float tickDamage = resolvedDamage * CombatHitEffects.BurnDamageFraction;
                 if (!IsBurning)
                 {
@@ -51,21 +53,20 @@ public partial class Health
                 burnUntil = Time.time + CombatHitEffects.BurnSeconds;
                 HitVfx.ShowBurn(burnUntil);
                 break;
-            case DamageType.Ice:
-                if (effectMovement == null) break;
-                chilledUntil = Time.time + CombatHitEffects.ChillSeconds * controlDuration;
-                effectMovement.SetAreaSlow(this, CombatHitEffects.ChillFraction);
-                break;
+
             case DamageType.Electric:
                 HitVfx.ElectricBurst();
-                CombatChainLightning.Resolve(this, resolvedDamage, attacker, chance: lightningJumpChance);
+                CombatChainLightning.Resolve(this, resolvedDamage, attacker, chance: lightningJumpChance, sourceWeapon: sourceWeapon);
                 break;
             case DamageType.Magic:
-                if (CombatHitEffects.Procs(Random.value, CombatHitEffects.EchoChance))
+                float chance = Stat("echoChance", CombatHitEffects.EchoChance * 100) / 100;
+                float fraction = Stat("echoDamage", CombatHitEffects.EchoDamageFraction * 100) / 100;
+
+                if (CombatHitEffects.Procs(Random.value, chance))
                 {
                     HitVfx.ShowEcho();
                     echoes.Add(new EchoHit { at = Time.time + CombatHitEffects.EchoDelaySeconds,
-                        damage = resolvedDamage * CombatHitEffects.EchoDamageFraction, attacker = attacker,
+                        damage = resolvedDamage * fraction, attacker = attacker,
                         color = DamagePalette.Magic });
                 }
                 break;
@@ -75,11 +76,7 @@ public partial class Health
     private void Update()
     {
         if (_dead || Time.deltaTime <= 0) return;
-        if (chilledUntil > 0 && Time.time >= chilledUntil)
-        {
-            effectMovement?.SetAreaSlow(this, 0);
-            chilledUntil = 0;
-        }
+
         // A scheduled final burn tick still runs when a long frame crosses the end time.
         while (burnTickDamage > 0 && nextBurnTick <= burnUntil && Time.time >= nextBurnTick)
         {
@@ -102,10 +99,10 @@ public partial class Health
 
     private void ResetHitEffects()
     {
-        stunnedUntil = stunImmuneUntil = chilledUntil = burnUntil = nextBurnTick = burnTickDamage = 0;
+        stunnedUntil = stunImmuneUntil = burnUntil = nextBurnTick = burnTickDamage = 0;
         burnAttacker = null;
         echoes.Clear();
         if (hitVfx != null) hitVfx.Clear();
-        effectMovement?.SetAreaSlow(this, 0);
+
     }
 }

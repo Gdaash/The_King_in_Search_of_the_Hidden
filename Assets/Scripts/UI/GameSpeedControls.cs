@@ -1,4 +1,6 @@
 using Input = GameFoundation.InputSupport.PlayerInput;
+using GameFoundation.Base;
+using GameFoundation.Localization;
 using UnityEngine;
 using UnityEngine.UI;
 using UnityEngine.EventSystems;
@@ -24,6 +26,7 @@ public sealed class GameSpeedControls : MonoBehaviour
 
     public float CurrentSpeed { get; private set; } = 1f;
     private float speedBeforePause = 1f;
+    private string hintLanguage;
 
     private void Awake()
     {
@@ -36,10 +39,13 @@ public sealed class GameSpeedControls : MonoBehaviour
         Bind(doubleButton, 3f);
         Bind(quadrupleButton, 6f);
         SetSpeed(1f);
+        if (gameObject.scene.name == "World") RefreshFastestAvailability();
     }
 
     public void SetSpeed(float speed)
     {
+        if (speed > 1f && GameFoundation.MetaProgression.DayCycleService.IsFirstPortalRun && Object.FindAnyObjectByType<GameFoundation.MetaProgression.FirstPortalRunPresentation>()?.WaveReleased == true) return;
+        if (speed >= 6f && CombatTargetRegistry.HasLivingEnemy()) return;
         if (speed <= 0f && SimulationSpeed > 0f) speedBeforePause = SimulationSpeed;
         CurrentSpeed = SetSimulationSpeed(speed);
         if (CurrentSpeed > 0f) speedBeforePause = CurrentSpeed;
@@ -49,6 +55,7 @@ public sealed class GameSpeedControls : MonoBehaviour
     private void Update()
     {
         if (gameObject.scene.name != "World") return;
+        RefreshFastestAvailability();
         bool loadout = GameFoundation.MetaProgression.PortalTowerProgression.Instance?.UsesEnergyLoadout == true;
         bool normal = loadout ? Input.GetKeyDown(KeyCode.F1) : Input.GetKeyDown(KeyCode.Alpha1) || Input.GetKeyDown(KeyCode.Keypad1);
         bool fast = loadout ? Input.GetKeyDown(KeyCode.F2) : Input.GetKeyDown(KeyCode.Alpha2) || Input.GetKeyDown(KeyCode.Keypad2);
@@ -82,13 +89,30 @@ public sealed class GameSpeedControls : MonoBehaviour
     public void TogglePause()
     {
         if (!CanTogglePause()) return;
-        SetSpeed(SimulationSpeed > 0f ? 0f : speedBeforePause);
+        float resumeSpeed = speedBeforePause >= 6f && CombatTargetRegistry.HasLivingEnemy() ? 1f : speedBeforePause;
+        SetSpeed(SimulationSpeed > 0f ? 0f : resumeSpeed);
+    }
+
+    private void RefreshFastestAvailability()
+    {
+        bool fastestBlocked = CombatTargetRegistry.HasLivingEnemy();
+        if (fastestBlocked && SimulationSpeed >= 6f) SetSpeed(1f);
+        if (quadrupleButton == null) return;
+        quadrupleButton.interactable = !fastestBlocked;
+        string language = LocalizationService.Instance?.Language ?? "ru";
+        if (hintLanguage == language) return;
+        hintLanguage = language;
+        BaseDisabledButtonHint.Set(quadrupleButton, BaseDisabledButtonHint.Reason.Busy,
+            reasonText: language == "ru" ? "Скорость 6× можно включить только когда на карте нет врагов."
+                : "6× speed is only available when there are no enemies on the map.");
     }
 
     public static float SetSimulationSpeed(float speed)
     {
         if (GameFoundation.MetaProgression.PortalArsenalPopup.IsOpen || GameFoundation.MetaProgression.PortalTowerProgression.IsChoosingUpgrade ||
             GameFoundation.MetaProgression.WorldEscapeController.ResultsActive) speed = 0;
+        else if (speed >= 6f && CombatTargetRegistry.HasLivingEnemy())
+            speed = SimulationSpeed > 0f && SimulationSpeed < 6f ? SimulationSpeed : 1f;
         SimulationSpeed = Mathf.Clamp(speed, 0f, 6f);
         Time.timeScale = SimulationSpeed;
         return SimulationSpeed;

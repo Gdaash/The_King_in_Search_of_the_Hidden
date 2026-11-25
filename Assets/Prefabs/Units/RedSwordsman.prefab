@@ -126,7 +126,8 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   targetTag: Enemy1
-  detectionRange: 50
+  preferWorkers: 0
+  detectionRange: 3
   attackRange: 0.4
   baseAttackCooldown: 1.5
   cooldownVariation: 0
@@ -253,6 +254,7 @@ MonoBehaviour:
   targetSprite: {fileID: 3340244922551780561}
   damageTextPrefab: {fileID: 0}
   _cur: 0
+  fallbackMaximumHealth: 100
   hitFlashDuration: 0.16
   hitScaleAmount: 0.12
   deathDuration: 0.3
@@ -302,6 +304,7 @@ MonoBehaviour:
   baseSpeed: 1.5
   baseArmor: 3
   weapon: {fileID: 11400000, guid: b509a72571bbe7147afbcbc67658e697, type: 2}
+  knockbackWeight: 0
   defense: {fileID: 11400000, guid: f48d96d9323a4b64e946486ca4f6a3e9, type: 2}
   modifiers: {fileID: 11400000, guid: 8df75f902ce8f734d8e0b42a89bc72bc, type: 2}
   equipment: 1

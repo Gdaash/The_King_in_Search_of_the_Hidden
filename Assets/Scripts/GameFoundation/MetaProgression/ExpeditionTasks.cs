@@ -11,11 +11,9 @@ namespace GameFoundation.MetaProgression
         private const float BoarHideChance = .20f;
         private static int chickensRemaining;
         private static int chickensBefore;
-        private static bool collectHides;
         private static bool active;
 
         public static bool CoopBuilt => BuildingUpgradeService.IsBuilt(Coop);
-        public static bool TanneryBuilt => BuildingUpgradeService.IsBuilt(CraftQuarterLayout.Tannery);
         public static int CoopCapacity => BuildingUpgradeService.Catalog?.Find(Coop) != null
             ? BuildingUpgradeService.Capacity(Coop) : 5;
 
@@ -27,23 +25,18 @@ namespace GameFoundation.MetaProgression
             chickensBefore = GlobalResourceManager.Instance != null
                 ? GlobalResourceManager.Instance.GetResourceAmount(ResourceCatalog.Find("Chicken")) : 0;
             chickensRemaining = CoopBuilt ? Mathf.Max(0, CoopCapacity - chickensBefore) : 0;
-            collectHides = TanneryBuilt;
             active = true;
         }
 
-        public static void ConvertAnimalDrop(ResourceItem item, ExpeditionAnimalSource.Kind source)
+        public static ResourceType RollBonusDrop(ResourceItem item, ExpeditionAnimalSource.Kind source)
         {
-            if (!active || item == null || item.type == null || item.type.Id != "Berry") return;
-            if (source != ExpeditionAnimalSource.Kind.Chicken || chickensRemaining <= 0) return;
-            var replacement = ResourceCatalog.Find("Chicken");
-            if (replacement == null) return;
-            SetDropType(item, replacement);
+            if (!active || item?.type?.Id != "Meat") return null;
+            if (source == ExpeditionAnimalSource.Kind.Boar)
+                return Random.value < BoarHideChance ? ResourceCatalog.Find("Hide") : null;
+            if (chickensRemaining <= 0) return null;
             chickensRemaining--;
+            return ResourceCatalog.Find("Chicken");
         }
-
-        public static ResourceType RollBonusDrop(ResourceItem item, ExpeditionAnimalSource.Kind source) =>
-            active && collectHides && source == ExpeditionAnimalSource.Kind.Boar &&
-            item?.type?.Id == "Berry" && Random.value < BoarHideChance ? ResourceCatalog.Find("Hide") : null;
 
         public static void SetDropType(ResourceItem item, ResourceType replacement)
         {
@@ -59,7 +52,7 @@ namespace GameFoundation.MetaProgression
             active = false;
             var stock = GlobalResourceManager.Instance;
             var chicken = ResourceCatalog.Find("Chicken");
-            var food = ResourceCatalog.Find("Berry");
+            var food = ResourceCatalog.Find("Meat");
             if (stock == null || chicken == null || food == null) return;
             int amount = stock.GetResourceAmount(chicken);
             int overflow = Mathf.Min(Mathf.Max(0, amount - chickensBefore), Mathf.Max(0, amount - CoopCapacity));

@@ -20,11 +20,15 @@ public class ResourceRequirement {
 public class ResourceOutput {
     public GameObject prefab;
     public int count = 1;
+    public ResourceType resourceOverride;
+    [Range(0, 1), Tooltip("Ноль – гарантированное выпадение.")] public float dropChance;
 }
 
 public class ResourceRequester : MonoBehaviour {
-    public bool ProducesResource(ResourceType resource) => outputResources.Exists(output => output.prefab != null &&
-        output.prefab.TryGetComponent<ResourceItem>(out var item) && item.type == resource);
+    private ResourceType guaranteedNextOutput;
+    internal void GuaranteeNextOutput(ResourceType resource) => guaranteedNextOutput = resource;
+    public virtual bool ProducesResource(ResourceType resource) => outputResources.Exists(output => output.prefab != null &&
+        output.prefab.TryGetComponent<ResourceItem>(out var item) && ResourceCatalog.Matches(resource, output.resourceOverride ?? item.type));
     public static event System.Action<ResourceRequester, ResourceItem> ResourceProduced;
     public static readonly HashSet<ResourceRequester> ActiveInstances = new();
     [Header("Настройки ограничений")]
@@ -41,6 +45,8 @@ public class ResourceRequester : MonoBehaviour {
     [Header("Рабочие внутри здания")]
     [Tooltip("Сохранять доставленных людей между производственными циклами.")]
     [SerializeField] private bool retainHumansBetweenCycles;
+    [SerializeField, Tooltip("Шахты расходуют еду каждый цикл; для мельницы выключено.")]
+    private bool consumeFoodPerCycle = true;
     [Tooltip("После завершения строительства передать людей этому рабочему зданию.")]
     [SerializeField] private ResourceRequester humanSuccessor;
     [SerializeField] private ResourceWorkforce.WorkerDisplay workerDisplay = ResourceWorkforce.WorkerDisplay.Wander;
@@ -177,7 +183,7 @@ public class ResourceRequester : MonoBehaviour {
     }
 
     protected virtual void Awake() { 
-        if (retainHumansBetweenCycles)
+        if (retainHumansBetweenCycles && consumeFoodPerCycle)
         {
             var food = Resources.Load<ResourceType>("ResourceTypes/Berry");
             if (food != null)
@@ -285,7 +291,7 @@ public class ResourceRequester : MonoBehaviour {
 
     public void ReserveResource(ResourceType type) {
         if (IsStorageFull()) return;
-        var req = requirements.FirstOrDefault(r => r.resourceType == type);
+        var req = requirements.FirstOrDefault(r => ResourceCatalog.Matches(r.resourceType, type));
         if (req != null) {
             req.reservedAmount++;
             UpdateIndicator();
@@ -293,7 +299,7 @@ public class ResourceRequester : MonoBehaviour {
     }
 
     public void ForceCancelReservation(ResourceType type) {
-        var req = requirements.FirstOrDefault(r => r.resourceType == type);
+        var req = requirements.FirstOrDefault(r => ResourceCatalog.Matches(r.resourceType, type));
         if (req != null) {
             req.reservedAmount = Mathf.Max(0, req.reservedAmount - 1);
             _carryingToUs = Mathf.Max(0, _carryingToUs - 1);
@@ -308,7 +314,7 @@ public class ResourceRequester : MonoBehaviour {
     }
 
     public void DeliverResource(ResourceType type) {
-        var req = requirements.FirstOrDefault(r => r.resourceType == type);
+        var req = requirements.FirstOrDefault(r => ResourceCatalog.Matches(r.resourceType, type));
         if (req != null && req.currentAmount < req.requiredAmount) {
             req.currentAmount++;
             req.reservedAmount = Mathf.Max(0, req.reservedAmount - 1);
@@ -555,6 +561,10 @@ public class ResourceRequester : MonoBehaviour {
         var animalSource = GetComponent<GameFoundation.MetaProgression.ExpeditionAnimalSource>();
         foreach (var output in outputResources) {
             if (output.prefab == null) continue;
+            bool guaranteed = guaranteedNextOutput != null && output.prefab.TryGetComponent<ResourceItem>(out var scouted) &&
+                ResourceCatalog.Matches(guaranteedNextOutput, output.resourceOverride ?? scouted.type);
+            if (!guaranteed && output.dropChance > 0f && output.dropChance < 1f && Random.value >= output.dropChance) continue;
+            if (guaranteed) guaranteedNextOutput = null;
             for (int i = 0; i < output.count; i++) {
                 Vector3 origin = transform.position;
                 Vector3 spawnTarget = (spawnPoint != null ? spawnPoint.position : origin) + new Vector3(Random.Range(-spawnSpread, spawnSpread), Random.Range(-spawnSpread, spawnSpread), 0);
@@ -566,8 +576,9 @@ public class ResourceRequester : MonoBehaviour {
                 StartCoroutine(TossResource(res.transform, origin, spawnTarget));
                 if (res.TryGetComponent<ResourceItem>(out var item))
                 {
-                    if (animalSource != null)
-                        GameFoundation.MetaProgression.ExpeditionTasks.ConvertAnimalDrop(item, animalSource.Animal);
+                    if (guaranteed) item.FromScoutedHex = true;
+                    if (output.resourceOverride != null)
+                        GameFoundation.MetaProgression.ExpeditionTasks.SetDropType(item, output.resourceOverride);
                     GameFoundation.Audio.GameAudioController.PlayResourceGain(.3f);
                     ResourceProduced?.Invoke(this, item);
                     if (animalSource != null &&

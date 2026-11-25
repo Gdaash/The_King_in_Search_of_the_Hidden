@@ -1,4 +1,4 @@
-﻿using PlayerPrefs = GameFoundation.Saves.SaveSlotPrefs;
+using PlayerPrefs = GameFoundation.Saves.SaveSlotPrefs;
 using System;
 using System.Collections.Generic;
 using UnityEngine;
@@ -59,12 +59,40 @@ namespace GameFoundation.MetaProgression
         public static void EnsureDay(int day)
         {
             if (_state == null && PlayerPrefs.HasKey(SaveKey))
+            {
                 _state = JsonUtility.FromJson<State>(PlayerPrefs.GetString(SaveKey));
+                if (_state != null)
+                {
+                    foreach (var entry in _state.entries) if (entry.resource == "Berry") entry.resource = "Apple";
+                    foreach (var entry in _state.runStart) if (entry.resource == "Berry") entry.resource = "Apple";
+                    MergeLegacyIron(_state.entries);
+                    MergeLegacyIron(_state.runStart);
+                }
+            }
             if (_state != null && _state.day == day) return;
             _state = new State { day = day };
             foreach (var pair in Snapshot())
                 _state.entries.Add(new Entry { resource = pair.Key, start = pair.Value });
             Save();
+        }
+
+        private static void MergeLegacyIron(List<Entry> entries)
+        {
+            var legacy = entries.Find(entry => entry.resource == "Iron");
+            if (legacy == null) return;
+            var ore = entries.Find(entry => entry.resource == "IronOre");
+            if (ore == null)
+            {
+                legacy.resource = "IronOre";
+                return;
+            }
+            ore.start += legacy.start;
+            ore.end += legacy.end;
+            ore.runChange += legacy.runChange;
+            ore.baseGained += legacy.baseGained;
+            ore.baseSpent += legacy.baseSpent;
+            ore.hadChanges |= legacy.hadChanges;
+            entries.Remove(legacy);
         }
 
         public static void BeginRun()

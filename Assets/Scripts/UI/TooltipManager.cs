@@ -20,6 +20,7 @@ public class TooltipManager : MonoBehaviour
     [SerializeField] private float screenMargin = 8f;
 
     private CanvasGroup _canvasGroup;
+    internal bool IsShowing => _currentTarget != null || (_canvasGroup != null && _canvasGroup.alpha > .01f);
     private RectTransform _rectTransform;
     private Coroutine _fadeRoutine;
     private RectTransform _currentTarget;
@@ -31,6 +32,19 @@ public class TooltipManager : MonoBehaviour
     private string _priceSuffix;
     private bool _originalRichText;
     private bool _alwaysBelow;
+    private bool _alwaysAbove;
+    private bool _followPointer;
+    private float _extraBottomPadding;
+    private float _widthOverride;
+
+    public void ApplyBackground(Image image)
+    {
+        if (!TryGetComponent<Image>(out var background)) return;
+        image.sprite = background.sprite;
+        image.type = background.type;
+        image.pixelsPerUnitMultiplier = background.pixelsPerUnitMultiplier;
+        image.color = background.color;
+    }
     private string _sourceText, _displayedLanguage;
     private readonly Vector3[] _targetCorners = new Vector3[4];
 
@@ -89,11 +103,15 @@ public class TooltipManager : MonoBehaviour
     private void OnDestroy() { if (Instance == this) Instance = null; }
 
     public void Show(string description, RectTransform target, bool alwaysBelow = false, Sprite priceIcon = null, int price = 0, bool priceAffordable = true,
-        Sprite secondPriceIcon = null, int secondPrice = 0, bool secondPriceAffordable = true, bool aboveTargetCanvas = false, TMP_SpriteAsset inlineIcons = null)
+        Sprite secondPriceIcon = null, int secondPrice = 0, bool secondPriceAffordable = true, bool aboveTargetCanvas = false, TMP_SpriteAsset inlineIcons = null, float extraBottomPadding = 0, bool alwaysAbove = false, float widthOverride = 0, bool followPointer = false)
     {
         if (readingText != null) readingText.Display.spriteAsset = inlineIcons;
         _currentTarget = target;
+        _widthOverride = widthOverride;
+        _extraBottomPadding = Mathf.Max(0, extraBottomPadding);
         _alwaysBelow = alwaysBelow;
+        _alwaysAbove = alwaysAbove;
+        _followPointer = followPointer;
         _priceSuffix = priceIcon == null ? string.Empty :
             $"  <color=#{(priceAffordable ? "8CD97A" : "FC7D80")}>{price}</color>";
         if (priceIcon != null || aboveTargetCanvas)
@@ -164,7 +182,7 @@ public class TooltipManager : MonoBehaviour
         float secondAmountWidth = hasSecondPrice ? Mathf.Ceil(_secondPriceAmount.preferredWidth) : 0;
         float secondPriceWidth = hasSecondPrice ? 12 + secondAmountWidth + 8 + _secondPriceIcon.rectTransform.rect.width : 0;
         float priceWidth = iconWidth + secondPriceWidth;
-        float contentLimit = Mathf.Max(1f, Mathf.Min(maxWidth - 2f * textPadding.x,
+        float contentLimit = Mathf.Max(1f, Mathf.Min((_widthOverride > 0 ? _widthOverride : maxWidth) - 2f * textPadding.x,
             availableWidth - 2f * textPadding.x) - priceWidth);
 
         tooltipText.horizontalOverflow = HorizontalWrapMode.Overflow;
@@ -193,7 +211,7 @@ public class TooltipManager : MonoBehaviour
         _textRect.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, contentHeight);
         _rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, contentWidth + priceWidth + 2f * textPadding.x);
         _rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, Mathf.Max(contentHeight, iconWidth > 0 ? _priceIcon.rectTransform.rect.height : 0,
-            hasSecondPrice ? _secondPriceIcon.rectTransform.rect.height : 0) + 2f * textPadding.y);
+            hasSecondPrice ? _secondPriceIcon.rectTransform.rect.height : 0) + 2f * textPadding.y + _extraBottomPadding);
     }
 
     public void Hide()
@@ -202,10 +220,32 @@ public class TooltipManager : MonoBehaviour
         Fade(0f);
     }
 
+    public void HideFor(RectTransform target)
+    {
+        if (_currentTarget == target) Hide();
+    }
+
     private void UpdatePosition()
     {
         if (_currentTarget == null) return;
-        if (_alwaysBelow) { PositionBelow(); return; }
+        if (_followPointer)
+        {
+            var parent = _rectTransform.parent as RectTransform;
+            var pointerCanvas = GetComponentInParent<Canvas>();
+            float pointerScale = pointerCanvas != null ? pointerCanvas.rootCanvas.scaleFactor : 1f;
+            Vector2 pointer = GameFoundation.InputSupport.PlayerInput.mousePosition;
+            float pointerWidth = _rectTransform.rect.width * pointerScale;
+            float pointerHeight = _rectTransform.rect.height * pointerScale;
+            Vector2 point = pointer + new Vector2(20 * pointerScale, 0);
+            point.x = Mathf.Clamp(point.x, screenMargin, Mathf.Max(screenMargin, Screen.width - screenMargin - pointerWidth));
+            point.y = Mathf.Clamp(point.y, pointerHeight * .5f + screenMargin, Mathf.Max(pointerHeight * .5f + screenMargin, Screen.height - pointerHeight * .5f - screenMargin));
+            _rectTransform.pivot = new Vector2(0, .5f);
+            if (parent != null && RectTransformUtility.ScreenPointToWorldPointInRectangle(parent, point,
+                pointerCanvas != null && pointerCanvas.renderMode != RenderMode.ScreenSpaceOverlay ? pointerCanvas.worldCamera : null, out var position))
+                _rectTransform.position = position;
+            return;
+        }
+        if (_alwaysBelow || _alwaysAbove) { PositionVertically(); return; }
 
         // Получаем мировые углы целевого объекта (0 - bottom-left, 1 - top-left, 2 - top-right, 3 - bottom-right)
         Vector3[] corners = new Vector3[4];
@@ -279,10 +319,16 @@ public class TooltipManager : MonoBehaviour
     private void Fade(float targetAlpha)
     {
         if (_fadeRoutine != null) StopCoroutine(_fadeRoutine);
+        if (!isActiveAndEnabled)
+        {
+            _fadeRoutine = null;
+            if (_canvasGroup != null) _canvasGroup.alpha = targetAlpha;
+            return;
+        }
         _fadeRoutine = StartCoroutine(FadeRoutine(targetAlpha));
     }
 
-    private void PositionBelow()
+    private void PositionVertically()
     {
         var parent = _rectTransform.parent as RectTransform;
         if (parent == null) return;
@@ -296,9 +342,17 @@ public class TooltipManager : MonoBehaviour
         Vector2 right = RectTransformUtility.WorldToScreenPoint(targetCamera, _targetCorners[3]);
         float halfWidth = _rectTransform.rect.width * scale * .5f;
         float margin = screenMargin * scale;
+        float height = _rectTransform.rect.height * scale;
+        float gap = distanceToTarget * scale;
+        float below = Mathf.Min(left.y, right.y) - gap;
+        float topLeft = RectTransformUtility.WorldToScreenPoint(targetCamera, _targetCorners[1]).y;
+        float topRight = RectTransformUtility.WorldToScreenPoint(targetCamera, _targetCorners[2]).y;
+        bool placeAbove = _alwaysAbove || below - height < margin;
+        float bottom = placeAbove ? Mathf.Max(topLeft, topRight) + gap : below - height;
+        bottom = Mathf.Clamp(bottom, margin, Mathf.Max(margin, Screen.height - margin - height));
         Vector2 screen = new Vector2(
             Mathf.Clamp((left.x + right.x) * .5f, margin + halfWidth, Screen.width - margin - halfWidth),
-            Mathf.Min(left.y, right.y) - distanceToTarget * scale);
+            bottom + height);
         screen.x = Mathf.Round(screen.x); screen.y = Mathf.Round(screen.y);
         _rectTransform.pivot = new Vector2(.5f, 1);
         RectTransformUtility.ScreenPointToLocalPointInRectangle(parent, screen, camera, out var local);

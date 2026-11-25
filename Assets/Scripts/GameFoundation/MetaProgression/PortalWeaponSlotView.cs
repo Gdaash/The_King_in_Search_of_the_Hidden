@@ -73,6 +73,8 @@ namespace GameFoundation.MetaProgression
         internal void SetPracticeHighlight(bool highlighted)
         {
             if (highlighted)
+                GameFoundation.Quests.QuestTutorialArrow.Attach(button, () => practiceInput != null);
+            if (highlighted)
             {
                 if (practiceInput != null) return;
                 if (!button.TryGetComponent(out practiceInput))
@@ -155,6 +157,7 @@ namespace GameFoundation.MetaProgression
         {
             if (owner == panel && index == slot) return;
             owner = panel; index = slot;
+            GameFoundation.Quests.QuestTutorialArrow.Attach(button, () => owner.context == PortalWeaponSlots.Context.Assignment && index == 1 && GameFoundation.Quests.RequiredTutorialProgress.RingAssign, pointFromLeft:true, stepId:"ring.assign");
             button.onClick.RemoveAllListeners(); button.onClick.AddListener(() => { if (!dragging && Time.frameCount > lastDragFrame) owner.Activate(index); });
         }
         public void OnDrop(PointerEventData data)

@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using GameFoundation.Localization;
 using GameFoundation.MetaProgression;
 using TMPro;
@@ -10,36 +10,32 @@ namespace GameFoundation.Base
 {
     internal sealed class CraftQuarterLayout : MonoBehaviour
     {
+        private const float WindowWidth = 1746, DetailsWidth = 1238, RecipeWidth = 1190;
+        private const float ActionWidth = 480, ProduceX = -165, UpgradeX = 331;
         internal const string Smithy = "craft_smithy";
         internal const string LeatherShop = "craft_leather_shop";
         internal const string Tannery = "craft_tannery";
         internal const string CharcoalPit = "craft_charcoal_pit";
-        private static readonly string[] WorkshopIds = { null, Smithy, Tannery, LeatherShop, CharcoalPit };
+        private static readonly string[] WorkshopIds = { null, Smithy, LeatherShop, CharcoalPit };
+        private static readonly int[] WorkshopIndices = { CraftProduction.Carpentry, CraftProduction.Smithy, CraftProduction.LeatherShop, CraftProduction.CharcoalPit };
         private static readonly Color Gold = new(.9f, .78f, .47f);
         private static readonly Color Muted = new(.69f, .64f, .75f);
         private static readonly Color Ink = new(.94f, .90f, .81f);
-        private static readonly string[] Names = { "Столярный цех", "Кузница", "Дубильня", "Кожевенная мастерская", "Яма углежога" };
+        private static readonly string[] Names = { "Столярный цех", "Кузница", "Кожевенная мастерская", "Яма углежога" };
         private readonly List<(Text Label, string Source)> localized = new();
-        private readonly PopupChoiceRowStyle[] cards = new PopupChoiceRowStyle[CraftProduction.WorkshopCount];
-        private readonly Text[] workshopTitles = new Text[CraftProduction.WorkshopCount];
-        private readonly Text[] statuses = new Text[CraftProduction.WorkshopCount];
-        private readonly GameObject[] pages = new GameObject[CraftProduction.WorkshopCount];
-        private readonly PopupChoicePrice[,] cardPrices = new PopupChoicePrice[CraftProduction.WorkshopCount, 2];
-        private readonly PopupChoicePrice[,] buttonPrices = new PopupChoicePrice[CraftProduction.WorkshopCount, 2];
-        private readonly RectTransform[] cardPriceAreas = new RectTransform[CraftProduction.WorkshopCount];
-        private readonly Button[] construction = new Button[CraftProduction.WorkshopCount];
-        private readonly GameObject[] productionCards = new GameObject[CraftProduction.WorkshopCount];
-        private readonly Text[] productionStatuses = new Text[CraftProduction.WorkshopCount];
-        private readonly RectTransform[] formulas = new RectTransform[CraftProduction.WorkshopCount];
-        private readonly Image[,] formulaIcons = new Image[CraftProduction.WorkshopCount, 4];
-        private readonly Text[,] formulaAmounts = new Text[CraftProduction.WorkshopCount, 4];
-        private readonly Text[,] formulaSigns = new Text[CraftProduction.WorkshopCount, 3];
-        private readonly Button[] cancelButtons = new Button[CraftProduction.WorkshopCount];
-        private Text busyAmount;
-        private ScrollRect productionScroll;
+        private readonly PopupChoiceRowStyle[] cards = new PopupChoiceRowStyle[4];
+        private readonly Text[] workshopTitles = new Text[4];
+        private readonly Text[] statuses = new Text[4];
+        private readonly GameObject[] pages = new GameObject[4];
+        private readonly PopupChoicePrice[,] cardPrices = new PopupChoicePrice[4, 2];
+        private readonly PopupChoicePrice[,] buttonPrices = new PopupChoicePrice[4, 2];
+        private readonly RectTransform[] cardPriceAreas = new RectTransform[4];
+        private readonly Button[] construction = new Button[4];
+        private readonly List<(Button button, int quantity)> batchButtons = new();
+        private int selectedBatch = 1;
         private BlacksmithProductionView productionView;
         private DayCycleService calendar;
-        private RectTransform swordRecipe, armorRecipe, tanneryRecipe, coalRecipe, ingotRecipe, ironArmorRecipe, crossbowRecipe;
+        private RectTransform swordRecipe, armorRecipe, tanneryRecipe, coalRecipe, ingotRecipe, ironArmorRecipe, crossbowRecipe, slingRecipe;
         private Font font;
         private LocalizationService language;
 
@@ -53,24 +49,31 @@ namespace GameFoundation.Base
             localized.Add((title, "Ремесленный квартал"));
             title.color = Gold;
             title.fontSize = 36;
+            title.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, 72);
 
             var priceFont = Resources.Load<TMP_FontAsset>("Fonts/Pixellari Reading UI");
             var buttonTemplate = recipes[0].Find("Upgrade Equipment").GetComponent<Button>();
             swordRecipe = recipes[3];
             var frame = window.Find("Artwork Frame").GetComponent<Image>();
-            const float extraWidth = 520;
-            window.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, window.rect.width + extraWidth);
-            frame.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, frame.rectTransform.rect.width + extraWidth);
-            var left = Panel(window, "Workshops", frame, 436, 642, -634, -37);
-            var details = Panel(window, "Workshop details", frame, 858, 642, 25, -37);
-            var right = Panel(window, "Quarter production", frame, 376, 642, 654, -37);
-            Label(right, "Производство", 332, 36, 0, 278, 24, Muted);
-            var residents = Rect(right, "Busy resident icon", 48, 48, 83, 278).gameObject.AddComponent<Image>();
-            residents.raycastTarget = false;
-            ResourceIconSizing.Apply(residents, ResourceCatalog.Find("Human")?.resourceIcon);
-            busyAmount = Label(right, "", 36, 44, 130, 278, 22, Ink);
+            window.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, WindowWidth);
+            frame.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, WindowWidth);
+            var left = Panel(window, "Workshops", frame, 436, 642, -631, -37);
+            var details = Panel(window, "Workshop details", frame, DetailsWidth, 642, 230, -37);
+            var batchPanel = window.Find("Craft batch controls") as RectTransform;
+            if (batchPanel == null) throw new System.InvalidOperationException("Missing authored craft batch controls");
+            batchPanel.SetParent(window, false);
+            batchPanel.gameObject.SetActive(false);
+            Pose(batchPanel, 332, 550, 0, 0);
+            foreach (var pair in new[] { ("One", 1), ("Five", 5), ("Maximum", 0) })
+            {
+                var button = batchPanel.Find(pair.Item1).GetComponent<Button>();
+                batchButtons.Add((button, pair.Item2));
+                int quantity = pair.Item2;
+                button.onClick.AddListener(() => SelectBatch(quantity));
+            }
+            foreach (var caption in batchPanel.GetComponentsInChildren<Text>(true))
+                localized.Add((caption, caption.text));
             Label(left, "Мастерские", 392, 36, 0, 278, 24, Muted);
-            productionScroll = PortalExpeditionPanel.CreateVerticalScroll(right, "Production list", 332, 548, -24);
             for (int i = 0; i < cards.Length; i++)
             {
                 int index = i;
@@ -89,20 +92,25 @@ namespace GameFoundation.Base
                     cardPrices[i, 1] = new PopupChoicePrice(prices, priceFont, 0);
                 }
 
-                var page = Rect(details, Names[i], 810, 600, 0, 0);
+                var page = Rect(details, Names[i], RecipeWidth, 600, 0, 0);
                 pages[i] = page.gameObject;
-                Label(page, Names[i], 810, 40, 0, 278, 24, Muted);
+                Label(page, Names[i], RecipeWidth, 40, 0, 278, 24, Muted);
                 if (i > 0) AddBuildButton(page, i, buttonTemplate, priceFont);
-                AddProductionCard(productionScroll.content, i, buttonTemplate);
             }
 
             for (int i = 0; i < recipes.Length; i++)
-                ArrangeRecipe(recipes[i], pages[i == 3 ? 1 : 0].transform, i == 3 ? 0 : i);
+                ArrangeRecipe(recipes[i], pages[i == 3 ? 1 : 0].transform, i == 3 ? 0 : i + 1);
+            var boards = MakeRecipe(recipes[1], CraftProduction.Carpentry, 0, "Board recipe", "Доски", "Распилить на доски");
+            boards.SetSiblingIndex(recipes[0].GetSiblingIndex());
+            production.BindBoards(boards);
+            SetRecipeLabel(recipes[2].Find("Produce").GetComponent<PriceButtonLayout>().label, "Сделать");
 
-            tanneryRecipe = MakeRecipe(recipes[1], CraftProduction.Tannery, 0, "Leather recipe", "Кожа", "Выделать кожу");
-            armorRecipe = MakeRecipe(recipes[1], CraftProduction.LeatherShop, 0, "Leather armor recipe", "Кожаный доспех", "Сделать доспех");
+            tanneryRecipe = MakeRecipe(recipes[1], CraftProduction.LeatherShop, 0, "Leather recipe", "Кожа", "Выделать кожу");
+            armorRecipe = MakeRecipe(recipes[1], CraftProduction.LeatherShop, 2, "Leather armor recipe", "Кожаный доспех", "Сделать доспех");
             production.BindTannery(tanneryRecipe);
             production.BindLeatherArmor(armorRecipe);
+            slingRecipe = MakeRecipe(recipes[1], CraftProduction.LeatherShop, 1, "Sling recipe", "Пращи", "Сделать");
+            production.BindSling(slingRecipe);
             coalRecipe = MakeRecipe(recipes[1], CraftProduction.CharcoalPit, 0, "Coal recipe", "Уголь", "Сделать уголь");
             ingotRecipe = MakeRecipe(recipes[1], 1, 0, "Iron ingot recipe", "Железный слиток", "Выплавить");
             ironArmorRecipe = MakeRecipe(recipes[1], 1, 2, "Iron armor recipe", "Железная броня", "Сковать броню");
@@ -110,24 +118,19 @@ namespace GameFoundation.Base
             production.BindForge(coalRecipe, ingotRecipe, ironArmorRecipe);
             crossbowRecipe = MakeRecipe(recipes[1], CraftProduction.Smithy, 3, "Crossbow recipe", "Арбалет", "Сделать арбалет");
             production.BindCrossbow(crossbowRecipe);
-            StretchProductionButton(crossbowRecipe);
-            var upgrades = GetComponent<BlacksmithUpgradeView>();
-            AddUpgrade(upgrades, recipes[1], EquipmentKind.Spear, "Wood", 1);
-            AddUpgrade(upgrades, armorRecipe, EquipmentKind.LeatherArmor, "Leather", 0);
-            AddUpgrade(upgrades, ironArmorRecipe, EquipmentKind.IronArmor, "IronIngot", 2);
-            StretchProductionButton(tanneryRecipe);
-            StretchProductionButton(coalRecipe);
-            StretchProductionButton(ingotRecipe);
-            upgrades.Refresh();
-            for (int i = 0; i < recipes.Length; i++)
-                AddDuration(recipes[i], i == 0 ? "2 дня" : "1 день");
-            AddDuration(armorRecipe, "1 день");
-            AddDuration(tanneryRecipe, "1 день");
-            AddDuration(coalRecipe, "1 день");
 
+            var upgrades = GetComponent<BlacksmithUpgradeView>();
+            AddUpgrade(upgrades, recipes[1], EquipmentKind.Spear, "Wood", 2);
+            AddUpgrade(upgrades, armorRecipe, EquipmentKind.LeatherArmor, "Leather", 2);
+            AddUpgrade(upgrades, ironArmorRecipe, EquipmentKind.IronArmor, "IronIngot", 2);
+            AddUpgrade(upgrades, tanneryRecipe, EquipmentKind.LeatherProduction, "SilkWeb", 0);
+            AddUpgrade(upgrades, crossbowRecipe, EquipmentKind.Crossbow, "IronIngot", 3);
+            AddUpgrade(upgrades, slingRecipe, EquipmentKind.Sling, "Leather", 1);
+            upgrades.Refresh();
             foreach (string name in new[] { "Craft Header Divider", "Product Column", "Price Column", "Stock Column", "Recipes Scroll" })
                 if (window.Find(name) is Transform old) old.gameObject.SetActive(false);
-            CraftProduction.ReconcileWorkers();
+            CraftProduction.CompleteLegacyCraftOrders();
+            SelectBatch(1);
             Select(0);
             RefreshLanguage();
             RefreshConstruction();
@@ -160,9 +163,9 @@ namespace GameFoundation.Base
         {
             var button = construction[index] = Instantiate(template, page);
             button.name = "Build workshop";
-            Pose((RectTransform)button.transform, 520, 64, 0, 0);
+            Pose((RectTransform)button.transform, ActionWidth, 64, 0, 0);
             var label = button.GetComponentInChildren<Text>(true);
-            Pose(label.rectTransform, 282, 48, -102, 0);
+            Pose(label.rectTransform, 194, 48, -118, 0);
             label.fontSize = 22;
             localized.Add((label, "Построить"));
             button.transform.Find("Upgrade Resource").gameObject.SetActive(false);
@@ -178,12 +181,12 @@ namespace GameFoundation.Base
 
         private RectTransform MakeRecipe(RectTransform template, int workshop, int index, string name, string title, string action)
         {
-            var row = Instantiate(template, pages[workshop].transform);
+            int page = System.Array.IndexOf(WorkshopIndices, workshop);
+            var row = Instantiate(template, pages[page].transform);
             row.name = name;
-            ArrangeRecipe(row, pages[workshop].transform, index);
+            ArrangeRecipe(row, pages[page].transform, index);
             SetRecipeLabel(row.Find("Title").GetComponent<Text>(), title);
             SetRecipeLabel(row.Find("Produce").GetComponentInChildren<Text>(true), action);
-            if (workshop == 1) AddDuration(row, "1 день");
             return row;
         }
 
@@ -196,8 +199,16 @@ namespace GameFoundation.Base
             level.name = "Equipment Level";
             var pips = Instantiate(source.pips, recipe);
             pips.name = "Equipment Level Pips";
+            Text successChance = null;
+            if (kind == EquipmentKind.LeatherProduction)
+            {
+                successChance = Instantiate(source.level, recipe);
+                successChance.name = "Production success chance";
+                Pose(successChance.rectTransform, ActionWidth, 40, ProduceX, 46);
+            }
             view.AddRow(new BlacksmithUpgradeView.Row
             {
+                successChance = successChance,
                 equipment = kind, resource = ResourceCatalog.Find(cost), button = button, level = level, pips = pips,
                 label = button.GetComponentInChildren<Text>(true),
                 icon = button.transform.Find("Upgrade Resource").GetComponent<Image>(),
@@ -206,45 +217,14 @@ namespace GameFoundation.Base
             ArrangeRecipe(recipe, recipe.parent, index);
         }
 
-        private static void StretchProductionButton(RectTransform recipe) =>
-            Pose((RectTransform)recipe.Find("Produce"), 622, 64, 80, -25);
 
-        private void AddDuration(RectTransform row, string source) =>
-            Label(row, source, 174, 30, -75, 44, 22, Muted);
-
-        private void AddProductionCard(RectTransform parent, int index, Button template)
+        private void SelectBatch(int quantity)
         {
-            var panel = Rect(parent, "Production status " + Names[index], 0, 128, 0, -64);
-            panel.anchorMin = new Vector2(0, 1);
-            panel.anchorMax = new Vector2(1, 1);
-            panel.sizeDelta = new Vector2(0, 128);
-            panel.anchoredPosition = new Vector2(0, -64);
-            var plate = panel.gameObject.AddComponent<Image>();
-            plate.color = index % 2 == 0 ? new Color(.17f, .14f, .195f) : new Color(.135f, .11f, .16f);
-            plate.raycastTarget = false;
-            productionCards[index] = panel.gameObject;
-            formulas[index] = Rect(panel, "Recipe formula", 272, 46, 0, 37);
-            productionStatuses[index] = Label(panel, "", 272, 32, 0, -2, 22, Muted);
-            for (int i = 0; i < 4; i++)
-            {
-                var icon = formulaIcons[index, i] = Rect(formulas[index], "Resource", 48, 48, 0, 0).gameObject.AddComponent<Image>();
-                icon.raycastTarget = false;
-                formulaAmounts[index, i] = Label(formulas[index], "", 32, 32, 0, 0, 22, Ink);
-                if (i < 3) formulaSigns[index, i] = Label(formulas[index], "", 16, 32, 0, 0, 22, Ink);
-            }
-            var cancel = cancelButtons[index] = Instantiate(template, panel);
-            cancel.name = "Cancel production";
-            Pose((RectTransform)cancel.transform, 272, 44, 0, -37);
-            cancel.transform.Find("Upgrade Resource").gameObject.SetActive(false);
-            cancel.transform.Find("Upgrade Cost").gameObject.SetActive(false);
-            var label = cancel.GetComponentInChildren<Text>(true);
-            if (cancel.TryGetComponent<PriceButtonLayout>(out var priceLayout)) priceLayout.enabled = false;
-            Pose(label.rectTransform, 250, 40, 0, 0);
-            label.fontSize = 22;
-            label.alignment = TextAnchor.MiddleCenter;
-            localized.Add((label, "Отменить"));
-            if (cancel.TryGetComponent<ActionButtonLabelColor>(out var tint)) tint.Negative = true;
-            cancel.onClick.AddListener(() => CraftProduction.Cancel(index));
+            selectedBatch = quantity;
+            foreach (var entry in batchButtons)
+                entry.button.GetComponent<UnifiedButtonFeedback>()?.SetGoldSelection(entry.quantity == quantity);
+            productionView?.SetBatchMode(quantity);
+            GetComponent<WarehouseCartPurchaseView>()?.SetBatchMode(quantity);
         }
 
         private void RefreshProduction()
@@ -252,78 +232,6 @@ namespace GameFoundation.Base
             if (ironArmorRecipe == null) return;
             productionView.RefreshProduction();
             GetComponent<WarehouseCartPurchaseView>()?.RefreshProduction();
-            int busy = 0;
-            int visible = 0;
-            for (int i = 0; i < productionCards.Length; i++)
-            {
-                if (productionCards[i] == null) continue;
-                var workshop = CraftProduction.Read(i);
-                var order = workshop.orders.Count > 0 ? workshop.orders[0] : null;
-                productionCards[i].SetActive(order != null);
-                if (order == null) continue;
-                ((RectTransform)productionCards[i].transform).anchoredPosition = new Vector2(0, -64 - 140 * visible++);
-                productionStatuses[i].text = GameText.Format("Осталось времени: {0} дн.", order.days);
-                SetFormula(i, workshop.worker, order);
-                var cancel = cancelButtons[i];
-                cancel.interactable = true;
-                BaseDisabledButtonHint.Set(cancel, BaseDisabledButtonHint.Reason.Resources,
-                    reasonText: null);
-                if (workshop.worker) busy++;
-            }
-            busyAmount.text = busy.ToString();
-            bool overflow = visible > 4;
-            float height = overflow ? visible * 140 - 12 : 548;
-            productionScroll.content.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, height);
-            productionScroll.viewport.offsetMax = new Vector2(overflow ? -16 : 0, 0);
-            productionScroll.vertical = overflow;
-            if (!overflow) productionScroll.content.anchoredPosition = Vector2.zero;
-        }
-
-        private void SetFormula(int index, bool worker, CraftProduction.Order order)
-        {
-            var terms = new List<(ResourceType Resource, int Amount)>(4);
-            if (worker) terms.Add((ResourceCatalog.Find("Human"), 1));
-            if (order.price > 0) terms.Add((ResourceCatalog.Find(order.input), order.price));
-            if (order.fuelCost > 0) terms.Add((ResourceCatalog.Find(order.fuel), order.fuelCost));
-            terms.RemoveAll(term => term.Resource == null);
-            terms.Add((ResourceCatalog.Find(order.resource), order.amount));
-            var elements = new List<RectTransform>(11);
-            for (int i = 0; i < 4; i++)
-            {
-                bool show = i < terms.Count;
-                var icon = formulaIcons[index, i];
-                var amount = formulaAmounts[index, i];
-                icon.gameObject.SetActive(show);
-                amount.gameObject.SetActive(show && terms[i].Amount != 1);
-                if (show)
-                {
-                    ResourceIconSizing.Apply(icon, terms[i].Resource?.resourceIcon);
-                    elements.Add(icon.rectTransform);
-                    if (amount.gameObject.activeSelf)
-                    {
-                        amount.text = terms[i].Amount.ToString();
-                        amount.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, Mathf.Max(14, amount.preferredWidth));
-                        elements.Add(amount.rectTransform);
-                    }
-                }
-                if (i >= 3) continue;
-                var sign = formulaSigns[index, i];
-                sign.gameObject.SetActive(i + 1 < terms.Count);
-                if (sign.gameObject.activeSelf)
-                {
-                    sign.text = i + 2 == terms.Count ? "=" : "+";
-                    elements.Add(sign.rectTransform);
-                }
-            }
-            const float gap = 3;
-            float width = gap * (elements.Count - 1);
-            foreach (var element in elements) width += element.rect.width;
-            float x = -width * .5f;
-            foreach (var element in elements)
-            {
-                element.anchoredPosition = new Vector2(x + element.rect.width * .5f, 0);
-                x += element.rect.width + gap;
-            }
         }
 
         private void OnResourceChanged(ResourceType _, int __) => RefreshConstruction();
@@ -333,7 +241,8 @@ namespace GameFoundation.Base
             if (swordRecipe == null || construction[3] == null) return;
             swordRecipe.gameObject.SetActive(BuildingUpgradeService.IsBuilt(Smithy));
             armorRecipe.gameObject.SetActive(BuildingUpgradeService.IsBuilt(LeatherShop));
-            tanneryRecipe.gameObject.SetActive(BuildingUpgradeService.IsBuilt(Tannery));
+            slingRecipe.gameObject.SetActive(BuildingUpgradeService.IsBuilt(LeatherShop));
+            tanneryRecipe.gameObject.SetActive(BuildingUpgradeService.IsBuilt(LeatherShop));
             bool smithyBuilt = BuildingUpgradeService.IsBuilt(Smithy);
             coalRecipe.gameObject.SetActive(BuildingUpgradeService.IsBuilt(CharcoalPit));
             ingotRecipe.gameObject.SetActive(smithyBuilt);
@@ -375,7 +284,7 @@ namespace GameFoundation.Base
         private static void ArrangeRecipe(RectTransform row, Transform parent, int index)
         {
             row.SetParent(parent, false);
-            Pose(row, 810, 126, 0, 187 - index * 136);
+            Pose(row, RecipeWidth, 126, 0, 187 - index * 136);
             if (row.TryGetComponent<Image>(out var plate))
             {
                 plate.sprite = null;
@@ -384,19 +293,23 @@ namespace GameFoundation.Base
                 plate.color = index % 2 == 0 ? new Color(.17f, .14f, .195f) : new Color(.135f, .11f, .16f);
             }
 
-            Place(row, "Title", 276, 44, -247, 41);
-            Place(row, "Cart Title", 276, 44, -247, 41);
-            Place(row, "Output Icon", 0, 0, -352, -25);
-            Place(row, "Output Amount", 84, 46, -281, -25);
-            Place(row, "Cart Icon", 0, 0, -352, -25);
-            Place(row, "Cart Amount", 84, 46, -281, -25);
+            Place(row, "Title", 276, 44, -433, 41);
+            Place(row, "Cart Title", 276, 44, -433, 41);
+            Place(row, "Output Icon", 0, 0, -547, -25);
+            Place(row, "Output Amount", 84, 46, -473, -25);
+            Place(row, "Cart Icon", 0, 0, -547, -25);
+            Place(row, "Cart Amount", 84, 46, -473, -25);
             if (row.Find("Accent") is Transform accent) accent.gameObject.SetActive(false);
             if (row.Find("Stock Caption") is Transform caption) caption.gameObject.SetActive(false);
             var make = (row.Find("Produce") ?? row.Find("Make Cart")) as RectTransform;
-            if (make != null) Pose(make, 324, 64, -69, -25);
+            if (make != null) {
+                Pose(make, ActionWidth, 64, ProduceX, -25);
+                if (make.TryGetComponent<PriceButtonLayout>(out var productionPrices)) productionPrices.wrapLabel = false;
+            }
             var upgrade = row.Find("Upgrade Equipment") as RectTransform;
             if (upgrade == null) return;
-            Pose(upgrade, 290, 64, 246, -25);
+            Pose(upgrade, ActionWidth, 64, UpgradeX, -25);
+            if (upgrade.TryGetComponent<PriceButtonLayout>(out var upgradePrices)) upgradePrices.wrapLabel = false;
             var label = upgrade.GetComponentInChildren<Text>(true);
             if (label != null)
             {
@@ -406,8 +319,8 @@ namespace GameFoundation.Base
             }
             Place(upgrade, "Upgrade Resource", 0, 0, 70, 0);
             Place(upgrade, "Upgrade Cost", 28, 48, 105, 0);
-            Place(row, "Equipment Level", 252, 30, 246, 47);
-            Place(row, "Equipment Level Pips", 156, 16, 246, 25);
+            Place(row, "Equipment Level", ActionWidth, 40, UpgradeX, 46);
+            Place(row, "Equipment Level Pips", 156, 16, UpgradeX, 19);
         }
 
         private void SetRecipeLabel(Text label, string source)
@@ -421,6 +334,7 @@ namespace GameFoundation.Base
         {
             foreach (var entry in localized) entry.Label.text = GameText.Get(entry.Source);
             RefreshConstruction();
+            SelectBatch(selectedBatch);
         }
 
         private Text Label(Transform parent, string source, float width, float height, float x, float y, int size, Color color)

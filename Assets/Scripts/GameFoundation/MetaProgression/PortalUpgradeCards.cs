@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Globalization;
 using GameFoundation.Localization;
@@ -41,6 +41,8 @@ namespace GameFoundation.MetaProgression
         private RectTransform panel;
         private Image crystalIcon;
         private GameObject rerollCostIcon;
+        private Sprite normalRerollIcon;
+        private GameObject dustReward;
         private Vector2 normalHintPosition, normalButtonPosition, normalButtonLabelPosition;
         private TextAnchor normalButtonLabelAlignment;
         private Vector2 normalPanelSize, normalHeadingPosition, normalHeadingSize;
@@ -57,6 +59,7 @@ namespace GameFoundation.MetaProgression
                 normalButtonLabelPosition = rerollLabel.rectTransform.anchoredPosition;
                 normalButtonLabelAlignment = rerollLabel.alignment;
                 rerollCostIcon = rerollButton.transform.Find("Crystal cost")?.gameObject;
+                normalRerollIcon = rerollCostIcon?.GetComponentInChildren<Image>(true)?.sprite;
                 declineLabelColor = rerollButton.GetComponent<ActionButtonLabelColor>();
                 if (declineLabelColor != null) normalButtonNegative = declineLabelColor.Negative;
             }
@@ -129,6 +132,7 @@ namespace GameFoundation.MetaProgression
                 ShowUpgradeCrystal(crystalQuality);
                 return;
             }
+            if (dustReward != null) dustReward.SetActive(false);
             if (crystalIcon != null) crystalIcon.gameObject.SetActive(false);
             if (leftHeadingCrystal != null) leftHeadingCrystal.gameObject.SetActive(false);
             if (rightHeadingCrystal != null) rightHeadingCrystal.gameObject.SetActive(false);
@@ -142,7 +146,12 @@ namespace GameFoundation.MetaProgression
                 rerollLabel.alignment = normalButtonLabelAlignment;
                 if (declineLabelColor != null) declineLabelColor.Negative = normalButtonNegative;
                 if (rerollAmount != null) rerollAmount.gameObject.SetActive(true);
-                if (rerollCostIcon != null) rerollCostIcon.SetActive(true);
+                if (rerollCostIcon != null)
+                {
+                    var icon = rerollCostIcon.GetComponentInChildren<Image>(true);
+                    if (icon != null) icon.sprite = normalRerollIcon;
+                    rerollCostIcon.SetActive(true);
+                }
                 rerollButton.gameObject.SetActive(!lightReward);
                 if (lightReward) HideRerollTooltip();
                 rerollButton.interactable = progression.CanReroll;
@@ -205,7 +214,7 @@ namespace GameFoundation.MetaProgression
                     }
                     else
                     {
-                        float dps = damage * progression.Count(w.weapon) / Mathf.Max(.05f, interval);
+                        float dps = damage * progression.AverageAttackCount(w.weapon) / Mathf.Max(.05f, interval);
                         c.description.text += $"\n{damage:0.##} / {interval:0.##} {(English?"s":"с")} · DPS: {dps:0.##}";
                     }
                 }
@@ -326,9 +335,34 @@ namespace GameFoundation.MetaProgression
             rerollLabel.rectTransform.anchoredPosition = Vector2.zero;
             rerollLabel.alignment = TextAnchor.MiddleCenter;
             if (declineLabelColor != null) declineLabelColor.Negative = true;
-            rerollLabel.text = Localized("world.upgrade_crystal.decline", "Отказаться");
+            rerollLabel.text = Localized("world.upgrade_crystal.dust", "Распылить");
             if (rerollAmount != null) rerollAmount.gameObject.SetActive(false);
             if (rerollCostIcon != null) rerollCostIcon.SetActive(false);
+            var buttonRect = (RectTransform)rerollButton.transform;
+            rerollLabel.rectTransform.anchoredPosition = Vector2.left * 48;
+            if (dustReward == null)
+            {
+                var label = Instantiate(rerollLabel, buttonRect);
+                dustReward = label.gameObject;
+                label.name = "Crystal dust reward";
+                label.raycastTarget = false;
+                label.rectTransform.sizeDelta = new Vector2(100, 48);
+                label.alignment = TextAnchor.MiddleLeft;
+                label.color = new Color32(157, 220, 125, 255);
+                var icon = new GameObject("Crystal dust icon", typeof(RectTransform), typeof(Image)).GetComponent<Image>();
+                icon.transform.SetParent(label.transform, false);
+                icon.rectTransform.anchorMin = icon.rectTransform.anchorMax = new Vector2(1, .5f);
+                icon.rectTransform.anchoredPosition = new Vector2(-20, 0);
+                icon.raycastTarget = false;
+                ResourceIconSizing.Apply(icon, Resources.Load<Sprite>("UI/Crystal Dust"));
+            }
+            var reward = dustReward.GetComponent<Text>();
+            reward.rectTransform.anchorMin = new Vector2(1, .5f);
+            reward.rectTransform.anchorMax = new Vector2(1, .5f);
+            reward.rectTransform.pivot = new Vector2(1, .5f);
+            reward.rectTransform.anchoredPosition = new Vector2(-14, 0);
+            reward.text = "+" + progression.CrystalDustReward;
+            dustReward.SetActive(true);
         }
 
         private void LayoutHeadingCrystals(Sprite sprite)
@@ -368,12 +402,12 @@ namespace GameFoundation.MetaProgression
 
         private string DescribeCrystalUpgrade(CombatUpgradeCatalog.Upgrade upgrade, PortalTowerProgression.UpgradeCrystal quality)
         {
-            string Line(CombatUpgradeCatalog.Stat stat, int value)
+            string Line(CombatUpgradeCatalog.Stat stat, float value)
             {
                 var culture = English ? CultureInfo.InvariantCulture : CultureInfo.GetCultureInfo("ru");
                 string unit = CombatUpgradeCatalog.IsFlat(stat) ? "" : CombatUpgradeCatalog.IsPercentagePoint(stat)
                     ? Localized("world.upgrade_stat.percentage_points", " п. п.") : "%";
-                return $"{StatName(stat)} {value.ToString("+0;−0", culture)}{unit}";
+                return $"{StatName(stat)} {value.ToString("+0.##;−0.##;0", culture)}{unit}";
             }
             var names = new List<string>();
             for (int slot = 1; slot < PortalWeaponLoadout.SlotCount; slot++)

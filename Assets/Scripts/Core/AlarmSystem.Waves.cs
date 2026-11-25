@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
@@ -58,7 +58,6 @@ public partial class AlarmSystem
     private float nextTelegraphRefresh;
     private bool hasWaveDirection, avoidPreviousSpawnPoints;
     private float waveDirectionAngle;
-    private readonly List<Vector3> previousSpawnPoints = new();
     private void OnEnable() { if (spawnPool != null) EnsureDirectedWaves(); }
 
     private sealed class DirectedSpawnGroup
@@ -127,6 +126,7 @@ public partial class AlarmSystem
                 yield return null;
             }
             RefreshDirectedGroups();
+            int waveDanger = thresholds.IndexOf(threshold) + 1;
             CurrentWaveStage = WaveStage.Attacking;
             GameSpeedControls.ResetForWave();
 #if UNITY_EDITOR
@@ -149,12 +149,11 @@ public partial class AlarmSystem
                     if (++ordinal % 8 == 0) yield return null;
                 }
             }
-            previousSpawnPoints.Clear();
-            foreach (var group in directedGroups) previousSpawnPoints.Add(group.position);
-            ClearDirectedGroups();
+            ClearDirectedGroups(animate: true);
             // The first expedition keeps its 35-second cadence even if enemies survive.
             if (continuousFirstRunWaves) continue;
             while (pendingDirectedEnemies > 0) yield return null;
+            GameFoundation.MetaProgression.ExpeditionContracts.Record("wave", count: waveDanger);
             CurrentWaveStage = WaveStage.Rest;
             WaveSecondsRemaining = 0;
             WaveChanged?.Invoke();
@@ -214,40 +213,42 @@ public partial class AlarmSystem
     private void RefreshDirectedGroups()
     {
         Vector2 center = GetMapCenter();
-        float minimumDistance = difficultyTable != null ? difficultyTable.GetMinimumWaveSpawnDistance(GameFoundation.MetaProgression.DayCycleService.CurrentPortalDifficulty) : 0;
-        var threshold = CurrentWaveThreshold();
-        if (threshold != null && threshold.minimumWaveSpawnDistance > 0) minimumDistance = threshold.minimumWaveSpawnDistance;
+        var used = new HashSet<HexBlocker>();
         foreach (var group in directedGroups)
         {
             HexBlocker best = null;
-            float score = float.PositiveInfinity, outerRadius = 3;
+            int bestPriority = int.MaxValue;
+            float nearest = float.PositiveInfinity, outerRadius = 3;
             foreach (var hex in HexBlocker.ActiveInstances)
             {
                 if (hex == null) continue;
                 Vector2 delta = (Vector2)hex.transform.position - center;
-                float distance = delta.magnitude;
-                outerRadius = Mathf.Max(outerRadius, distance);
-                if (!hex.IsBlocked || distance < Mathf.Max(.1f, minimumDistance) || Vector2.Dot(delta / distance, group.direction) < .9f) continue;
-                if (avoidPreviousSpawnPoints && WasPreviousSpawnPoint(hex.transform.position)) continue;
-                // Prefer the frontier in this same direction; never move the warning across the map.
-                float candidate = distance + (1 - Vector2.Dot(delta / distance, group.direction)) * 8;
-                if (candidate < score) { best = hex; score = candidate; }
+                float distance = delta.sqrMagnitude;
+                outerRadius = Mathf.Max(outerRadius, Mathf.Sqrt(distance));
+                if (!hex.IsBlocked || distance < .01f) continue;
+
+                int priority = Vector2.Dot(delta, group.direction) > 0 ? 0 : 2;
+                if (used.Contains(hex)) priority += 4;
+                if (priority > bestPriority || (priority == bestPriority && distance >= nearest)) continue;
+                best = hex;
+                bestPriority = priority;
+                nearest = distance;
             }
-            group.position = best != null ? best.transform.position : (Vector3)(center + group.direction * Mathf.Max(minimumDistance, outerRadius + 2));
+
+            if (best != null) used.Add(best);
+            group.position = best != null ? best.transform.position : (Vector3)(center + group.direction * (outerRadius + 2));
             if (group.visual != null) group.visual.transform.position = group.position;
         }
     }
 
-    private bool WasPreviousSpawnPoint(Vector3 position)
+    private void ClearDirectedGroups(bool animate = false)
     {
-        foreach (var previous in previousSpawnPoints)
-            if ((position - previous).sqrMagnitude < .01f) return true;
-        return false;
-    }
-
-    private void ClearDirectedGroups()
-    {
-        foreach (var group in directedGroups) if (group.visual != null) Destroy(group.visual.gameObject);
+        foreach (var group in directedGroups)
+        {
+            if (group.visual == null) continue;
+            if (animate) group.visual.Collapse();
+            else Destroy(group.visual.gameObject);
+        }
         directedGroups.Clear();
     }
 
@@ -265,7 +266,6 @@ public partial class AlarmSystem
         directedCounts.Clear();
         pendingDirectedEnemies = 0;
         hasWaveDirection = false;
-        previousSpawnPoints.Clear();
         ClearDirectedGroups();
         CurrentWaveStage = WaveStage.Dormant;
         WaveChanged?.Invoke();

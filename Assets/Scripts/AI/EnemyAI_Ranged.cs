@@ -11,7 +11,7 @@ public class EnemyAI_Ranged : MonoBehaviour, IEnemyAI
 
     [Header("Настройки поиска")]
     [SerializeField] private string targetTag = "Player";
-    [SerializeField] private float detectionRange = 12f;
+    [SerializeField, HideInInspector] private float detectionRange = 12f;
     // Поля attackRange и stopRange теперь вспомогательные, если stats не назначен
     [SerializeField] private float defaultAttackRange = 8f;   
     [SerializeField] private float defaultStopRange = 6f;     
@@ -37,6 +37,10 @@ public class EnemyAI_Ranged : MonoBehaviour, IEnemyAI
     }
     private float nextTargetSearch, nextHomeSearch;
     private Transform _target;
+    private readonly CombatInvestigation investigation = new();
+    private bool pendingHomeOrder;
+    public bool IsInvestigating => investigation.Active;
+    private bool IsFriendly => CompareTag("Player");
     private Transform _homeTransform;
     
     private bool _isAttacking = false;
@@ -51,16 +55,20 @@ public class EnemyAI_Ranged : MonoBehaviour, IEnemyAI
     private bool tacticalRetreat;
     private float nextThreatCheck;
     private readonly System.Collections.Generic.List<Health> nearbyEnemies = new();
-    private bool IsFriendlyRanged => CompareTag("Player") && combat != null;
+    private bool IsFriendlyRanged => CompareTag("Player");
     public bool IsTacticalRetreat => tacticalRetreat;
 
     public bool HasAssignedHomePoint => _hasAssignedHomePoint;
     public Vector3 AssignedHomePoint => _assignedHomePoint;
     public float CooldownVariation => cooldownVariation;
-    public float DetectionRange => detectionRange;
+    [SerializeField, Min(0), InspectorName("Обнаружение: запас сверх дальности атаки")] private float detectionMargin = .3f;
+    public float DetectionRange => CurrentAttackRange + detectionMargin;
+    public bool HasVisibleCombatTarget => _target != null && _target.CompareTag("Enemy1") &&
+        CombatTargetRegistry.IsAlive(_target) && ((Vector2)(_target.position - transform.position)).sqrMagnitude <= DetectionRange * DetectionRange;
 
     // Свойства для удобного доступа к статам
-    public float CurrentAttackRange => (combat!=null?combat.RangeBeforeLevel:(stats != null ? stats.TotalAttackRange : defaultAttackRange)) * MilitaryExperience.Multiplier(this);
+    private Combatant CombatStats => combat != null ? combat : combat = GetComponent<Combatant>();
+    public float CurrentAttackRange => (CombatStats!=null?CombatStats.RangeBeforeLevel:(stats != null ? stats.TotalAttackRange : defaultAttackRange)) * MilitaryExperience.Multiplier(this);
     public float CurrentStopRange => (combat!=null?combat.RangeBeforeLevel*.75f:(stats != null ? (stats.TotalAttackRange * 0.75f) : defaultStopRange)) * MilitaryExperience.Multiplier(this);
     public float CurrentCooldown => (combat!=null?combat.IntervalBeforeLevel:(stats != null ? stats.TotalCooldown : 2f)) / MilitaryExperience.Multiplier(this);
 
@@ -81,6 +89,7 @@ public class EnemyAI_Ranged : MonoBehaviour, IEnemyAI
 
     public void ResetForSpawn()
     {
+        investigation.Clear(); pendingHomeOrder = false;
         _target = null; _homeTransform = null; _isAttacking = false; _nextAttackTime = 0;
         _hasAssignedHomePoint = false; nextHomeSearch = 0;
         retreatRequested = tacticalRetreat = false; nextThreatCheck = 0;
@@ -99,6 +108,9 @@ public class EnemyAI_Ranged : MonoBehaviour, IEnemyAI
         // Advance the existing attack cooldown at the slowed rate, including mid-cooldown entry/exit.
         if (_nextAttackTime > Time.time) _nextAttackTime += Time.deltaTime * (1f - AttackSpeedMultiplier);
         FindClosestTarget();
+        if (_target == null && investigation.NeedsTravel(transform.position))
+        { _offsetAnchor.transform.position = investigation.Position; OnMove?.Invoke(); return; }
+        if (_target == null && IsFriendly && !pendingHomeOrder) { OnStop?.Invoke(); return; }
 
         if (UpdateTacticalRetreat()) return;
 
@@ -139,7 +151,7 @@ public class EnemyAI_Ranged : MonoBehaviour, IEnemyAI
         if (controlMovement && !_isAttacking)
         {
             // Pursue only while the target is beyond firing range.
-            if (distanceToTarget > CurrentAttackRange && distanceToTarget <= detectionRange)
+            if (distanceToTarget > CurrentAttackRange && distanceToTarget <= DetectionRange)
                 OnMove?.Invoke();
             else 
                 OnStop?.Invoke();
@@ -152,29 +164,42 @@ public class EnemyAI_Ranged : MonoBehaviour, IEnemyAI
     {
         Vector3 targetPoint = _hasAssignedHomePoint
             ? _assignedHomePoint
-            : _homeTransform.position + (Vector3)_personalOffset;
+            : _homeTransform.position + (CompareTag("Enemy1") ? Vector3.zero : (Vector3)_personalOffset);
         _offsetAnchor.transform.position = targetPoint;
         float distanceToPoint = Vector2.Distance(transform.position, targetPoint);
 
         if (distanceToPoint > (_hasAssignedHomePoint ? .08f : homeStoppingDistance)) OnMove?.Invoke();
-        else OnStop?.Invoke();
+        else { if (IsFriendly) pendingHomeOrder = false; OnStop?.Invoke(); }
     }
 
     private void FindClosestTarget()
     {
-        if (_target != null && (!CombatTargetRegistry.IsAlive(_target) || (_hasAssignedHomePoint && !CompareTag("Enemy1") && ((Vector2)(_target.position - _assignedHomePoint)).sqrMagnitude > detectionRange * detectionRange))) _target = null;
+        if (_target != null && (!CombatTargetRegistry.IsAlive(_target) || Vector2.Distance(transform.position,_target.position) > DetectionRange)) _target = null;
         if (Time.time < nextTargetSearch) return;
         nextTargetSearch = Time.time + .15f;
         _target = CompareTag("Enemy1") && targetTag == "Player"
-            ? CombatTargetRegistry.ClosestHostileTarget(transform.position, hexSealer != null ? CurrentAttackRange : detectionRange)
-            : CombatTargetRegistry.Closest(targetTag, transform.position, targetTag == "Enemy1" && RoyalDecreeService.IsEnabled(RoyalDecreeService.FinishOffEnemies), _hasAssignedHomePoint ? (Vector2?)_assignedHomePoint : null, detectionRange);
-        if (hexSealer != null && _target != null && Vector2.Distance(transform.position, _target.position) > CurrentAttackRange) _target = null;
+            ? CombatTargetRegistry.ClosestHostileTarget(transform.position, DetectionRange, false, DetectionRange)
+            : CombatTargetRegistry.Closest(targetTag, transform.position, targetTag == "Enemy1" && RoyalDecreeService.IsEnabled(RoyalDecreeService.FinishOffEnemies), null, float.PositiveInfinity, DetectionRange);
+        if (_target != null) investigation.Clear();
     }
 
-    public void OnTakeDamage(Transform attacker)
+    public void OnTakeDamage(Transform attacker = null)
     {
-        if (IsFriendlyRanged) retreatRequested = true;
-        if (attacker != null) { _target = attacker; _isAttacking = false; }
+        if (attacker == null) return;
+        _isAttacking = false;
+        var visible = CombatInvestigation.LivingAttacker(attacker);
+        if (visible != null && Vector2.Distance(transform.position,visible.position) <= DetectionRange)
+        {
+            _target = visible; investigation.Clear();
+            if (IsFriendlyRanged) retreatRequested = true;
+            nextTargetSearch = Time.time + .15f;
+            return;
+        }
+        investigation.Remember(attacker); _target = null; nextTargetSearch = 0;
+        retreatRequested = tacticalRetreat = false;
+        GetComponent<EnemyVisuals_Ranged>()?.BeginTravel();
+        _offsetAnchor.transform.position = investigation.Position;
+        OnMove?.Invoke();
     }
 
     private bool UpdateTacticalRetreat()
@@ -229,6 +254,7 @@ public class EnemyAI_Ranged : MonoBehaviour, IEnemyAI
     {
         if (tacticalRetreat) return _offsetAnchor.transform;
         if (_target != null) return _target;
+        if (investigation.Active) { _offsetAnchor.transform.position = investigation.Position; return _offsetAnchor.transform; }
         if (_hasAssignedHomePoint || _homeTransform != null) return _offsetAnchor.transform;
         return null;
     }
@@ -257,8 +283,11 @@ public class EnemyAI_Ranged : MonoBehaviour, IEnemyAI
         if (_offsetAnchor != null) Destroy(_offsetAnchor); 
     }
 
+    public void CancelArrivalOrder() => pendingHomeOrder = false;
+
     public void SetHomePoint(Vector3 worldPosition)
     {
+        investigation.Clear(); pendingHomeOrder = true;
         retreatRequested = tacticalRetreat = false;
         _target = null; _isAttacking = false; nextTargetSearch = 0;
         _hasAssignedHomePoint = true;

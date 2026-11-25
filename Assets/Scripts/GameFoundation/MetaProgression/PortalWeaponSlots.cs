@@ -34,6 +34,7 @@ namespace GameFoundation.MetaProgression
         { balance = config; context = mode; Owner = owner; Refresh(); }
         private void OnEnable()
         {
+            if (context == Context.Battle && !ExpeditionLocationRules.CrystalsAllowed) { gameObject.SetActive(false); return; }
             if (balance == null) balance = Resources.Load<PortalTowerBalance>("World/PortalTowerBalance");
             GlobalResourceManager.OnResourceChanged += OnResourceChanged;
             PortalWeaponLoadout.Changed += Refresh; SaveSlotPrefs.SelectionChanged += Refresh;
@@ -107,8 +108,10 @@ namespace GameFoundation.MetaProgression
         }
         public void Activate(int index)
         {
+            if (context == Context.Preview && ExpeditionLocationRules.NoCrystals(GetComponentInParent<GameFoundation.Base.PortalPopupView>()?.Selected?.LocationId)) return;
             if (index < 0 || index >= visibleSlotCount || index >= PortalWeaponLoadout.SlotCount) return;
-            if (AllowsAssignment && index > 0) { Assign(index, Owner.SelectedWeapon); return; }
+            if (!GameFoundation.Quests.TutorialInputGate.Allows(slots[index].button)) return;
+            if (AllowsAssignment && index > 0) { if (Assign(index, Owner.SelectedWeapon) && index == 1 && Owner.SelectedWeapon == PortalTowerBalance.Weapon.Bolts) GameFoundation.Quests.RequiredTutorialProgress.Record("ring_assigned"); return; }
             if (context == Context.Battle)
             {
                 if (!BattleInputAllowed || (index > 0 && WeaponAt(index) == PortalTowerBalance.Weapon.None) ||
@@ -121,6 +124,7 @@ namespace GameFoundation.MetaProgression
         }
         public void Refresh()
         {
+            if (context == Context.Battle && !ExpeditionLocationRules.CrystalsAllowed) { gameObject.SetActive(false); return; }
             if (balance == null || slots == null) return;
             if (!balance.useEnergyLoadout) { gameObject.SetActive(false); return; }
             if (caption != null)

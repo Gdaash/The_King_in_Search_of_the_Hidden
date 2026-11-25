@@ -132,7 +132,8 @@ namespace GameFoundation.MetaProgression
                     float flutter = Mathf.Sin(t * 15f + drift.y * 12f) * .045f * envelope;
                     float taper = Mathf.Sqrt((drift.y + 1f) * .5f);
                     Vector2 offset = new(drift.x * .77f * taper * envelope + flutter, 1.8f * t + drift.y * .62f * envelope);
-                    renderer.transform.position = particle.Origin + (Vector3)(offset * particle.Size);
+                    renderer.transform.position = particle.Origin + (Vector3)(offset * particle.Size * 2f);
+                    renderer.transform.localScale = Vector3.one * (particle.Size * .65f * Mathf.Lerp(1f, 2f, Mathf.SmoothStep(0f, 1f, t * 2f)));
                     renderer.color = new Color(1f, .99f, .95f, .65f * Mathf.Min(1f, t * 9f) * (1f - t * t));
                 }
                 else

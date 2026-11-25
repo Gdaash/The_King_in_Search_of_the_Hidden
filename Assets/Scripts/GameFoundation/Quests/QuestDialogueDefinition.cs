@@ -19,15 +19,22 @@ namespace GameFoundation.Quests
         public string requiredEnemyKillsId;
         [Min(0)] public int requiredEnemyKills;
         public GameFoundation.MetaProgression.PortalTowerBalance.Weapon onlyBeforeEnhancing;
+        [Min(0)] public int minimumReturnedExpeditions;
         public bool ChallengeAvailable => (string.IsNullOrEmpty(requiredEnemyKillsId) || GameFoundation.MetaProgression.PortalWeaponEnhancements.Kills(requiredEnemyKillsId) >= requiredEnemyKills) &&
             (onlyBeforeEnhancing == GameFoundation.MetaProgression.PortalTowerBalance.Weapon.None || GameFoundation.MetaProgression.PortalWeaponEnhancements.Rank(onlyBeforeEnhancing) == 0);
         [Tooltip("Начать после принятия prerequisite, не дожидаясь его награды")]
         public bool prerequisiteAccepted;
         [Tooltip("Дождаться следующего дня после получения награды за предыдущее задание.")]
         public bool prerequisiteNextDay;
+        [Tooltip("Разрешить продолжение в день получения награды prerequisite. Готовые награды всё равно показываются первыми.")]
+        public bool continueChainSameDay;
         public bool PrerequisiteNightPassed => !prerequisiteNextDay || QuestProgress.NightAfterClaimPassed(prerequisite);
         [Tooltip("Дождаться следующего дня после строительства этого здания.")]
         public string requiredBuildingAfterNight;
+        [Tooltip("Показать разговор после постройки этого здания.")]
+        public string requiredBuilding;
+        public bool RequiredBuildingBuilt => string.IsNullOrEmpty(requiredBuilding) ||
+            GameFoundation.Base.BuildingUpgradeService.IsBuilt(requiredBuilding);
         public bool BuildingNightPassed => string.IsNullOrEmpty(requiredBuildingAfterNight) ||
             (GameFoundation.Base.BuildingUpgradeService.IsBuilt(requiredBuildingAfterNight) &&
              GameFoundation.MetaProgression.DayCycleService.Instance != null &&

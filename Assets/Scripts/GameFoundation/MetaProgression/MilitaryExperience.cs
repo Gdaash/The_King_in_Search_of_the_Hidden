@@ -12,10 +12,11 @@ namespace GameFoundation.MetaProgression
         public string id;
         public string type;
         public int experience;
+        public float combatSecondsRemainder;
         // Kept as a percentage so level bonuses to maximum health remain compatible.
         public float healthPercent = 1f;
     }
-    [Serializable] internal sealed class MilitaryProfileSave { public List<MilitaryProfile> profiles = new(); }
+    [Serializable] internal sealed class MilitaryProfileSave { public int progressionVersion; public List<MilitaryProfile> profiles = new(); }
 
     public static class MilitaryExperienceService
     {
@@ -32,7 +33,22 @@ namespace GameFoundation.MetaProgression
                 loadedSlot = PlayerPrefs.SelectedSlot;
                 deployed.Clear();
                 save = PlayerPrefs.HasKey(SaveKey) ? JsonUtility.FromJson<MilitaryProfileSave>(PlayerPrefs.GetString(SaveKey)) : null;
-                return save ??= new MilitaryProfileSave();
+                save ??= new MilitaryProfileSave();
+                save.profiles ??= new List<MilitaryProfile>();
+                if (save.progressionVersion < 2)
+                {
+                    foreach (var profile in save.profiles)
+                    {
+                        int rank = 0, spent = 0;
+                        while (rank < 10 && profile.experience >= spent + 50 + 25 * rank)
+                        { spent += 50 + 25 * rank; rank++; }
+                        float fraction = rank < 10 ? Mathf.Clamp01((profile.experience - spent) / (float)(50 + 25 * rank)) : 0;
+                        profile.experience = ExperienceForLevel(rank) + Mathf.FloorToInt(fraction * ExperienceForNextStar(rank));
+                    }
+                    save.progressionVersion = 2;
+                    Persist();
+                }
+                return save;
             }
         }
 
@@ -67,7 +83,26 @@ namespace GameFoundation.MetaProgression
         public static void Award(MilitaryProfile profile, int amount)
         {
             if (profile == null || amount <= 0) return;
-            profile.experience = Mathf.Max(0, profile.experience + amount); Persist();
+            int maximum = ExperienceForLevel(MaximumRank);
+            if (profile.experience >= maximum) return;
+            profile.experience = Mathf.Max(0, profile.experience);
+            profile.experience += Mathf.Min(amount, maximum - profile.experience); Persist();
+            if (UnityEngine.SceneManagement.SceneManager.GetActiveScene().name == "World")
+                GameFoundation.Quests.RequiredTutorialProgress.Record("run_military");
+        }
+        public static int ExperienceForLevel(int level)
+        {
+            int experience = 0;
+            for (int i = 0; i < Mathf.Clamp(level, 0, MaximumRank); i++) experience += ExperienceForNextStar(i);
+            return experience;
+        }
+        public static MilitaryProfile CreateRecruit(ResourceType resource, int level)
+        {
+            if (resource == null) return null;
+            var profile = new MilitaryProfile { id = Guid.NewGuid().ToString("N"), type = resource.Id,
+                experience = ExperienceForLevel(level), healthPercent = 1f };
+            SaveData.profiles.Add(profile); Persist();
+            return profile;
         }
         public static float HealthPercent(MilitaryProfile profile) => profile == null || profile.healthPercent <= 0f
             ? 1f : Mathf.Clamp01(profile.healthPercent);
@@ -83,11 +118,17 @@ namespace GameFoundation.MetaProgression
             Persist();
         }
         public static int Stars(MilitaryProfile profile) => profile == null ? 0 : Stars(profile.experience);
-        public static int ExperienceForNextStar(int currentStars) => 50 + 25 * Mathf.Clamp(currentStars, 0, 9);
+        public const int VeteranRank = 10;
+        public const int MaximumRank = 19;
+        public static bool IsVeteran(int rank) => rank >= VeteranRank;
+        public static int DisplayLevel(int rank) => IsVeteran(rank) ? rank - VeteranRank + 1 : rank;
+        public static int ExperienceForNextStar(int currentStars) => currentStars < VeteranRank
+            ? (GameFoundation.Base.EntityBalance.Progression?.recruitFirstSeconds ?? 100) + (GameFoundation.Base.EntityBalance.Progression?.recruitIncrement ?? 20) * Mathf.Clamp(currentStars, 0, 9)
+            : (GameFoundation.Base.EntityBalance.Progression?.veteranFirstSeconds ?? 600) + (GameFoundation.Base.EntityBalance.Progression?.veteranIncrement ?? 120) * Mathf.Clamp(currentStars - VeteranRank, 0, 8);
         public static int Stars(int experience)
         {
             int stars = 0, spent = 0;
-            while (stars < 10 && experience >= spent + ExperienceForNextStar(stars))
+            while (stars < MaximumRank && experience >= spent + ExperienceForNextStar(stars))
             {
                 spent += ExperienceForNextStar(stars);
                 stars++;
@@ -95,34 +136,82 @@ namespace GameFoundation.MetaProgression
             return stars;
         }
         private static void Persist() { PlayerPrefs.SetString(SaveKey, JsonUtility.ToJson(SaveData)); PlayerPrefs.Save(); }
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void Reset() { save = null; loadedSlot = -1; deployed.Clear(); }
     }
 
     public sealed class MilitaryExperience : MonoBehaviour
     {
         // XP is intentionally stored on the persistent profile, never on a battle instance.
-        public const int KillExperience = 10;
-        public const int AssistExperience = 3;
         private MilitaryProfile profile;
+        private Health health;
+        private EnemyAI melee;
+        private EnemyAI_Ranged ranged;
+        private bool returningToPortal;
+        private Transform retreatThreat;
+        private float nextThreatCheck;
+        private int supportedCombatFrame = -1;
+        private float supportedVisionRange;
         public MilitaryProfile Profile => profile;
         public int Stars => MilitaryExperienceService.Stars(profile);
-        public float StatMultiplier => 1f + Stars * .1f;
+        public float StatMultiplier => 1f + Stars * (GameFoundation.Base.EntityBalance.Progression?.statGrowthPerRank ?? .1f);
+
+        private void Awake() { health = GetComponent<Health>(); melee = GetComponent<EnemyAI>(); ranged = GetComponent<EnemyAI_Ranged>(); }
+        public bool ParticipatingInCombat => profile != null && isActiveAndEnabled &&
+            gameObject.scene.name == "World" && (health == null || !health.IsDead) &&
+            ((melee != null && melee.isActiveAndEnabled && melee.HasVisibleCombatTarget) ||
+             (ranged != null && ranged.isActiveAndEnabled && ranged.HasVisibleCombatTarget) ||
+             (returningToPortal && HasRetreatThreat()) || supportedCombatFrame == Time.frameCount);
+        // Stationary weapons report their operator's participation without awarding a second clock.
+        internal void NotifyCombatParticipation(float visionRange)
+        { supportedCombatFrame = Time.frameCount; supportedVisionRange = Mathf.Max(0, visionRange); }
+        public void BeginRetreat() { returningToPortal = true; retreatThreat = null; nextThreatCheck = 0; }
+        private bool HasRetreatThreat()
+        {
+            float range = ranged != null ? ranged.DetectionRange : melee != null ? melee.DetectionRange : supportedVisionRange;
+            if (Time.time >= nextThreatCheck)
+            {
+                nextThreatCheck = Time.time + .15f;
+                retreatThreat = CombatTargetRegistry.Closest("Enemy1", transform.position);
+            }
+            return retreatThreat != null && CombatTargetRegistry.IsAlive(retreatThreat) &&
+                ((Vector2)(retreatThreat.position - transform.position)).sqrMagnitude <= range * range;
+        }
+        private void LateUpdate()
+        {
+            if (Time.timeScale <= 0 || !ParticipatingInCombat || Time.deltaTime <= 0 || Stars >= MilitaryExperienceService.MaximumRank) return;
+            profile.combatSecondsRemainder += Time.deltaTime;
+            int seconds = Mathf.FloorToInt(profile.combatSecondsRemainder + .00001f);
+            if (seconds <= 0) return;
+            profile.combatSecondsRemainder = Mathf.Max(0, profile.combatSecondsRemainder - seconds);
+            Award(seconds);
+        }
 
         public void Initialize(MilitaryProfile value)
         {
             profile = value;
+            returningToPortal = false;
+            supportedCombatFrame = -1; supportedVisionRange = 0;
             MilitaryExperienceService.Deploy(profile);
             Health health = GetComponent<Health>();
             if (health != null) health.SetNormalizedHealth(MilitaryExperienceService.HealthPercent(profile));
         }
-        public void AwardKill() => Award(KillExperience);
-        public void AwardAssist() => Award(AssistExperience);
-        public void Award(int amount) => MilitaryExperienceService.Award(profile, amount);
+        public void Award(int amount)
+        {
+            int before = Stars;
+            MilitaryExperienceService.Award(profile, amount);
+            if (Stars > before)
+            {
+                WorldCasualties.Promoted(profile, before, Stars);
+                MilitaryLevelUpEffect.Play(transform, Stars >= MilitaryExperienceService.VeteranRank);
+            }
+        }
         public void CaptureHealth()
         {
             Health health = GetComponent<Health>();
             if (health != null) MilitaryExperienceService.StoreHealth(profile, health.NormalizedHealth);
         }
-        public void ReturnToBase() => MilitaryExperienceService.Return(profile);
+        public void ReturnToBase() { returningToPortal = false; MilitaryExperienceService.Return(profile); }
         public void Die() => MilitaryExperienceService.Remove(profile);
         public static float Multiplier(Component component) => component != null ? component.GetComponent<EnemyLevel>()?.StatMultiplier ?? component.GetComponent<MilitaryExperience>()?.StatMultiplier ?? 1f : 1f;
     }

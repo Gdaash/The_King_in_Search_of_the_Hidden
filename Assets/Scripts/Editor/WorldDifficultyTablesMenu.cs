@@ -36,8 +36,6 @@ public static class WorldDifficultyTablesMenu
     {
         HexDifficultyTable table = AssetDatabase.LoadAssetAtPath<HexDifficultyTable>(HexAssetPath);
         if (table == null) throw new InvalidDataException("Не найден " + HexAssetPath);
-        HexManager manager = LoadHexManagerPrefab();
-        SynchronizeDifficultyOne(table, manager.ConfiguredGroups);
         var rows = new List<string> { HexHeader };
         foreach (HexDifficultyTable.Difficulty difficulty in table.difficulties.OrderBy(item => item.level))
         foreach (HexManager.HexGroupSettings group in difficulty.groups.OrderBy(item => item.groupID))
@@ -120,20 +118,6 @@ public static class WorldDifficultyTablesMenu
         HexManager manager = prefab != null ? prefab.GetComponent<HexManager>() : null;
         if (manager == null) throw new InvalidDataException("Не найден HexManager в " + HexManagerPrefabPath);
         return manager;
-    }
-
-    private static void SynchronizeDifficultyOne(HexDifficultyTable table, IReadOnlyList<HexManager.HexGroupSettings> source)
-    {
-        HexDifficultyTable.Difficulty difficulty = table.difficulties.FirstOrDefault(item => item.level == 1);
-        if (difficulty == null)
-        {
-            difficulty = new HexDifficultyTable.Difficulty { level = 1 };
-            table.difficulties.Add(difficulty);
-        }
-        difficulty.groups = CloneGroups(source);
-        table.difficulties = table.difficulties.OrderBy(item => item.level).ToList();
-        EditorUtility.SetDirty(table);
-        AssetDatabase.SaveAssets();
     }
 
     private static List<HexManager.HexGroupSettings> CloneGroups(IEnumerable<HexManager.HexGroupSettings> source)

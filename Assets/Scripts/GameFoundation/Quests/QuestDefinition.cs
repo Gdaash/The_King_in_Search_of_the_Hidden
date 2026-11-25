@@ -21,11 +21,13 @@ namespace GameFoundation.Quests
             public string buildingId;
             public GameFoundation.MetaProgression.PortalTowerBalance.Weapon enhancedWeapon;
             public Sprite buildingIcon;
+            public string milestoneKey;
             [Tooltip("Построенное здание засчитывает уже потраченные на него материалы этой цели.")]
             public string fulfilledByBuilding;
-            public int CurrentAmount(Func<ResourceType, int> stock) => enhancedWeapon != GameFoundation.MetaProgression.PortalTowerBalance.Weapon.None ?
+            public int CurrentAmount(Func<ResourceType, int> stock) => !string.IsNullOrEmpty(milestoneKey) ?
+                GameFoundation.Saves.SaveSlotPrefs.GetInt(milestoneKey) : enhancedWeapon != GameFoundation.MetaProgression.PortalTowerBalance.Weapon.None ?
                 GameFoundation.MetaProgression.PortalWeaponEnhancements.Rank(enhancedWeapon) : !string.IsNullOrWhiteSpace(buildingId) ?
-                GameFoundation.Saves.SaveSlotPrefs.GetInt("foundation.building." + buildingId + ".built", 0) :
+                (GameFoundation.Base.BuildingUpgradeService.IsBuilt(buildingId) ? 1 : 0) :
                 !string.IsNullOrEmpty(fulfilledByBuilding) && GameFoundation.Base.BuildingUpgradeService.IsBuilt(fulfilledByBuilding) ? amount : resource != null && stock != null ? stock(resource) : 0;
         }
         [Tooltip("Stable save identifier. Do not change after publishing the quest.")]

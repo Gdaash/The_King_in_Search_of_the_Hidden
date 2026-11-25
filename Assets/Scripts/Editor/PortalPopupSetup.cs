@@ -99,6 +99,8 @@ public static class PortalPopupSetup
         row.title = Text("Name", root, "Магические горы", 342, 36, -18, 16, 26);
         row.status = Text("Access", root, "Улучшите портал до ур. 4", 342, 28, -18, -20, 19);
         row.lockIcon = Icon("Lock", root, Lock, 184, 0, Gold);
+        row.lockIcon.rectTransform.anchorMin = row.lockIcon.rectTransform.anchorMax = new Vector2(0, .5f);
+        row.lockIcon.rectTransform.anchoredPosition = new Vector2(34, 0);
         PrefabUtility.SaveAsPrefabAsset(root.gameObject, RowPath); Object.DestroyImmediate(root.gameObject);
     }
 

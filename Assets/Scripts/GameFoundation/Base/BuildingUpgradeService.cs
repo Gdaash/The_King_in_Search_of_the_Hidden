@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using GameFoundation.MetaProgression;
 using GameFoundation.Saves;
 using UnityEngine;
@@ -14,7 +14,8 @@ namespace GameFoundation.Base
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void Reset() { catalog = null; purchasing = false; Changed = null; }
         public static bool IsBuilt(string id) =>
-            ((id == CraftQuarterLayout.LeatherShop || id == CraftQuarterLayout.Tannery) && SaveSlotPrefs.GetInt("foundation.building.tannery.built", 0) != 0) ||
+            (id == CraftQuarterLayout.LeatherShop && (SaveSlotPrefs.GetInt("foundation.building.tannery.built", 0) != 0 ||
+                SaveSlotPrefs.GetInt("foundation.building.craft_tannery.built", 0) != 0)) ||
             Catalog?.Find(id)?.builtByDefault == true || SaveSlotPrefs.GetInt("foundation.building." + id + ".built", 0) != 0;
         private const string GarrisonSlotLevelKey = "foundation.building.garrison.slotLevel";
         public static int Level(string id)
@@ -149,7 +150,7 @@ namespace GameFoundation.Base
         {
             var cost = Catalog?.Find(id)?.constructionCost;
             var manager = GlobalResourceManager.Instance;
-            return id != ExpeditionTasks.Tannery && !purchasing && IsBuilt(AnnexDistrict(id)) && !IsBuilt(id) && cost != null && manager != null &&
+            return id != ExpeditionTasks.Tannery && id != CraftQuarterLayout.Tannery && !purchasing && IsBuilt(AnnexDistrict(id)) && !IsBuilt(id) && cost != null && manager != null &&
                 (cost.costA == 0 || cost.resourceA != null) && (cost.costB == 0 || cost.resourceB != null) &&
                 CanAfford(cost, manager);
         }

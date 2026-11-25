@@ -12,7 +12,7 @@ namespace GameFoundation.MetaProgression
         {
             var result = new List<(string key, string label, string value, float amount)>();
             void Add(string key, string fallback, float value, string suffix = "") => result.Add((key, PortalArsenalPopup.T("stat." + key, fallback),
-                value.ToString(key == "damage" ? "0" : "0.##", CultureInfo.InvariantCulture) + suffix, value));
+                value.ToString("0.##", CultureInfo.InvariantCulture) + suffix, value));
             var stats = tower != null ? tower.GetStats() : null;
             var profile = p != null ? p.Profile(w.weapon) : PortalWeaponProfiles.Get(w.weapon, mode);
             float interval = p != null ? p.AttackInterval(w.weapon, stats?.bonusAttackSpeed ?? 0) :
@@ -21,7 +21,7 @@ namespace GameFoundation.MetaProgression
                 Mathf.Max(0, w.range * profile.Range + (stats?.bonusAttackRange ?? 0));
             float tick = p != null ? p.TickInterval(w.weapon) : Mathf.Max(1, w.damageTickInterval);
             float cost = p != null ? p.ShotEnergy(w.weapon) : profile.Cost(Mathf.Max(1, w.energyPerShot));
-            int count = p?.Count(w.weapon) ?? Mathf.Max(1, w.count);
+            float count = p?.AverageAttackCount(w.weapon) ?? Mathf.Max(1, w.count);
             float area = p?.Multiplier(w.weapon, PortalTowerBalance.Effect.Area) ?? profile.Area;
             float speedScale = p?.Multiplier(w.weapon, PortalTowerBalance.Effect.ExpansionSpeed) ?? profile.Speed;
             bool showEnergy = p == null || p.UsesEnergyLoadout;
@@ -53,7 +53,7 @@ namespace GameFoundation.MetaProgression
             if (!w.continuous) Add("interval", "Интервал между атаками", interval);
             if (w.HasTicks) Add("tick", "Интервал урона", tick);
             if (w.HasDuration) Add("duration", "Длительность области", w.duration * (p?.Multiplier(w.weapon, PortalTowerBalance.Effect.Duration) ?? profile.Duration));
-            if (!w.continuous) Add(w.deliveryMethod == PortalTowerBalance.DeliveryMethod.InstantHit ? "targets" : w.deliveryMethod == PortalTowerBalance.DeliveryMethod.Projectile ? "projectiles" : "areas", w.deliveryMethod == PortalTowerBalance.DeliveryMethod.InstantHit ? "Целей за атаку" : "Объектов за атаку", count);
+            if (!w.continuous && w.weapon is not (PortalTowerBalance.Weapon.FrostSeal or PortalTowerBalance.Weapon.Rings or PortalTowerBalance.Weapon.ElectricOrb)) Add(w.deliveryMethod == PortalTowerBalance.DeliveryMethod.InstantHit ? "targets" : w.deliveryMethod == PortalTowerBalance.DeliveryMethod.Projectile ? "projectiles" : "areas", w.deliveryMethod == PortalTowerBalance.DeliveryMethod.InstantHit ? "Целей за атаку" : "Объектов за атаку", count);
             if (w.deliveryMethod == PortalTowerBalance.DeliveryMethod.Area)
             {
                 float radius = w.radius * area;
@@ -66,7 +66,9 @@ namespace GameFoundation.MetaProgression
                 float speed = projectile != null ? projectile.BaseSpeed : tower != null ? tower.GetComponent<TowerVisuals>()?.ProjectileBaseSpeed ?? 0 : 0;
                 if (speed > 0) Add("projectileSpeed", "Скорость снаряда", speed * w.projectileSpeedMultiplier * speedScale);
                 if (w.spreadAngle > 0) Add("spread", "Угол разброса", w.spreadAngle * profile.Spread, "°");
-                if (w.combat != null && w.combat.targetMode == CombatWeapon.TargetMode.Area && w.projectilePrefab != null)
+                if (w.weapon == PortalTowerBalance.Weapon.ElectricOrb)
+                    Add("blastSize", "Размер взрыва", p?.StormOrbBlastSize ?? PortalTowerProgression.BaseStormOrbBlastSize);
+                else if (w.combat != null && w.combat.targetMode == CombatWeapon.TargetMode.Area && w.projectilePrefab != null)
                 {
                     var circle = w.projectilePrefab.GetComponentInChildren<CircleCollider2D>();
                     if (circle != null) Add("impactRadius", "Радиус попадания", circle.radius * Mathf.Max(Mathf.Abs(circle.transform.lossyScale.x), Mathf.Abs(circle.transform.lossyScale.y)) * w.projectileScale * area * 1.2f);
@@ -82,15 +84,13 @@ namespace GameFoundation.MetaProgression
             {
                 case DamageType.Fire:
                     Add("burnChance", "Шанс поджога", CombatHitEffects.IgniteChance * 100, "%");
-                    Add("burnDuration", "Горение, секунды", CombatHitEffects.BurnSeconds);
-                    Add("burnDamage", "Урон горения от попадания", CombatHitEffects.BurnDamageFraction * 100, "%");
-                    Add("burnTick", "Интервал горения", CombatHitEffects.BurnTickSeconds); break;
-                case DamageType.Ice:
-                    Add("chill", "Замедление от попадания", CombatHitEffects.ChillFraction * 100, "%");
-                    Add("chillDuration", "Замедление, секунды", CombatHitEffects.ChillSeconds); break;
+
+                    break;
+                case DamageType.Ice: break;
                 case DamageType.Physical:
                     Add("stunChance", "Шанс оглушения", CombatHitEffects.StunChance * 100, "%");
                     Add("stunDuration", "Оглушение, секунды", CombatHitEffects.StunSeconds); break;
+                case DamageType.Electric when w.weapon == PortalTowerBalance.Weapon.ElectricOrb: break;
                 case DamageType.Electric:
                     Add("chainChance", "Шанс перескока", Mathf.Clamp(profile.ChainChance * 100 + (p?.RunAdjustment(w.weapon, CombatUpgradeCatalog.Stat.ChainChance) ?? 0), 0, 100), "%");
                     Add("chainCount", "Максимум перескоков", CombatHitEffects.MaximumLightningJumps + (p?.RunAdjustment(w.weapon, CombatUpgradeCatalog.Stat.ChainLimit) ?? 0));

@@ -16,7 +16,7 @@ namespace GameFoundation.MetaProgression
             public ParticleSystem snow;
             public float snowRadius;
             public Vector2 center;
-            public float age, nextTick;
+            public float age, nextTick, slow;
             public HashSet<EnemyMovement> slowed = new(), inside = new();
         }
         private readonly List<FrostZone> frostSeals = new();
@@ -58,8 +58,8 @@ namespace GameFoundation.MetaProgression
                     progression.ReportReload(weapon, frostTime);
                 }
             }
-            float lifetime = definition.duration * progression.Multiplier(weapon, PortalTowerBalance.Effect.Duration);
-            float slow = Mathf.Min(.8f, definition.slowFraction * progression.Multiplier(weapon, PortalTowerBalance.Effect.SlowStrength));
+            float lifetime = progression.ScaledRingStat(weapon, "duration", definition.duration, PortalTowerBalance.Effect.Duration, CombatUpgradeCatalog.Stat.Duration);
+            float slow = Mathf.Min(.8f, progression.RingStat(weapon, "areaSlow", definition.slowFraction * progression.Multiplier(weapon, PortalTowerBalance.Effect.SlowStrength) * 100) / 100);
             float tick = progression.TickInterval(PortalTowerBalance.Weapon.FrostSeal);
             for (int i = frostSeals.Count - 1; i >= 0; i--)
             {
@@ -68,6 +68,7 @@ namespace GameFoundation.MetaProgression
                 {
                     var shape=zone.snow.shape;shape.scale=new Vector3(radius,radius*ratio,1);zone.snowRadius=radius;
                 }
+                zone.slow = slow;
                 zone.age += Time.deltaTime;
                 if (zone.age >= lifetime) { RemoveFrostSeal(i); continue; }
                 bool hit = Time.time >= zone.nextTick;
@@ -83,7 +84,7 @@ namespace GameFoundation.MetaProgression
                     if (hit) enemy.TakeDamage(Damage(weapon), definition.damageType, tower.transform);
                 }
                 foreach (var movement in zone.slowed)
-                    if (movement != null && !zone.inside.Contains(movement)) movement.SetAreaSlow(zone, 0);
+                    if (movement != null && !zone.inside.Contains(movement)) LeaveFrostSeal(movement, zone);
                 (zone.slowed, zone.inside) = (zone.inside, zone.slowed);
                 if (hit) zone.nextTick = Time.time + tick;
                 if (zone.renderer != null)
@@ -94,6 +95,12 @@ namespace GameFoundation.MetaProgression
                     zone.renderer.color = new Color(1, 1, 1, .5f * alpha);
                 }
             }
+        }
+
+        private static void LeaveFrostSeal(EnemyMovement movement, FrostZone zone)
+        {
+            movement.SetAreaSlow(zone, 0);
+            movement.ApplyFrostExitSlow(zone.slow);
         }
 
         private void SpawnFrostSeal(Vector2 center)
@@ -115,7 +122,7 @@ namespace GameFoundation.MetaProgression
         private void RemoveFrostSeal(int index)
         {
             var zone = frostSeals[index];
-            foreach (var movement in zone.slowed) if (movement != null) movement.SetAreaSlow(zone, 0);
+            foreach (var movement in zone.slowed) if (movement != null) LeaveFrostSeal(movement, zone);
             if (zone.renderer != null) Destroy(zone.renderer.gameObject);
             if (zone.snow != null) { zone.snow.Stop(true,ParticleSystemStopBehavior.StopEmitting);Destroy(zone.snow.gameObject,1.2f); }
             frostSeals.RemoveAt(index);

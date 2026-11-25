@@ -11,11 +11,29 @@ public class HumanUnit : MonoBehaviour, IEnemyAI
     private EnemyMovement _movement;
     private Rigidbody2D _rb;
     private Transform _currentTarget;
+    private ResourceItem recoveryCart;
+    internal bool IsRecoveringCart => recoveryCart != null;
+
+    internal void RecoverCart(ResourceItem cart)
+    {
+        recoveryCart = cart;
+        cart.isReserved = true;
+        _currentTarget = cart.transform;
+        _isReturningToWarehouse = false;
+        if (_rb != null) _rb.WakeUp();
+    }
+
+    private void ReleaseCart()
+    {
+        if (recoveryCart != null) recoveryCart.isReserved = false;
+        recoveryCart = null;
+    }
     private ResourceRequester _currentJob;
     private bool _isReserved = false;
     private bool _isReturningToWarehouse = false;
     private bool _mustReachPortal;
     private bool _portalReturnCompleted;
+    internal ResourceType PortalCargo { get; set; }
     public bool TryCompletePortalReturn()
     {
         if (_portalReturnCompleted) return false;
@@ -63,6 +81,7 @@ public class HumanUnit : MonoBehaviour, IEnemyAI
 
     private void OnDisable()
     {
+        ReleaseCart();
         CombatTargetRegistry.Unregister(gameObject);
         if (OrderManager.Instance != null)
         {
@@ -78,7 +97,7 @@ public class HumanUnit : MonoBehaviour, IEnemyAI
     private void Update()
     {
         if (TryGetComponent<Health>(out var health) && health.IsDead) return;
-        if (_currentJob == null && !_isReturningToWarehouse)
+        if (_currentJob == null && !IsRecoveringCart && !_isReturningToWarehouse)
         {
             TryReturnToWarehouse();
         }
@@ -168,7 +187,13 @@ public class HumanUnit : MonoBehaviour, IEnemyAI
 
         if (Vector2.Distance(transform.position, _currentTarget.position) <= stopDistance)
         {
-            if (_isReturningToWarehouse)
+            if (IsRecoveringCart)
+            {
+                var cart = recoveryCart;
+                if (Warehouse.Instance != null && Warehouse.Instance.TryRecoverCart(this, cart)) return;
+                ResetTask();
+            }
+            else if (_isReturningToWarehouse)
             {
                 ArriveAtWarehouse();
             }
@@ -235,6 +260,7 @@ public class HumanUnit : MonoBehaviour, IEnemyAI
 
     public void ResetTask()
     {
+        ReleaseCart();
         if (_currentJob != null && _isReserved)
         {
             _currentJob.ForceCancelReservation(humanResourceType);

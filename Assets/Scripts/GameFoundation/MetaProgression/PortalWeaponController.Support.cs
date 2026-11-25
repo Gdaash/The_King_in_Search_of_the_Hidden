@@ -9,7 +9,8 @@ namespace GameFoundation.MetaProgression
 {
     public sealed partial class PortalWeaponController
     {
-        private float SupportAmount(Weapon weapon) => (Def(weapon).supportAmount + PortalWeaponEnhancements.Support(weapon)) * progression.Profile(weapon).Support *
+        private float SupportAmount(Weapon weapon) => progression.RingStat(weapon, weapon == Weapon.HealingRay ? "healing" : weapon == Weapon.MagicShield ? "shield" : "armor",
+            (Def(weapon).supportAmount + PortalWeaponEnhancements.Support(weapon)) * progression.Profile(weapon).Support) *
             progression.RunMultiplier(weapon, CombatUpgradeCatalog.Stat.Support) +
             progression.RunAdjustment(weapon, CombatUpgradeCatalog.Stat.Armor);
         private readonly List<Health> supportTargets = new();
@@ -247,7 +248,7 @@ namespace GameFoundation.MetaProgression
                 defenseBeam.SetCrystalTarget(defenseTarget.transform.position, true);
             }
 
-            defenseEnergyRemainder += progression.Profile(Weapon.DefenseField).Cost(definition.energyPerSecond) *
+            defenseEnergyRemainder += progression.RingStat(Weapon.DefenseField, "energyPerSecond", progression.Profile(Weapon.DefenseField).Cost(definition.energyPerSecond)) *
                 progression.RunMultiplier(Weapon.DefenseField, CombatUpgradeCatalog.Stat.Drain) * Time.deltaTime;
             int spend = Mathf.FloorToInt(defenseEnergyRemainder);
             if (spend == 0) return;

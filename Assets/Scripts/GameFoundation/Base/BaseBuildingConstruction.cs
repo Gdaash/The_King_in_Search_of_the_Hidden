@@ -1,6 +1,7 @@
 using GameFoundation.Localization;
 using GameFoundation.Saves;
 using GameFoundation.Quests;
+using GameFoundation.MetaProgression;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
@@ -41,10 +42,11 @@ namespace GameFoundation.Base
         public bool IsBuilt => BuildingUpgradeService.IsBuilt(buildingId);
         public string BuildingId => buildingId;
         public string DisplayName => Tr(nameKey, fallbackName);
-        public ResourceType Wood => wood;
-        public ResourceType Stone => stone;
-        public int WoodCost => woodCost;
-        public int StoneCost => stoneCost;
+        private BuildingUpgradeCatalog.Level AuthoredCost => EntityBalance.Find(buildingId)?.building?.constructionCost;
+        public ResourceType Wood => AuthoredCost != null ? AuthoredCost.resourceA : wood;
+        public ResourceType Stone => AuthoredCost != null ? AuthoredCost.resourceB : stone;
+        public int WoodCost => AuthoredCost?.costA ?? woodCost;
+        public int StoneCost => AuthoredCost?.costB ?? stoneCost;
         public bool CanAffordConstruction => !built && ConstructionUnlocked && CanAfford();
 
         private void Awake()
@@ -52,8 +54,18 @@ namespace GameFoundation.Base
             availabilityGroup = GetComponent<CanvasGroup>();
             if (availabilityGroup == null) availabilityGroup = gameObject.AddComponent<CanvasGroup>();
             if (buildingButton == null) buildingButton = GetComponent<Button>();
+            if (buildingId == "magic_library")
+                QuestTutorialArrow.Attach(buildingButton, () => StartingExpeditionQuests.Active("first_weapon_enhancement") &&
+                    !RequiredTutorialProgress.RingNeedsOre &&
+                    !GameFoundation.UI.PopupMotion.AnyOpen);
+            if (buildingId == "barracks")
+                QuestTutorialArrow.Attach(buildingButton, () => ((RequiredTutorialProgress.NeedsRecruitment) ||
+                    (StartingExpeditionQuests.Active("first_reconnaissance") && Reconnaissance.Level == 0 && Reconnaissance.CanBuildOrUpgrade)) &&
+                    !GameFoundation.UI.PopupMotion.AnyOpen);
             built = IsBuilt;
             if (buildButton != null) buildButton.onClick.AddListener(RequestConstruction);
+            QuestTutorialArrow.Attach(buildButton, () => StartingExpeditionQuests.GuideConstruction(buildingId) &&
+                CanAffordConstruction && !GameFoundation.UI.PopupMotion.AnyOpen);
             Refresh();
         }
 
@@ -106,10 +118,10 @@ namespace GameFoundation.Base
             using var notification = GameFoundation.UI.GameNotifications.BeginAction();
             if (!CanAffordConstruction) return;
             GlobalResourceManager resources = GlobalResourceManager.Instance;
-            if (woodCost > 0 && !resources.TrySpendResource(wood, woodCost)) return;
-            if (stoneCost > 0 && !resources.TrySpendResource(stone, stoneCost))
+            if (WoodCost > 0 && !resources.TrySpendResource(Wood, WoodCost)) return;
+            if (StoneCost > 0 && !resources.TrySpendResource(Stone, StoneCost))
             {
-                if (woodCost > 0) resources.AddResource(wood, woodCost);
+                if (WoodCost > 0) resources.AddResource(Wood, WoodCost);
                 return;
             }
             built = true;
@@ -129,21 +141,24 @@ namespace GameFoundation.Base
         private bool CanAfford()
         {
             GlobalResourceManager resources = GlobalResourceManager.Instance;
-            return resources != null && wood != null && stone != null &&
-                resources.GetResourceAmount(wood) >= woodCost &&
-                resources.GetResourceAmount(stone) >= stoneCost;
+            return resources != null && WoodCost >= 0 && StoneCost >= 0 &&
+                (WoodCost == 0 || Wood != null) && (StoneCost == 0 || Stone != null) &&
+                (Wood != null && Wood == Stone ? resources.GetResourceAmount(Wood) >= (long)WoodCost + StoneCost :
+                    (WoodCost == 0 || resources.GetResourceAmount(Wood) >= WoodCost) &&
+                    (StoneCost == 0 || resources.GetResourceAmount(Stone) >= StoneCost));
         }
 
         internal void Refresh()
         {
             built = IsBuilt;
-            bool visible = !DistrictInterior && (built || ConstructionUnlocked);
+            bool visible = !DistrictInterior && (built || ConstructionUnlocked) &&
+                (buildingId != "magic_library" || StartingExpeditionQuests.TowerAvailable);
             if (availabilityGroup != null)
             {
                 availabilityGroup.alpha = visible ? 1f : 0f;
                 availabilityGroup.blocksRaycasts = visible;
             }
-            if (buildingButton != null) buildingButton.interactable = built && !DistrictInterior;
+            if (buildingButton != null) buildingButton.interactable = built && visible;
             if (buildButton != null)
             {
                 buildButton.gameObject.SetActive(!DistrictInterior && !built && ConstructionUnlocked);
@@ -177,7 +192,7 @@ namespace GameFoundation.Base
                     BuildingUpgradeService.Catalog?.Find("housing")?.constructionCapacity ?? 0);
             BuildingConstructionTooltip.Instance?.Show(
                 DisplayName, description,
-                Tr("base.building.price", GameFoundation.Localization.GameText.Get("Цена постройки")), wood, woodCost, stone, stoneCost);
+                Tr("base.building.price", GameFoundation.Localization.GameText.Get("Цена постройки")), Wood, WoodCost, Stone, StoneCost);
         }
 
         private void OnResourceChanged(ResourceType _, int __) => Refresh();

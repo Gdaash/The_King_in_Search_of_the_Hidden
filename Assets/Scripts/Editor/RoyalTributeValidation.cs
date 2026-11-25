@@ -57,7 +57,7 @@ public static class RoyalTributeValidation
         Check(QuestProgress.Accept(q),"independent failure scenario accepts fresh tribute");
         foreach(var resource in resources.AvailableResources)resources.SetResourceAmount(resource,resource.Id=="Human"?3:resource.Id=="Archer"?2:resource.Id=="Swordsman"?1:resource.Id=="Cart"?2:10);
         var food=AssetDatabase.LoadAssetAtPath<ResourceType>("Assets/Resources/ResourceTypes/Berry.asset");resources.SetResourceAmount(food,200);resources.SetResourceAmount(ore,29);
-        var iron=AssetDatabase.LoadAssetAtPath<ResourceType>("Assets/Resources/ResourceTypes/Iron.asset");resources.AddResource(iron,17);
+        var iron=AssetDatabase.LoadAssetAtPath<ResourceType>("Assets/Resources/ResourceTypes/IronOre.asset");resources.AddResource(iron,17);
         for(int i=0;i<29;i++)day.NextDay();Check(day.Day==30&&!QuestProgress.IsFailed(q)&&QuestProgress.DaysRemaining(q)==1,"deadline does not fail early; final day remains usable");
         Check(label.text.Contains("1 / 30"),"HUD countdown updates after day changes");
         resources.SetResourceAmount(ore,30);Check(QuestProgress.IsReadyToClaim(q,resources),"delivery remains available on last day");resources.SetResourceAmount(ore,29);resources.SetResourceAmount(crown,0);day.NextDay();

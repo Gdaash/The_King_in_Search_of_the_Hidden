@@ -70,7 +70,7 @@ public static class QuestRewardAudit
         Check(QuestProgress.Current(catalog)==next,"sequence advances after claim");
         Check(!QuestProgress.TryClaim(quest,resources),"second claim rejected");
         Check(!button.gameObject.activeSelf,"next unfinished quest hides claim button");
-        var flight = canvas.GetComponentInChildren<QuestRewardFlight>();
+        var flight = hud.GetComponentInParent<Canvas>().GetComponentInChildren<QuestRewardFlight>();
         Check(flight != null && flight.GetComponentsInChildren<Image>().Length == 9,"claim emits icons for each rewarded resource");
         Check(flight.GetComponentsInChildren<Image>().All(i => !i.raycastTarget && i.rectTransform.rect.size == i.sprite.rect.size * 2),"flying icons keep pixel scale and do not block input");
         panel.gameObject.SetActive(false); Time.timeScale = 0;

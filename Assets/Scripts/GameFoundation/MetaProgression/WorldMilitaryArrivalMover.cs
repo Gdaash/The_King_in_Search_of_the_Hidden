@@ -14,9 +14,15 @@ namespace GameFoundation.MetaProgression
         private EnemyVisuals meleeVisuals;
         private EnemyVisuals_Ranged rangedVisuals;
         private float initialScaleX;
+        private Health watchedHealth;
+        private bool interrupted;
 
         public void Begin(Vector2 target)
         {
+            if (watchedHealth != null) watchedHealth.Damaged -= OnDamaged;
+            watchedHealth = GetComponent<Health>();
+            if (watchedHealth != null) watchedHealth.Damaged += OnDamaged;
+            interrupted = false;
             destination = target;
             body = GetComponent<Rigidbody2D>();
             initialScaleX = Mathf.Abs(transform.localScale.x);
@@ -35,9 +41,21 @@ namespace GameFoundation.MetaProgression
             if (rangedVisuals != null) rangedVisuals.BeginTravel();
         }
 
+        private void OnDamaged(Transform attacker)
+        {
+            if (interrupted || attacker == null || watchedHealth == null || watchedHealth.IsDead) return;
+            interrupted = true;
+            if (body != null) body.linearVelocity = Vector2.zero;
+            if (melee != null) { melee.CancelArrivalOrder(); melee.enabled = true; }
+            if (ranged != null) { ranged.CancelArrivalOrder(); ranged.enabled = true; }
+            if (movement != null) movement.enabled = true;
+            Destroy(this);
+        }
+        private void OnDestroy() { if (watchedHealth != null) watchedHealth.Damaged -= OnDamaged; }
+
         private void FixedUpdate()
         {
-            if (body == null) return;
+            if (body == null || interrupted) return;
             if (TryGetComponent<Health>(out var health) && (health.IsDead || health.IsStunned))
             { body.linearVelocity = Vector2.zero; return; }
             Vector2 delta = destination - body.position;

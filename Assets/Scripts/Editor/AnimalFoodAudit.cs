@@ -37,7 +37,7 @@ public static class AnimalFoodAudit
    {
     timer.OnTimerEnd.Invoke();
     Check(root.GetComponentsInChildren<HexAnimalWander>().Length==(cycles-done)*3,kind+" remaining population after cycle "+done);
-    var food=Object.FindObjectsByType<ResourceItem>(FindObjectsSortMode.None).Where(x=>x.type.Id=="Berry").ToArray();
+    var food=Object.FindObjectsByType<ResourceItem>(FindObjectsSortMode.None).Where(x=>x.type.Id=="Meat").ToArray();
     Check(food.Length==done*3,"food drops after cycle "+done);
    }
    await Task.Delay(800);

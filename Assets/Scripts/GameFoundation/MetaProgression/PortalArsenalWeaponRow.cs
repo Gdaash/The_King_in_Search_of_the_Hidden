@@ -19,50 +19,54 @@ namespace GameFoundation.MetaProgression
         private PopupChoicePrice price;
         private UnityEngine.UI.Image challengeLock;
         private TMP_Text challengeCount;
-        private bool shiftedForLock;
+        private UnityEngine.UI.Image challengeShade;
 
         internal void SetPurchase(PortalArsenalCatalog.Entry entry, bool unlocked)
         {
+            title.gameObject.SetActive(false);
+            state.gameObject.SetActive(false);
             bool showPrice = !unlocked && entry?.requirement == PortalArsenalCatalog.Requirement.Resource;
-            if (showPrice)
-                price ??= new PopupChoicePrice((RectTransform)button.transform, state.font, 20);
+            if (showPrice) price ??= new PopupChoicePrice((RectTransform)button.transform, state.font, 16);
             price?.Set(showPrice ? entry.resource : null, showPrice ? entry.amount : 0);
+            icon.rectTransform.anchorMin = icon.rectTransform.anchorMax = new Vector2(showPrice ? 0 : .5f, .5f);
+            icon.rectTransform.anchoredPosition = new Vector2(showPrice ? 40 : 0, 0);
             bool locked = !unlocked && !PortalArsenalProgress.MeetsPrerequisites(entry);
-            (state.text, state.color) = PopupChoiceRowStyle.PurchaseStatus(unlocked, locked, PortalArsenalProgress.CanUnlock(entry));
-            if (unlocked && PortalWeaponEnhancements.Table?.Find(weapon) != null)
-                state.text += "  " + PortalWeaponEnhancements.Rank(weapon) + "/" + PortalWeaponEnhancements.Table.Find(weapon).ranks.Count;
-            if (locked && challengeLock == null)
+            if (locked && challengeShade == null)
             {
+                challengeShade = new GameObject("Challenge shade", typeof(RectTransform), typeof(UnityEngine.UI.Image)).GetComponent<UnityEngine.UI.Image>();
+                challengeShade.transform.SetParent(button.transform, false);
+                challengeShade.rectTransform.anchorMin = Vector2.zero;
+                challengeShade.rectTransform.anchorMax = Vector2.one;
+                challengeShade.rectTransform.offsetMin = Vector2.one * 6;
+                challengeShade.rectTransform.offsetMax = Vector2.one * -6;
+                challengeShade.color = new Color32(17, 13, 23, 200);
+                challengeShade.raycastTarget = false;
                 challengeLock = new GameObject("Challenge lock", typeof(RectTransform), typeof(UnityEngine.UI.Image)).GetComponent<UnityEngine.UI.Image>();
-                challengeLock.transform.SetParent(button.transform, false);
-                challengeLock.rectTransform.anchorMin = challengeLock.rectTransform.anchorMax = new Vector2(0, .5f);
-                challengeLock.rectTransform.anchoredPosition = new Vector2(30, 12);
+                challengeLock.transform.SetParent(challengeShade.transform, false);
+                challengeLock.rectTransform.anchoredPosition = new Vector2(-16, 0);
                 ResourceIconSizing.Apply(challengeLock, Resources.Load<ButtonVisualTheme>("UI/ButtonVisualTheme").lockIconSprite);
                 challengeLock.raycastTarget = false;
                 challengeCount = new GameObject("Remaining enhancements", typeof(RectTransform), typeof(TextMeshProUGUI)).GetComponent<TMP_Text>();
-                challengeCount.transform.SetParent(button.transform, false);
-                challengeCount.rectTransform.anchorMin = challengeCount.rectTransform.anchorMax = new Vector2(0, .5f);
-                challengeCount.rectTransform.sizeDelta = new Vector2(42, 28);
-                challengeCount.rectTransform.anchoredPosition = new Vector2(30, -16);
+                challengeCount.transform.SetParent(challengeShade.transform, false);
+                challengeCount.rectTransform.sizeDelta = new Vector2(42, 32);
+                challengeCount.rectTransform.anchoredPosition = new Vector2(16, 0);
                 challengeCount.font = state.font; challengeCount.fontSize = 22;
                 challengeCount.alignment = TextAlignmentOptions.Center; challengeCount.raycastTarget = false;
             }
-            if (challengeLock != null)
+            if (challengeShade != null)
             {
-                challengeLock.gameObject.SetActive(locked);
-                challengeCount.gameObject.SetActive(locked && PortalArsenalProgress.RemainingEnhancements(entry) > 0);
-                challengeCount.text = PortalArsenalProgress.RemainingEnhancements(entry).ToString();
-            }
-            if (locked != shiftedForLock)
-            {
-                float shift = locked ? 40 : -40;
-                icon.rectTransform.anchoredPosition += new Vector2(shift, 0);
-                foreach (var label in new[] { title, state }) label.rectTransform.offsetMin += new Vector2(shift, 0);
-                shiftedForLock = locked;
+                challengeShade.gameObject.SetActive(locked);
+                int remaining = PortalArsenalProgress.RemainingEnhancements(entry);
+                challengeCount.gameObject.SetActive(remaining > 0);
+                challengeCount.text = remaining.ToString();
+                challengeLock.rectTransform.anchoredPosition = new Vector2(remaining > 0 ? -16 : 0, 0);
+                challengeShade.transform.SetAsLastSibling();
             }
             var hint = PortalArsenalProgress.PrerequisiteHint(entry);
+            var definition = popup.Balance.FindWeapon(weapon);
+            string caption = definition != null ? PortalArsenalPopup.WeaponTitle(definition) : title.text;
             GameFoundation.Base.BaseDisabledButtonHint.Set(button, GameFoundation.Base.BaseDisabledButtonHint.Reason.Research,
-                actionDetail: locked ? hint : null);
+                actionDetail: locked && !string.IsNullOrEmpty(hint) ? caption + "\n" + hint : caption);
         }
 
         internal void SetSelected(bool selected)

@@ -859,6 +859,7 @@ GameObject:
   - component: {fileID: 9214050918856008015}
   - component: {fileID: 1271568894867158069}
   - component: {fileID: 3871948779865141063}
+  - component: {fileID: 142478472043724830}
   m_Layer: 5
   m_Name: Magic Library Popup
   m_TagString: Untagged
@@ -880,6 +881,7 @@ RectTransform:
   m_Children:
   - {fileID: 561488721401199853}
   - {fileID: 6899364434714924241}
+  - {fileID: 1948795259028208118}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 0}
@@ -962,6 +964,18 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::GameFoundation.UI.PopupDimmerLink
   dimmer: {fileID: 0}
+--- !u!114 &142478472043724830
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2057400661554385653}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ec3d6e1e523490e4eb6f187a52913284, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::GameFoundation.Base.EntityBalanceRoot
 --- !u!1 &2445196235741381265
 GameObject:
   m_ObjectHideFlags: 0
@@ -1058,8 +1072,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::GameFoundation.UI.CanvasWindowFit
   margin: 20
   footerSpace: 0
-  alignBelowResources: 0
-  topInset: 110
 --- !u!1 &2452364322436684931
 GameObject:
   m_ObjectHideFlags: 0
@@ -1364,6 +1376,38 @@ MonoBehaviour:
   m_FlexibleWidth: -1
   m_FlexibleHeight: -1
   m_LayoutPriority: 1
+--- !u!1 &5600001255195728059
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1948795259028208118}
+  m_Layer: 0
+  m_Name: Balance settings
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1948795259028208118
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5600001255195728059}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 8285756062944834653}
+  m_Father: {fileID: 2436125203997424505}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &5651708078619250225
 GameObject:
   m_ObjectHideFlags: 0
@@ -1597,6 +1641,303 @@ MonoBehaviour:
   m_FillOrigin: 0
   m_UseSpriteMesh: 0
   m_PixelsPerUnitMultiplier: 1
+--- !u!1 &8507218569365799757
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 8285756062944834653}
+  - component: {fileID: 4640973777501291492}
+  m_Layer: 0
+  m_Name: "\u041C\u0430\u0433\u0438\u0447\u0435\u0441\u043A\u0430\u044F \u0431\u0430\u0448\u043D\u044F"
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &8285756062944834653
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8507218569365799757}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1948795259028208118}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &4640973777501291492
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8507218569365799757}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 225263df8620a0647b1fc29fed80fce4, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::GameFoundation.Base.EntityBalanceSettings
+  entityId: magic_library
+  building:
+    id: magic_library
+    nameKey: base.magic_library.title
+    displayName: "\u041C\u0430\u0433\u0438\u0447\u0435\u0441\u043A\u0430\u044F \u0431\u0430\u0448\u043D\u044F"
+    builtByDefault: 1
+    effect: 0
+    capacityResource: {fileID: 0}
+    capacityBeforeConstruction: 0
+    constructionCapacity: 0
+    constructionCost:
+      additionalCapacity: 1
+      resourceA: {fileID: 11400000, guid: 00729f737e2bce943a4aa09befa44ec8, type: 2}
+      costA: 4
+      resourceB: {fileID: 11400000, guid: 80528df5024cfad4d940509df98d860c, type: 2}
+      costB: 12
+    levels: []
+  recipes: []
+  improvements: []
+  recruits: []
+  trainingPrices: []
+  ring:
+    createPrice: 8
+    shufflePrice: 5
+    editPrices: 03000000060000000a000000
+    editRisks: 080000000c0000000f000000
+    riskIncrease: 2
+    qualityPrices: 0a000000140000002800000050000000
+    qualityRiskMultipliers:
+    - 1
+    - 0.4
+    - 0.2
+    - 0.08
+    - 0.025
+    baseGrowthPercent: 10
+    cellGrowthPercent: 100
+    cellStrengthMultiplier: 1.35
+    fallbackCellPercent: 15
+    cellVariationPercent: 50
+    minimumOpeningPairs: 01000000010000000100000001000000
+    maximumOpeningPairs: 01000000010000000200000002000000
+    sectorPrices: 0100000001000000020000000300000005000000080000000d000000150000002200000037000000
+    slotPrices: 050000001e000000320000003c00000046000000
+    energyPerDust: 10
+    crystalDust: 050000000a0000000f000000
+    upgradeCrystalChancePerDanger: 10
+    upgradeCrystalChanceDecrease: 5
+    upgradeCrystalMinimumChance: 5
+    upgradeCrystalQualityWeights: {x: 50, y: 35, z: 15}
+  daily:
+    extraHouseCapacity: 5
+    bakeryInputPerLevel: 1
+    breadPerFlour: 2
+    crownsForFedDay: 1
+    crownsLostForStarvation: 1
+    homelessDeathChance: 0.5
+  arrivals:
+    firstArrival: 2
+    minimumArrival: 1
+    maximumArrival: 3
+  contracts:
+    templates: []
+    bonuses: []
+    oreValue: 20
+    dustValue: 2
+    reservedDustValue: 6
+    minimumBonusRemainder: 22
+    bonusChance: 0.5
+    locationDeliveryTargets: {x: 2, y: 4, z: 6}
+    locationDeliveryPoints: {x: 35, y: 60, z: 90}
+    cartTargets: {x: 1, y: 1, z: 2}
+    cartPoints: {x: 35, y: 45, z: 60}
+  progression:
+    recruitFirstSeconds: 100
+    recruitIncrement: 20
+    veteranFirstSeconds: 600
+    veteranIncrement: 120
+    statGrowthPerRank: 0.1
+    enemyGrowthPerRank: 0.1
+    enemyArmorGrowthPerRank: 0.025
+  hitEffects:
+    stunChance: 0.1
+    igniteChance: 0.2
+    echoChance: 0.15
+    lightningJumpChance: 0.15
+    chillFraction: 0.35
+    stunSeconds: 0.45
+    stunRecoverySeconds: 1
+    burnSeconds: 3
+    burnTickSeconds: 1
+    echoDelaySeconds: 0.4
+    chillSeconds: 1.5
+    burnDamageFraction: 0.35
+    echoDamageFraction: 0.5
+    lightningDamageFraction: 0.5
+    maximumLightningJumps: 3
+  spawn:
+    forestSecondRingOreChance: 0.3
+    steppeCartHexChance: 0.25
+    cartCargoChance: 0.3
+    forestChanceRing: 2
+    forestGuaranteedOreRing: 3
+    minimumCarts: 1
+    maximumCarts: 4
+    cargoBaseQuantity: 2
+    cargoQuantityStep: 2
+    hexesForLocationUnlock: 36
+  crystalUpgrades:
+  - bonus: 7
+    drawback: 6
+    benefit: 1.2
+    penalties: {x: 52, y: 35, z: 24}
+  - bonus: 0
+    drawback: 1
+    benefit: 96
+    penalties: {x: 56, y: 42, z: 28}
+  - bonus: 1
+    drawback: 6
+    benefit: -36
+    penalties: {x: 42, y: 28, z: 18}
+  - bonus: 2
+    drawback: 0
+    benefit: 42
+    penalties: {x: -24, y: -18, z: -10}
+  - bonus: 2
+    drawback: 1
+    benefit: 60.000004
+    penalties: {x: 42, y: 32, z: 21}
+  - bonus: 3
+    drawback: 0
+    benefit: 72
+    penalties: {x: -24, y: -18, z: -10}
+  - bonus: 4
+    drawback: 1
+    benefit: 84
+    penalties: {x: 42, y: 32, z: 21}
+  - bonus: 8
+    drawback: 0
+    benefit: 90
+    penalties: {x: -24, y: -18, z: -10}
+  - bonus: 9
+    drawback: 10
+    benefit: 1
+    penalties: {x: -35, y: -24, z: -18}
+  - bonus: 11
+    drawback: 1
+    benefit: 96
+    penalties: {x: 56, y: 38, z: 24}
+  - bonus: 12
+    drawback: 13
+    benefit: 2.4
+    penalties: {x: 70, y: 49, z: 35}
+  - bonus: 7
+    drawback: 3
+    benefit: 1.2
+    penalties: {x: -28, y: -21, z: -14}
+  - bonus: 7
+    drawback: 0
+    benefit: 2.4
+    penalties: {x: -42, y: -35, z: -28}
+  - bonus: 7
+    drawback: 1
+    benefit: 2.4
+    penalties: {x: 70, y: 52, z: 35}
+  - bonus: 0
+    drawback: 3
+    benefit: 72
+    penalties: {x: -32, y: -24, z: -18}
+  - bonus: 0
+    drawback: 6
+    benefit: 84
+    penalties: {x: 70, y: 52, z: 35}
+  - bonus: 0
+    drawback: 2
+    benefit: 84
+    penalties: {x: -32, y: -24, z: -18}
+  - bonus: 0
+    drawback: 5
+    benefit: 72
+    penalties: {x: -32, y: -24, z: -18}
+  - bonus: 1
+    drawback: 0
+    benefit: -30.000002
+    penalties: {x: -18, y: -13, z: -7}
+  - bonus: 1
+    drawback: 3
+    benefit: -42
+    penalties: {x: -32, y: -24, z: -18}
+  - bonus: 2
+    drawback: 3
+    benefit: 60.000004
+    penalties: {x: -28, y: -21, z: -14}
+  - bonus: 2
+    drawback: 6
+    benefit: 72
+    penalties: {x: 56, y: 38, z: 24}
+  - bonus: 3
+    drawback: 1
+    benefit: 84
+    penalties: {x: 42, y: 32, z: 21}
+  - bonus: 5
+    drawback: 3
+    benefit: 96
+    penalties: {x: -28, y: -21, z: -14}
+  - bonus: 5
+    drawback: 6
+    benefit: 120.00001
+    penalties: {x: 28, y: 18, z: 10}
+  - bonus: 4
+    drawback: 2
+    benefit: 96
+    penalties: {x: -28, y: -21, z: -14}
+  - bonus: 14
+    drawback: 2
+    benefit: -36
+    penalties: {x: -28, y: -21, z: -14}
+  - bonus: 8
+    drawback: 6
+    benefit: 90
+    penalties: {x: 42, y: 28, z: 18}
+  - bonus: 11
+    drawback: 3
+    benefit: 84
+    penalties: {x: -28, y: -21, z: -14}
+  - bonus: 12
+    drawback: 2
+    benefit: 2.4
+    penalties: {x: -28, y: -21, z: -14}
+  - bonus: 15
+    drawback: 6
+    benefit: 42
+    penalties: {x: 32, y: 21, z: 14}
+  - bonus: 16
+    drawback: 10
+    benefit: 36
+    penalties: {x: -18, y: -13, z: -7}
+  - bonus: 17
+    drawback: 1
+    benefit: 2.4
+    penalties: {x: 18, y: 10, z: 7}
+  - bonus: 15
+    drawback: 16
+    benefit: 24
+    penalties: {x: -10, y: -7, z: -4}
+  - bonus: 17
+    drawback: 15
+    benefit: 1.2
+    penalties: {x: -6, y: -4, z: -2}
+  sharedSettings:
+  - {fileID: 11400000, guid: 0bef81e61464c4340a47f1e0213264fb, type: 2}
+  - {fileID: 11400000, guid: 5bfc9c816c0e4a542aa70a7590b5f3f2, type: 2}
+  - {fileID: 11400000, guid: a83d6c8da4b82ea4e83158afc4f035ba, type: 2}
+  - {fileID: 11400000, guid: 63f54c72b0500e44d962764b2f248301, type: 2}
 --- !u!1001 &306028174134034591
 PrefabInstance:
   m_ObjectHideFlags: 0

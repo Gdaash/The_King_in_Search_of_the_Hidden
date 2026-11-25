@@ -12,15 +12,18 @@ namespace GameFoundation.MetaProgression
         [SerializeField] private TMP_Text afterLabel;
         [SerializeField] private TMP_Text changeLabel;
 
-        public void SetData(ResourceType resource, int before, int after)
+        public void SetData(ResourceType resource, int before, int after) =>
+            SetData(string.IsNullOrWhiteSpace(resource.DisplayName) ? resource.name : resource.DisplayName, resource.resourceIcon, before, after);
+
+        internal void SetData(string label, Sprite sprite, int before, int after)
         {
             if (icon != null)
             {
-                ResourceIconSizing.Apply(icon, resource.resourceIcon);
+                ResourceIconSizing.Apply(icon, sprite);
                 icon.enabled = icon.sprite != null;
             }
             if (resourceLabel != null)
-                resourceLabel.text = string.IsNullOrWhiteSpace(resource.DisplayName) ? resource.name : resource.DisplayName;
+                resourceLabel.text = label;
             if (amountLabel != null) amountLabel.text = before.ToString();
             if (afterLabel != null) afterLabel.text = after.ToString();
             if (changeLabel == null) return;

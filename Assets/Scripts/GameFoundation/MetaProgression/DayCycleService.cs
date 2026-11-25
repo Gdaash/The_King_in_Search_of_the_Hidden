@@ -1,4 +1,4 @@
-﻿using PlayerPrefs = GameFoundation.Saves.SaveSlotPrefs;
+using PlayerPrefs = GameFoundation.Saves.SaveSlotPrefs;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -36,7 +36,7 @@ namespace GameFoundation.MetaProgression
             public readonly int Crowns;
             public int Food => Berries;
             public int Starving => Mathf.Max(0, Residents - Food);
-            public int CrownDelta => Starving > 0 ? (Crowns > 0 ? -1 : 0) : 1;
+            public int CrownDelta => Starving > 0 ? -Mathf.Min(Crowns, GameFoundation.Base.EntityBalance.Daily?.crownsLostForStarvation ?? 1) : GameFoundation.Base.EntityBalance.Daily?.crownsForFedDay ?? 1;
 
             public FoodForecast(int humans, int swordsmen, int archers, int berries, int crowns, int spearmen = 0, int slingers = 0, int otherWarriors = 0)
             {
@@ -61,20 +61,8 @@ namespace GameFoundation.MetaProgression
         public const int MaxPortals = 6;
         private const string Key="foundation.daycycle";
         private int totalPortalEntries;
+        internal static int ExpeditionNumber => Instance?.totalPortalEntries ?? 0;
         private bool firstPortalRun;
-        private bool magicOreOpened;
-        public static bool NeedsThirdRunMagicOre => Instance != null && Instance.totalPortalEntries == 3 && !Instance.magicOreOpened;
-        // After the third expedition, repeat help every other expedition until ore is opened.
-        public static int GuaranteedMagicOreRing => Instance == null ? 0 :
-            MagicOreHelpRing(Instance.totalPortalEntries, Instance.magicOreOpened);
-        public static int MagicOreHelpRing(int portalEntries, bool oreOpened) => oreOpened ? 0 :
-            portalEntries == 3 ? 2 : portalEntries >= 4 && portalEntries % 2 == 0 ? 3 : 0;
-        public static void RecordMagicOreOpened()
-        {
-            if (Instance == null || Instance.magicOreOpened) return;
-            Instance.magicOreOpened = true;
-            Instance.Save();
-        }
         public static bool IsFirstPortalRun => !PlaytestSettings.TutorialsAndQuestsDisabled && (Instance != null ? Instance.firstPortalRun || Instance.totalPortalEntries == 0 :
             (JsonUtility.FromJson<Data>(PlayerPrefs.GetString(Key, "{}")) ?? new Data()).totalPortalEntries == 0);
         private void OnEnable()
@@ -90,8 +78,8 @@ namespace GameFoundation.MetaProgression
             if (Instance != this) return;
             // This persistent service survives the menu; an empty slot has no saved fields to overwrite it.
             Day = 1; SearchedToday = EnteredToday = false;
-            totalPortalEntries = 0; firstPortalRun = magicOreOpened = false;
-            RefugeesAvailable = 2; SelectedPortalDifficulty = 1; SelectedPortalLocationId = "forest";
+            totalPortalEntries = 0; firstPortalRun = false;
+            RefugeesAvailable = GameFoundation.Base.EntityBalance.Arrivals?.firstArrival ?? 2; SelectedPortalDifficulty = 1; SelectedPortalLocationId = "forest";
             Portals = new List<PortalSite>();
             Load();
             EnsureFixedPortals();
@@ -153,6 +141,7 @@ namespace GameFoundation.MetaProgression
             totalPortalEntries++;
             SelectedPortalLocationId = location.LocationId;
             SelectedPortalDifficulty = location.Difficulty;
+            ExpeditionContracts.Begin(location.LocationId);
             Save();
             Changed?.Invoke();
             return true;
@@ -191,7 +180,7 @@ namespace GameFoundation.MetaProgression
             SearchedToday = false;
             EnteredToday = false;
             firstPortalRun = false;
-            RefugeesAvailable = PlayerPrefs.GetInt("foundation.refugees.firstArrival", 0) == 0 ? 2 : UnityEngine.Random.Range(1, 4);
+            RefugeesAvailable = PlayerPrefs.GetInt("foundation.refugees.firstArrival", 0) == 0 ? (GameFoundation.Base.EntityBalance.Arrivals?.firstArrival ?? 2) : UnityEngine.Random.Range(GameFoundation.Base.EntityBalance.Arrivals?.minimumArrival ?? 1, (GameFoundation.Base.EntityBalance.Arrivals?.maximumArrival ?? 3) + 1);
             Save();
             DayResourceLedger.StartNextDay(Day);
             GameFoundation.Base.BuildingUpgradeService.NotifyChanged();
@@ -205,6 +194,8 @@ namespace GameFoundation.MetaProgression
             if (!EnteredToday || PlayerPrefs.GetInt(key, 0) >= Day) return;
             using var save = PlayerPrefs.Batch();
             PlayerPrefs.SetInt(key, Day);
+            PlayerPrefs.SetInt(GameFoundation.Quests.StartingExpeditionQuests.ReturnedKey,
+                Mathf.Max(totalPortalEntries, PlayerPrefs.GetInt(GameFoundation.Quests.StartingExpeditionQuests.ReturnedKey)));
             ResolvingProduction = true;
             try { GameFoundation.Base.CraftProduction.AdvanceDay(); }
             finally { ResolvingProduction = false; }
@@ -215,7 +206,7 @@ namespace GameFoundation.MetaProgression
         public void EnsureFirstRefugees()
         {
             if (PlayerPrefs.GetInt("foundation.refugees.firstArrival", 0) != 0) return;
-            RefugeesAvailable = 2;
+            RefugeesAvailable = GameFoundation.Base.EntityBalance.Arrivals?.firstArrival ?? 2;
             PlayerPrefs.SetInt("foundation.refugees.firstArrival", 1);
             GameFoundation.Audio.GameAudioController.PlayUI(GameFoundation.Audio.GameAudioCue.RefugeesArrival, .7f);
             Save(); Changed?.Invoke();
@@ -233,7 +224,7 @@ namespace GameFoundation.MetaProgression
                 humans == null ? 0 : resources.GetResourceAmount(humans),
                 swordsmen == null ? 0 : resources.GetResourceAmount(swordsmen),
                 archers == null ? 0 : resources.GetResourceAmount(archers),
-                berries == null ? 0 : resources.GetResourceAmount(berries) +
+                (berries == null ? 0 : resources.GetResourceAmount(berries)) +
                     (includeProduction ? GameFoundation.Base.HousingDistrict.Forecast().Food : 0),
                 crowns == null ? 0 : resources.GetResourceAmount(crowns),
                 Find("Spearman") is ResourceType spearmen ? resources.GetResourceAmount(spearmen) : 0,
@@ -248,12 +239,9 @@ namespace GameFoundation.MetaProgression
             if (resources == null || humans == null) return 0;
             var forecast = GetFoodForecast(false);
             var need = forecast.Residents;
-            var berries = Find("Berry");
-            if (berries != null)
-            {
-                var take = Mathf.Min(need, forecast.Berries);
-                if (take > 0 && resources.TrySpendResource(berries, take)) need -= take;
-            }
+            var food = Find("Berry");
+            int take = Mathf.Min(need, forecast.Food);
+            if (take > 0 && resources.TrySpendResource(food, take)) need -= take;
             if (need > 0)
             {
                 int deaths = KillRandomResidents(resources, forecast, need);
@@ -271,7 +259,7 @@ namespace GameFoundation.MetaProgression
             int homeless = Mathf.Max(0, resources.GetResourceAmount(humans) - GameFoundation.Base.BuildingUpgradeService.Capacity("housing"));
             int deaths = 0;
             for (int i = 0; i < homeless; i++)
-                if (UnityEngine.Random.value < .5f) deaths++;
+                if (UnityEngine.Random.value < (GameFoundation.Base.EntityBalance.Daily?.homelessDeathChance ?? .5f)) deaths++;
             if (deaths == 0) return;
             resources.TrySpendResource(humans, deaths);
             DayResourceLedger.RecordColdDeaths(deaths);
@@ -283,9 +271,9 @@ namespace GameFoundation.MetaProgression
             ResourceType crowns = Find("Crown");
             if (resources == null || crowns == null) return;
             if (starvationDeaths > 0)
-                resources.TrySpendResource(crowns, 1);
+                resources.TrySpendResource(crowns, Mathf.Min(resources.GetResourceAmount(crowns), GameFoundation.Base.EntityBalance.Daily?.crownsLostForStarvation ?? 1));
             else
-                resources.AddResource(crowns, 1);
+                resources.AddResource(crowns, GameFoundation.Base.EntityBalance.Daily?.crownsForFedDay ?? 1);
         }
 
         private static int KillRandomResidents(GlobalResourceManager resources, FoodForecast forecast, int requestedDeaths)
@@ -305,6 +293,13 @@ namespace GameFoundation.MetaProgression
                     if (entry.Type.isMilitaryUnit)
                     {
                         MilitaryExperienceService.RemoveStored(entry.Type);
+                        var recruitment = GameFoundation.Base.EntityBalance.Recruitment(entry.Type);
+                        if (recruitment != null)
+                        {
+                            if (recruitment.weapon != null && recruitment.weaponAmount > 0) resources.AddResource(recruitment.weapon, recruitment.weaponAmount);
+                            if (recruitment.armor != null && recruitment.armorAmount > 0) resources.AddResource(recruitment.armor, recruitment.armorAmount);
+                            break;
+                        }
                         string weapon = entry.Type.Id switch { "Swordsman" => "Sword", "Archer" => "Bow", "Spearman" => "Spear", "Crossbowman" => "Crossbow", _ => null };
                         if (weapon != null) resources.AddResource(Find(weapon), 1);
                         string armor = entry.Type.Id switch { "Swordsman" or "Crossbowman" => "IronArmor", "Archer" => "LeatherArmor", _ => null };
@@ -339,9 +334,9 @@ namespace GameFoundation.MetaProgression
             SearchedToday = true;
         }
 
-        private void Save(){PlayerPrefs.SetString(Key,JsonUtility.ToJson(new Data{magicOreOpened=magicOreOpened,totalPortalEntries=totalPortalEntries,firstPortalRun=firstPortalRun,day=Day,searched=SearchedToday,entered=EnteredToday,refugees=RefugeesAvailable,selectedDifficulty=SelectedPortalDifficulty,selectedLocationId=SelectedPortalLocationId,portals=Portals}));PlayerPrefs.Save();}
-        private void Load(){if(!PlayerPrefs.HasKey(Key))return;var json=PlayerPrefs.GetString(Key);var d=JsonUtility.FromJson<Data>(json);if(d==null)return;totalPortalEntries=json.Contains("\"totalPortalEntries\"")?d.totalPortalEntries:(d.day>1||d.entered?1:0);magicOreOpened=d.magicOreOpened;firstPortalRun=d.firstPortalRun;Day=Mathf.Max(1,d.day);SearchedToday=d.searched;EnteredToday=d.entered;RefugeesAvailable=json.Contains("\"refugees\"")?d.refugees:2;SelectedPortalDifficulty=Mathf.Clamp(d.selectedDifficulty<=0?1:d.selectedDifficulty,1,MaxPortals);SelectedPortalLocationId=string.IsNullOrEmpty(d.selectedLocationId)?"forest":d.selectedLocationId;Portals=d.portals??new();}
-        [Serializable] private class Data{public bool magicOreOpened;public int totalPortalEntries;public bool firstPortalRun;public int day=1;public bool searched,entered;public int refugees=2;public int selectedDifficulty=1;public string selectedLocationId="forest";public List<PortalSite> portals;}
+        private void Save(){PlayerPrefs.SetString(Key,JsonUtility.ToJson(new Data{totalPortalEntries=totalPortalEntries,firstPortalRun=firstPortalRun,day=Day,searched=SearchedToday,entered=EnteredToday,refugees=RefugeesAvailable,selectedDifficulty=SelectedPortalDifficulty,selectedLocationId=SelectedPortalLocationId,portals=Portals}));PlayerPrefs.Save();}
+        private void Load(){if(!PlayerPrefs.HasKey(Key))return;var json=PlayerPrefs.GetString(Key);var d=JsonUtility.FromJson<Data>(json);if(d==null)return;totalPortalEntries=json.Contains("\"totalPortalEntries\"")?d.totalPortalEntries:(d.day>1||d.entered?1:0);firstPortalRun=d.firstPortalRun;Day=Mathf.Max(1,d.day);SearchedToday=d.searched;EnteredToday=d.entered;RefugeesAvailable=json.Contains("\"refugees\"")?d.refugees:2;SelectedPortalDifficulty=Mathf.Clamp(d.selectedDifficulty<=0?1:d.selectedDifficulty,1,MaxPortals);SelectedPortalLocationId=string.IsNullOrEmpty(d.selectedLocationId)?"forest":d.selectedLocationId;Portals=d.portals??new();}
+        [Serializable] private class Data{public int totalPortalEntries;public bool firstPortalRun;public int day=1;public bool searched,entered;public int refugees=2;public int selectedDifficulty=1;public string selectedLocationId="forest";public List<PortalSite> portals;}
     }
 }
 

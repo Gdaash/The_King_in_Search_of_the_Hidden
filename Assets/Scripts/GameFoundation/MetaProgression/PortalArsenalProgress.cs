@@ -16,6 +16,34 @@ namespace GameFoundation.MetaProgression
             PortalWeaponLoadout.ResetAssignments();
             UnlocksChanged?.Invoke();
         }
+        internal static void SetCheatWeaponUnlocks(bool unlocked)
+        {
+            using (SaveSlotPrefs.Batch())
+                foreach (PortalTowerBalance.Weapon weapon in System.Enum.GetValues(typeof(PortalTowerBalance.Weapon)))
+                    if (weapon != PortalTowerBalance.Weapon.None && weapon != PortalTowerBalance.Weapon.Bolts)
+                        SaveSlotPrefs.SetInt(UnlockKey(weapon), unlocked ? 1 : 0);
+            UnlocksChanged?.Invoke();
+        }
+
+        internal static void RelockDependents(PortalArsenalCatalog catalog, PortalTowerBalance.Weapon resetWeapon)
+        {
+            if (catalog == null) return;
+            var locked = new System.Collections.Generic.HashSet<PortalTowerBalance.Weapon>();
+            foreach (var entry in catalog.entries)
+            {
+                if (entry == null || entry.requiredWeapon != resetWeapon ||
+                    entry.weapon == PortalTowerBalance.Weapon.Bolts || !IsUnlocked(entry.weapon) ||
+                    RemainingEnhancements(entry) == 0) continue;
+
+                SaveSlotPrefs.SetInt(UnlockKey(entry.weapon), 0);
+                locked.Add(entry.weapon);
+            }
+
+            if (locked.Count == 0) return;
+            PortalWeaponLoadout.RemoveAssignments(locked);
+            UnlocksChanged?.Invoke();
+        }
+
         public static bool IsUnlocked(PortalTowerBalance.Weapon weapon) => weapon == PortalTowerBalance.Weapon.Bolts || SaveSlotPrefs.GetInt(UnlockKey(weapon)) == 1;
         public static int Progress(PortalArsenalCatalog.Entry entry)
         {
@@ -31,7 +59,7 @@ namespace GameFoundation.MetaProgression
                 _ => 0
             };
         }
-        public static int RemainingEnhancements(PortalArsenalCatalog.Entry entry) => entry == null ? 0 : Mathf.Max(0, entry.requiredEnhancements - PortalWeaponEnhancements.Rank(entry.requiredWeapon));
+        public static int RemainingEnhancements(PortalArsenalCatalog.Entry entry) => entry == null ? 0 : Mathf.Max(0, entry.requiredEnhancements - WeaponRingDiagram.SectorUpgradeCount(entry.requiredWeapon));
         public static bool MeetsPrerequisites(PortalArsenalCatalog.Entry entry) => entry != null &&
             (PortalProgression.BalancePreviewAllLocations || PortalProgression.Level >= entry.requiredPortalLevel) && RemainingEnhancements(entry) == 0 &&
             (entry.requiredKills == null || entry.requiredKills.TrueForAll(k => PortalWeaponEnhancements.Kills(k.enemyId) >= k.count));
@@ -44,7 +72,7 @@ namespace GameFoundation.MetaProgression
                 var definition = Resources.Load<PortalTowerBalance>("World/PortalTowerBalance").FindWeapon(entry.requiredWeapon);
                 string title = PortalArsenalPopup.T("weapon." + entry.requiredWeapon, definition.title);
                 lines.Add(string.Format(PortalArsenalPopup.T("enhance.unlock", "РЈСЃРёР»РёС‚СЊ {0}: {1}/{2}"), title,
-                    Mathf.Min(entry.requiredEnhancements, PortalWeaponEnhancements.Rank(entry.requiredWeapon)), entry.requiredEnhancements));
+                    Mathf.Min(entry.requiredEnhancements, WeaponRingDiagram.SectorUpgradeCount(entry.requiredWeapon)), entry.requiredEnhancements));
             }
             if (!PortalProgression.BalancePreviewAllLocations && entry.requiredPortalLevel > PortalProgression.Level)
                 lines.Add(string.Format(GameFoundation.Base.PortalPopupView.Tr("base.portal.requires_level", "РЈР»СѓС‡С€РёС‚Рµ РїРѕСЂС‚Р°Р» РґРѕ СѓСЂ. {0}"), entry.requiredPortalLevel));

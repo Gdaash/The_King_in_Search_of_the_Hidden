@@ -63,20 +63,23 @@ public class TowerVisuals : MonoBehaviour
                 var body = target.GetComponentInParent<Rigidbody2D>();
                 if (body != null)
                 {
-                    float speed = projectileBaseSpeed * tower.PortalProgression.Multiplier(
+                    float speed = tower.PortalProgression.RingStat(GameFoundation.MetaProgression.PortalTowerBalance.Weapon.Bolts, "projectileSpeed", projectileBaseSpeed * tower.PortalProgression.Multiplier(
                         GameFoundation.MetaProgression.PortalTowerBalance.Weapon.Bolts,
-                        GameFoundation.MetaProgression.PortalTowerBalance.Effect.ExpansionSpeed);
+                        GameFoundation.MetaProgression.PortalTowerBalance.Effect.ExpansionSpeed));
                     Vector2 predicted = ProjectileAim.Predict(shootPoint.position, target.position, body.linearVelocity, speed);
                     worldDir = ((Vector3)predicted - shootPoint.position).normalized;
                 }
             }
             var combat=GetComponent<Combatant>();
-            int count = tower.PortalProgression != null ? tower.PortalProgression.ProjectileCount : combat?.weapon?.count??1;
+            int count = tower.PortalProgression != null ? 1 : combat?.weapon?.count??1;
             for (int i = 0; i < count; i++)
             {
                 if (tower.PortalProgression != null && !tower.PortalProgression.TrySpendShot(GameFoundation.MetaProgression.PortalTowerBalance.Weapon.Bolts)) break;
-                if (i == 0)
-                    tower.PortalProgression?.ReportReload(GameFoundation.MetaProgression.PortalTowerBalance.Weapon.Bolts, tower.NextAttackTime);
+                if (i == 0 && tower.PortalProgression != null)
+                {
+                    count = tower.PortalProgression.ConsumeAttackCount(GameFoundation.MetaProgression.PortalTowerBalance.Weapon.Bolts);
+                    tower.PortalProgression.ReportReload(GameFoundation.MetaProgression.PortalTowerBalance.Weapon.Bolts, tower.NextAttackTime);
+                }
                 // Parallel shots stay aimed at the target, with a small transverse separation.
                 Vector3 offset = new Vector3(-worldDir.y, worldDir.x) * ((i - (count - 1) * .5f) * .09f);
                 GameObject proj = Instantiate(projectilePrefab, shootPoint.position + offset, Quaternion.identity);
@@ -87,7 +90,7 @@ public class TowerVisuals : MonoBehaviour
                     {
                         var weapon=progression.Balance.FindWeapon(GameFoundation.MetaProgression.PortalTowerBalance.Weapon.Bolts);
                         p.SetupHit(worldDir,targetTag,progression.WeaponDamage(weapon.weapon, tower.GetStats()?.UnifiedBonusDamage ?? 0),weapon.damageType,tower.transform,
-                            progression.Multiplier(weapon.weapon,GameFoundation.MetaProgression.PortalTowerBalance.Effect.ExpansionSpeed),tower.CurrentRange+1);
+                            progression.ScaledRingStat(weapon.weapon, "projectileSpeed", projectileBaseSpeed, GameFoundation.MetaProgression.PortalTowerBalance.Effect.ExpansionSpeed, GameFoundation.MetaProgression.CombatUpgradeCatalog.Stat.Speed) / Mathf.Max(.01f, projectileBaseSpeed),tower.CurrentRange+1, weapon: weapon.weapon);
                     }
                     else if(combat!=null && combat.weapon!=null)
                     {

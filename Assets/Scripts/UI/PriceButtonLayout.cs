@@ -15,6 +15,7 @@ namespace GameFoundation.UI
         public float horizontalPadding = 20;
         public float priceGroupGap = 14;
         public float labelGap = 16;
+        public bool wrapLabel;
         private int previousHash;
         private void OnEnable()
         {
@@ -35,7 +36,7 @@ namespace GameFoundation.UI
         public void Refresh()
         {
             if (visual == null || label == null || prices == null) return;
-            int hash = visual.rect.size.GetHashCode() ^ label.text.GetHashCode();
+            int hash = visual.rect.size.GetHashCode() ^ label.text.GetHashCode() ^ wrapLabel.GetHashCode();
             foreach (var item in prices)
                 if (item != null) hash = hash * 31 + (Visible(item) ? 1 : 0) +
                     (item.TryGetComponent<Text>(out var t) ? t.text.GetHashCode() : item.sizeDelta.GetHashCode());
@@ -70,7 +71,7 @@ namespace GameFoundation.UI
             label.alignment = TextAnchor.MiddleLeft;
             label.fontSize = 22;
             label.resizeTextForBestFit = false;
-            label.horizontalOverflow = HorizontalWrapMode.Overflow;
+            label.horizontalOverflow = wrapLabel ? HorizontalWrapMode.Wrap : HorizontalWrapMode.Overflow;
             label.verticalOverflow = VerticalWrapMode.Truncate;
         }
         private static void Place(RectTransform r, float w, float h, float x)

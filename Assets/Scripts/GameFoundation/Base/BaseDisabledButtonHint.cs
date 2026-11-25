@@ -19,14 +19,46 @@ namespace GameFoundation.Base
         private string actionDetail;
         private TMPro.TMP_SpriteAsset inlineIcons;
         private string reasonText;
+        private float bottomPadding;
         private static BaseDisabledButtonHint owner;
 
-        public static void Set(Button button, Reason reason, string actionDetail = null, string reasonText = null, TMPro.TMP_SpriteAsset inlineIcons = null)
+        public static void Set(Button button, Reason reason, string actionDetail = null, string reasonText = null, TMPro.TMP_SpriteAsset inlineIcons = null, float extraBottomPadding = 0)
         {
             if (button == null) return;
             var hint = button.GetComponent<BaseDisabledButtonHint>() ?? button.gameObject.AddComponent<BaseDisabledButtonHint>();
-            hint.button = button; hint.reason = reason; hint.actionDetail = actionDetail; hint.reasonText = reasonText; hint.inlineIcons = inlineIcons;
+            hint.button = button; hint.reason = reason; hint.actionDetail = actionDetail; hint.reasonText = reasonText; hint.inlineIcons = inlineIcons; hint.bottomPadding = extraBottomPadding;
         }
+        private static readonly System.Collections.Generic.Dictionary<string, TMPro.TMP_SpriteAsset> resourceIcons = new();
+
+        internal static void SetRefund(Button button, Reason reason, string detail, params (ResourceType resource, int amount)[] refunds)
+        {
+            var icons = new System.Collections.Generic.List<TMPro.TMP_SpriteAsset>();
+            var pieces = new System.Collections.Generic.List<string>();
+            foreach (var (resource, amount) in refunds)
+            {
+                if (resource == null || amount <= 0 || resource.resourceIcon == null) continue;
+                if (!resourceIcons.TryGetValue(resource.Id, out var icon))
+                    resourceIcons[resource.Id] = icon = TributeTooltip.Make(resource.resourceIcon, "Refund" + resource.Id + "Icon");
+                icons.Add(icon);
+                // The tooltip reading font has an ascent of 0.8 em. Match the normal 2x Canvas icon size.
+                string iconSize = (resource.resourceIcon.rect.height * 2.5f).ToString(System.Globalization.CultureInfo.InvariantCulture);
+                pieces.Add($"+{amount} <size={iconSize}><sprite name=\"Refund{resource.Id}Icon\"></size>");
+            }
+            TMPro.TMP_SpriteAsset inline = null;
+            if (icons.Count > 0)
+            {
+                string key = "refund:" + string.Join(",", System.Array.ConvertAll(refunds, refund => refund.resource != null && refund.amount > 0 ? refund.resource.Id : ""));
+                if (!resourceIcons.TryGetValue(key, out inline))
+                {
+                    inline = Instantiate(icons[0]);
+                    inline.fallbackSpriteAssets = icons.GetRange(1, icons.Count - 1);
+                    resourceIcons[key] = inline;
+                }
+                detail += "\n" + string.Join("   ", pieces);
+            }
+            Set(button, reason, actionDetail: detail, inlineIcons: inline);
+        }
+
         public void OnPointerEnter(PointerEventData _) { hovering = true; Refresh(); }
         public void OnPointerExit(PointerEventData _) { hovering = false; Hide(); }
         public void OnSelect(BaseEventData _) { hovering = true; Refresh(); }
@@ -34,6 +66,7 @@ namespace GameFoundation.Base
         private void Update() { if (hovering) Refresh(); }
         private void Refresh()
         {
+            if (GameFoundation.UI.CraftButtonProgress.IsBusy(button)) { Hide(); return; }
             if (button == null || !button.gameObject.activeInHierarchy) { Hide(); return; }
             var language = LocalizationService.Instance;
             string key = Key(reason), text = reasonText ?? language?.Get(key);
@@ -44,7 +77,7 @@ namespace GameFoundation.Base
             if (TooltipManager.Instance == null) return;
             if (shown == text && owner == this) return;
             BuildingConstructionTooltip.Instance?.Hide();
-            TooltipManager.Instance.Show(text, (RectTransform)transform, true, aboveTargetCanvas: true, inlineIcons: inlineIcons);
+            TooltipManager.Instance.Show(text, (RectTransform)transform, true, aboveTargetCanvas: true, inlineIcons: inlineIcons, extraBottomPadding: bottomPadding);
             owner = this; shown = text;
         }
         private void Hide()

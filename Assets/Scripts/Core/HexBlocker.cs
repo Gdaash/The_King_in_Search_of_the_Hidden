@@ -4,6 +4,7 @@ using GameFoundation.Bestiary;
 using TMPro;
 using DG.Tweening;
 using System.Collections;
+using System.Linq;
 
 public class HexBlocker : MonoBehaviour
 {
@@ -44,6 +45,7 @@ public class HexBlocker : MonoBehaviour
     [SerializeField] private float destroyDuration = 0.5f;
 
     [HideInInspector] public GameObject prefabToSpawn;
+    internal bool HasAbandonedCart { get; set; }
     [HideInInspector] public int assignedDangerLevel;
     [HideInInspector] public bool shouldAutoUnlock;
 
@@ -58,6 +60,8 @@ public class HexBlocker : MonoBehaviour
     private Color[] coverColors;
 
     public bool IsExplored => _isRemoved;
+    public bool WillAutoUnlock => shouldAutoUnlock;
+    internal ResourceType ReconnaissanceResource { get; set; }
     public bool IsBlocked => !_isRemoved && gameObject.activeInHierarchy && !_isCurrentlyUnlocked;
     public float UnlockAlarmAmount => _alarmRaised ? 0f : ScientificUpgrades.ReduceAlarm(alarmOnUnlock,
         _hexManager != null && _hexManager.Stats != null ? _hexManager.Stats.HexAlarmReduction : 0f);
@@ -104,6 +108,7 @@ public class HexBlocker : MonoBehaviour
     public void AssignContent(GameObject prefab, int dangerLevel, bool autoUnlock)
     {
         prefabToSpawn = prefab;
+        HasAbandonedCart = false;
         assignedDangerLevel = dangerLevel;
         shouldAutoUnlock = autoUnlock;
         // УБРАНО: UpdateDangerVisuals() отсюда, так как Awake гекса может выполниться позже
@@ -163,18 +168,30 @@ public class HexBlocker : MonoBehaviour
             AnimateAndDestroy();
             return;
         }
-        if (!shouldAutoUnlock) fogState = WorldHexFog.Remember(this);
         if (!shouldAutoUnlock)
+        {
+            fogState = WorldHexFog.Remember(this);
+            if (gameObject.scene.name == "World")
+                GameFoundation.MetaProgression.PortalProgression.RecordOpenedHex();
             GameFoundation.MetaProgression.PortalTowerProgression.Instance?.RegisterOpenedHex(this);
-        if (HexManager.IsMagicOreContent(prefabToSpawn))
-            GameFoundation.MetaProgression.DayCycleService.RecordMagicOreOpened();
-        if (!shouldAutoUnlock && prefabToSpawn == null)
+        }
+        if (!shouldAutoUnlock && prefabToSpawn == null && !HasAbandonedCart)
             GameFoundation.MetaProgression.PortalTowerProgression.Instance?.AwardHexExperience(transform.position);
         RaiseAlarmForUnlock();
 
         if (prefabToSpawn != null)
         {
             GameObject spawned = Instantiate(prefabToSpawn, transform.position, Quaternion.identity);
+            if (ReconnaissanceResource != null)
+            {
+                foreach (var requester in spawned.GetComponentsInChildren<ResourceRequester>(true))
+                {
+                    if (!requester.ProducesResource(ReconnaissanceResource)) continue;
+                    requester.GuaranteeNextOutput(ReconnaissanceResource);
+                    ReconnaissanceResource = null;
+                    break;
+                }
+            }
             BestiaryService.RegisterSpawn(prefabToSpawn, spawned);
             if (_alarmSystem != null) _alarmSystem.RegisterSpawnedEnemy(prefabToSpawn, spawned);
             
@@ -183,15 +200,69 @@ public class HexBlocker : MonoBehaviour
                 _hexManager.PlayBumpAnimation(spawned);
             }
         }
+        if (HasAbandonedCart && ResourceCatalog.Find("Cart") is ResourceType cart)
+            SpawnAbandonedCarts(cart);
+        if (ReconnaissanceResource != null)
+            ResourceItem.DropScoutedResource(ReconnaissanceResource, transform.position, gameObject.scene);
+        ReconnaissanceResource = null;
 
         if (TryGetComponent(out Collider2D col)) col.enabled = false;
-        
+
         if (skullIcon != null) skullIcon.SetActive(false);
         if (dangerText != null) dangerText.gameObject.SetActive(false);
 
         NotifyNeighbors();
-        
+
         AnimateAndDestroy();
+    }
+
+    private void SpawnAbandonedCarts(ResourceType cart)
+    {
+        var choices = ResourceCatalog.ExpeditionCargo.ToArray();
+        var offsets = AbandonedCartOffsets(Random.Range(GameFoundation.Base.EntityBalance.Spawn?.minimumCarts ?? 1, (GameFoundation.Base.EntityBalance.Spawn?.maximumCarts ?? 4) + 1));
+        for (int i = 0; i < offsets.Length; i++)
+        {
+            var cargo = Random.value < (GameFoundation.Base.EntityBalance.Spawn?.cartCargoChance ?? .3f) && choices.Length > 0
+                ? choices[Random.Range(0, choices.Length)] : null;
+            ResourceItem.DropCart(cart, transform.position + (Vector3)offsets[i], gameObject.scene, cargo, (GameFoundation.Base.EntityBalance.Spawn?.cargoBaseQuantity ?? 2) + i * (GameFoundation.Base.EntityBalance.Spawn?.cargoQuantityStep ?? 2));
+        }
+    }
+
+    private static Vector2[] AbandonedCartOffsets(int count)
+    {
+        var offsets = new Vector2[count];
+        int placed = 0;
+        for (int layout = 0; layout < 12 && placed < count; layout++)
+        {
+            placed = 0;
+            for (int attempt = 0; attempt < 48 && placed < count; attempt++)
+            {
+                Vector2 sample = Random.insideUnitCircle;
+                if (sample.sqrMagnitude < .12f) continue;
+                Vector2 candidate = Vector2.Scale(sample, new Vector2(.94f, .76f));
+                candidate = new Vector2(Mathf.Round(candidate.x * 32f), Mathf.Round(candidate.y * 32f)) / 32f;
+                bool overlaps = false;
+                for (int i = 0; i < placed; i++)
+                {
+                    Vector2 separation = offsets[i] - candidate;
+                    if (Mathf.Abs(separation.x) < .75f && Mathf.Abs(separation.y) < .625f)
+                    {
+                        overlaps = true;
+                        break;
+                    }
+                }
+                if (!overlaps) offsets[placed++] = candidate;
+            }
+        }
+        if (placed < count)
+        {
+            for (int i = 0; i < count; i++)
+                offsets[i] = new Vector2(
+                    (i % 2 == 0 ? -1 : 1) * Random.Range(13, 21) / 32f,
+                    (i < 2 ? 1 : -1) * Random.Range(10, 15) / 32f);
+        }
+        System.Array.Sort(offsets, (a, b) => b.y.CompareTo(a.y));
+        return offsets;
     }
 
     public void RestoreFogCover()

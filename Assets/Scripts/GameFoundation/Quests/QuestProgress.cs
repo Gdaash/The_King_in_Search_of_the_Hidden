@@ -135,12 +135,18 @@ namespace GameFoundation.Quests
             GameFoundation.Audio.GameAudioController.PlayUI(GameFoundation.Audio.GameAudioCue.UiDenied, .9f);
             Changed?.Invoke(); return true;
         }
-        public static QuestDefinition Current(QuestCatalog catalog, bool parallel = false)
+        public static QuestDefinition Current(QuestCatalog catalog, bool parallel = false, bool ringTutorial = false)
         {
             if (PlaytestSettings.TutorialsAndQuestsDisabled) return null;
             if (catalog == null || catalog.quests == null) return null;
+            if (ringTutorial)
+            {
+                foreach (var quest in catalog.quests)
+                    if (quest?.id == "first_weapon_enhancement" && IsAccepted(quest) && !IsClaimed(quest) && !IsFailed(quest)) return quest;
+                return null;
+            }
             foreach (var quest in catalog.quests)
-                if (quest != null && quest.opportunisticTutorial && quest.parallelQuest == parallel && IsAccepted(quest) && !IsClaimed(quest) && !IsFailed(quest)) return quest;
+                if (quest != null && quest.id != "first_weapon_enhancement" && quest.opportunisticTutorial && quest.parallelQuest == parallel && IsAccepted(quest) && !IsClaimed(quest) && !IsFailed(quest)) return quest;
             foreach (var quest in catalog.quests)
             {
                 if (quest == null || RoyalTributeService.IsRoyal(quest) || quest.opportunisticTutorial || quest.parallelQuest != parallel || IsFailed(quest)) continue;

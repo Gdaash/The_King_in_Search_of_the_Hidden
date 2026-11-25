@@ -1,5 +1,8 @@
 # UI art scale
 
+- Design every new or changed window and interaction for gamepad, Steam Deck (1280×800) and Full HD (1920×1080) from the outset. Verify both resolutions in Play Mode, including long translations, scrolling, locked states and close buttons. No essential action may require a physical mouse or hover alone.
+- Input prompts use the active device and current bindings automatically. Use shared inline button artwork and semantic control references; do not hardcode controller button names in tutorial text. Keyboard/mouse activity and gamepad activity switch prompts without a manual mode toggle.
+
 For sprites displayed in a Unity Canvas, set the RectTransform width and height to twice the sprite's pixel width and height (24×24 px → 48×48 Canvas units). Stretchable 9-slice backgrounds are the exception: size them to their container.
 
 Import every newly created sprite with Pixels Per Unit = 32. Keep pixel art sharp with Point filtering and no texture compression.
@@ -41,3 +44,13 @@ Apply these rules to all authored text: game UI, dialogue, localization, marketi
 - Every resource-spend button has one row: action on the left, ResourceType icons and amounts on the right, all inside the same animated visual. Prices scale together with the caption on hover.
 - Do not add thin separators below popup headings or yellow left/hover accent strips. Use the shared cornered 9-slice panel, consistent gaps and scrollable lists.
 - Regular popup text is at least 22 Canvas units; compact unit stat tables are the exception. Keep construction actions aligned in one column and validate all eight languages.
+
+- In selectable cards, align the title and status to the same left inset and center them vertically as a single group, including wrapped titles. Keep a small gap between the two texts and enough padding to clear the frame corners in every selection state. Use the Laboratory and Magic Tower as visual references.
+
+- Author permanent UI labels and visibility in the scene or prefab. Verify the Edit Mode state matches Play Mode for those controls. Use runtime logic for state that depends on saves, progression, or gameplay.
+
+# Pixel art toolkit
+
+- Before creating or editing pixel art for this project, read `Docs/AI/PixelArtToolkit.md`. It records the user's art preferences, all five installed tools, learned palettes, reference assets, animation checks and Unity import rules transferred from the art chat.
+- Use the installed tools and shared sources under `H:/AI-Tools` and `H:/PixelArt`; new art goes in `H:/PixelArt/<task-name>/`. Preserve native pixel scale, inspect original game references and complete at least two visual review passes.
+- Do not use rejected early resource icons or `ruins-redraw` as approved style references. Check the guide for the accepted `ruins-from-base` set and the original game art.

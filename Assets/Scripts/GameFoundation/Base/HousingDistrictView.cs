@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Globalization;
 using GameFoundation.Audio;
@@ -60,6 +60,7 @@ namespace GameFoundation.Base
             {
                 title.anchorMin = title.anchorMax = title.pivot = Vector2.one * .5f;
                 title.anchoredPosition = new Vector2(0, 437);
+                title.sizeDelta = new Vector2(title.sizeDelta.x, 72);
             }
             var view = popup.AddComponent<HousingDistrictView>();
             view.Build(window, image.sprite, legacyStar);
@@ -84,7 +85,17 @@ namespace GameFoundation.Base
                 float height = house ? 154 : 446;
                 var root = Rect(window, "District card " + (i + 1), CardWidth, height,
                     -549 + i % 4 * 366, i < 4 ? 274 : i < 8 ? 102 : -216);
-                Panel(root, frame, false);
+                if (house) Panel(root, frame, false);
+                else
+                {
+                    var background = Rect(root, "Annex frame", CardWidth, height + 24, 0, -12);
+                    Panel(background, frame, false);
+                }
+                if (i == 10)
+                {
+                    var bakery = Resources.Load<GameObject>("UI/Bakery Card");
+                    if (bakery != null) Instantiate(bakery, root, false);
+                }
                 if (i >= 10) continue;
                 var card = new Card();
                 cards.Add(card);
@@ -99,7 +110,7 @@ namespace GameFoundation.Base
                         card.stats[j] = Label(root, "Production " + j, 200, 40, -54, y, 22, TextAlignmentOptions.Left);
                         card.statIcons[j] = Icon(root, 74, y);
                     }
-                BuildAction(root, card, "Action", -height / 2 + 37, () => Purchase(index));
+                BuildAction(root, card, "Action", -height / 2 + (house ? 49 : 37), () => Purchase(index));
                 if (i == 8)
                 {
                     convertHen = new Card();
@@ -197,7 +208,8 @@ namespace GameFoundation.Base
             var food = ResourceCatalog.Find("Berry");
             ResourceIconSizing.Apply(foodSummaryIcon, food?.resourceIcon);
             ResourceIconSizing.Apply(hungerSummaryIcon, human?.resourceIcon);
-            foodSummary.text = Translate("base.food_forecast.food", "Еда:") + " " + (stock?.GetResourceAmount(food) ?? 0);
+            foodSummary.text = Translate("base.food_forecast.food", "Еда:") + " " +
+                (stock?.GetResourceAmount(food) ?? 0);
             var dayForecast = day?.GetFoodForecast(false);
             int starving = dayForecast.HasValue ? Mathf.Max(0, dayForecast.Value.Residents - dayForecast.Value.Food - production.Food) : 0;
             hungerSummary.text = Translate("base.food_forecast.deaths", "Умрёт от голода:") + " " + starving;
@@ -230,19 +242,19 @@ namespace GameFoundation.Base
                 {
                     int capacity = HousingDistrict.HouseCapacityGain(i, 0);
                     if (rank == 2) capacity += HousingDistrict.HouseCapacityGain(i, 1);
-                    card.description.text = T("house_places", "Места: {0} · Ур. {1}/2", capacity, rank);
+                    card.description.text = T("house_places", "Места: {0} · Уровень {1}/2", capacity, rank);
                 }
                 else if (i == 8)
                 {
                     card.description.text = T("coop_desc", "Разводит кур. Яйца и лишние цыплята идут в еду.");
                     Stat(card, 0, T("hens", "Курицы"), "Chicken", $"{production.Chickens} / {production.Capacity}");
                     Stat(card, 1, T("chicks_per_day", "Цыплят в день"), "Chicken", Rate((production.Chickens / 2) / 2f));
-                    Stat(card, 2, T("eggs_per_day", "Яиц в день"), "Berry", Rate(production.Chickens / 3f));
+                    Stat(card, 2, T("eggs_per_day", "Яиц в день"), "Meat", Rate(production.Chickens / 3f));
                 }
                 else
                 {
-                    card.description.text = T("fields_desc", "Каждый день дают еду для жителей квартала.");
-                    Stat(card, 0, T("food_per_day", "Еды в день"), "Berry", definition?.constructionCapacity ?? 0);
+                    card.description.text = T("fields_desc", "Каждый день дают овощи для жителей квартала.");
+                    Stat(card, 0, T("food_per_day", "Еды в день"), "Apple", definition?.constructionCapacity ?? 0);
                 }
                 card.button.interactable = canBuy;
                 bool locked = house && HousingDistrict.IsHouseLocked(i);

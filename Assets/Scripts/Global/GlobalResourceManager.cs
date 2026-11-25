@@ -43,6 +43,12 @@ public class GlobalResourceManager : MonoBehaviour
     public int GetResourceAmount(ResourceType type)
     {
         if (type == null) return 0;
+        if (ResourceCatalog.IsFoodGroup(type))
+        {
+            long total = 0;
+            foreach (string id in ResourceCatalog.FoodResources) total += GetResourceAmount(ResourceCatalog.Find(id));
+            return (int)Math.Min(total, int.MaxValue);
+        }
         if (!Application.isPlaying || Instance != this)
             return GetSavedAmount(type);
         if (_resourceAmounts.TryGetValue(type, out int amount))
@@ -54,14 +60,16 @@ public class GlobalResourceManager : MonoBehaviour
     {
         if (initialValues != null)
             foreach (var initial in initialValues)
-                if (initial.resourceType == type)
+                if (initial.resourceType == type || type.Id == "Apple" && ResourceCatalog.IsFoodGroup(initial.resourceType))
                     return initial.startAmount;
         return 0;
     }
 
     private int GetSavedAmount(ResourceType type)
     {
-        return PlayerPrefs.GetInt(saveKeyPrefix + type.Id, GetInitialAmount(type));
+        int initial = GetInitialAmount(type);
+        if (type.Id == "Apple") initial = PlayerPrefs.GetInt(saveKeyPrefix + "Berry", initial);
+        return PlayerPrefs.GetInt(saveKeyPrefix + type.Id, initial);
     }
 
     public void SetResourceAmount(ResourceType type, int amount)
@@ -69,12 +77,21 @@ public class GlobalResourceManager : MonoBehaviour
         using var save = PlayerPrefs.Batch();
         if (type == null) return;
         amount = Mathf.Max(0, amount);
+        int delta = amount - GetResourceAmount(type);
+        if (ResourceCatalog.IsFoodGroup(type))
+        {
+            if (delta < 0) TrySpendResource(type, -delta);
+            else if (delta > 0) SetResourceAmount(ResourceCatalog.Find("Apple"), GetResourceAmount(ResourceCatalog.Find("Apple")) + delta);
+            return;
+        }
+        if (Application.isPlaying && Instance == this && GameFoundation.UI.BaseResourceFeedback.TryDeliver(type, delta)) return;
         if (Application.isPlaying && Instance == this)
             DayResourceLedger.RecordResourceChange(type, amount - GetResourceAmount(type));
         PlayerPrefs.SetInt(saveKeyPrefix + type.Id, amount);
         PlayerPrefs.Save();
         if (Application.isPlaying && Instance == this)
         {
+            GameFoundation.UI.BaseResourceFeedback.Changed(type, delta);
             _resourceAmounts[type] = amount;
             OnResourceChanged?.Invoke(type, amount);
         }
@@ -92,6 +109,7 @@ public class GlobalResourceManager : MonoBehaviour
     {
         if (Instance != this) return;
         InitializeResources(); LoadResources();
+        GameFoundation.UI.BaseResourceFeedback.RecoverDeliveries();
     }
 
     private void Awake()
@@ -109,6 +127,7 @@ public class GlobalResourceManager : MonoBehaviour
                 gameObject.AddComponent<GameFoundation.Saves.SaveSlotClock>();
             InitializeResources();
             LoadResources();
+            GameFoundation.UI.BaseResourceFeedback.RecoverDeliveries();
         }
         else
         {
@@ -132,6 +151,7 @@ public class GlobalResourceManager : MonoBehaviour
         AddOptionalResource("LeatherArmor");
         AddOptionalResource("Crossbow");
         AddOptionalResource("Crossbowman");
+        availableResources.RemoveAll(ResourceCatalog.IsFoodGroup);
         if (availableResources != null)
         {
             foreach (var res in availableResources)
@@ -156,8 +176,15 @@ public class GlobalResourceManager : MonoBehaviour
     {
         using var save = PlayerPrefs.Batch();
         if (type == null) return;
+        if (ResourceCatalog.IsFoodGroup(type))
+        {
+            if (amount < 0) { TrySpendResource(type, -amount); return; }
+            type = ResourceCatalog.Find("Apple");
+        }
+        if (GameFoundation.UI.BaseResourceFeedback.TryDeliver(type, amount)) return;
         if (!_resourceAmounts.ContainsKey(type)) _resourceAmounts[type] = 0;
 
+        GameFoundation.UI.BaseResourceFeedback.Changed(type, amount);
         DayResourceLedger.RecordResourceChange(type, amount);
         _resourceAmounts[type] += amount;
         SaveResource(type);
@@ -168,11 +195,14 @@ public class GlobalResourceManager : MonoBehaviour
     public bool TrySpendResource(ResourceType type, int cost)
     {
         using var save = PlayerPrefs.Batch();
-        if (type == null) return false;
+        if (type == null || cost < 0) return false;
+        if (ResourceCatalog.IsFoodGroup(type))
+            return ApplyExchange(new Dictionary<ResourceType, int> { [type] = cost }, null, 0);
         if (!_resourceAmounts.ContainsKey(type)) _resourceAmounts[type] = 0;
 
         if (_resourceAmounts[type] >= cost)
         {
+            GameFoundation.UI.BaseResourceFeedback.Changed(type, -cost);
             DayResourceLedger.RecordResourceChange(type, -cost);
             _resourceAmounts[type] -= cost;
             SaveResource(type);
@@ -198,8 +228,28 @@ public class GlobalResourceManager : MonoBehaviour
         AddAmount(costs, inputA, inputAAmount);
         AddAmount(costs, inputB, inputBAmount);
         if (inputCAmount > 0) AddAmount(costs, inputC, inputCAmount);
+        return ApplyExchange(costs, output, outputAmount);
+    }
+
+    private bool ApplyExchange(Dictionary<ResourceType, int> costs, ResourceType output, int outputAmount)
+    {
+        var group = ResourceCatalog.Find("Berry");
+        if (group != null && costs.Remove(group, out int foodNeeded))
+        {
+            foreach (string id in ResourceCatalog.FoodResources)
+            {
+                var part = ResourceCatalog.Find(id);
+                costs.TryGetValue(part, out int reserved);
+                int take = Mathf.Min(foodNeeded, Mathf.Max(0, GetResourceAmount(part) - reserved));
+                AddAmount(costs, part, take);
+                foodNeeded -= take;
+                if (foodNeeded == 0) break;
+            }
+            if (foodNeeded > 0) return false;
+        }
         foreach (var cost in costs)
             if (GetResourceAmount(cost.Key) < cost.Value) return false;
+        if (ResourceCatalog.IsFoodGroup(output)) output = ResourceCatalog.Find("Apple");
 
         using var save = PlayerPrefs.Batch();
         var changes = new Dictionary<ResourceType, int>();
@@ -208,10 +258,15 @@ public class GlobalResourceManager : MonoBehaviour
             DayResourceLedger.RecordResourceChange(cost.Key, -cost.Value);
             changes.Add(cost.Key, GetResourceAmount(cost.Key) - cost.Value);
         }
-        DayResourceLedger.RecordResourceChange(output, outputAmount);
-        changes[output] = (changes.TryGetValue(output, out int remaining) ? remaining : GetResourceAmount(output)) + outputAmount;
+        if (output != null)
+        {
+            if (GameFoundation.UI.BaseResourceFeedback.TryDeliver(output, outputAmount)) outputAmount = 0;
+            DayResourceLedger.RecordResourceChange(output, outputAmount);
+            changes[output] = (changes.TryGetValue(output, out int remaining) ? remaining : GetResourceAmount(output)) + outputAmount;
+        }
         foreach (var change in changes)
         {
+            GameFoundation.UI.BaseResourceFeedback.Changed(change.Key, change.Value - GetResourceAmount(change.Key));
             _resourceAmounts[change.Key] = change.Value;
             PlayerPrefs.SetInt(saveKeyPrefix + change.Key.Id, change.Value);
         }
@@ -240,6 +295,15 @@ public class GlobalResourceManager : MonoBehaviour
 
     private void LoadResources()
     {
+        using var batch = PlayerPrefs.Batch();
+        string legacyIronKey = saveKeyPrefix + "Iron";
+        if (PlayerPrefs.HasKey(legacyIronKey))
+        {
+            var ore = ResourceCatalog.Find("IronOre");
+            long merged = (long)GetSavedAmount(ore) + Mathf.Max(0, PlayerPrefs.GetInt(legacyIronKey));
+            PlayerPrefs.SetInt(saveKeyPrefix + ore.Id, (int)Math.Min(merged, int.MaxValue));
+            PlayerPrefs.DeleteKey(legacyIronKey);
+        }
         var keys = new List<ResourceType>(_resourceAmounts.Keys);
         
         foreach (var res in keys)
@@ -302,6 +366,7 @@ public class GlobalResourceManager : MonoBehaviour
     [ContextMenu("Debug: Clear ALL saves")]
     public void DebugClearAllSaves()
     {
+        PlayerPrefs.DeleteKey(saveKeyPrefix + "Berry");
         if (availableResources == null) return;
         foreach (var res in availableResources)
         {

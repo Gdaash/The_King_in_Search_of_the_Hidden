@@ -25,7 +25,7 @@ Transform:
   m_GameObject: {fileID: 631080065224385583}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0.123, y: 0.021, z: 0}
+  m_LocalPosition: {x: 0.21875, y: 0.15625, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -112,7 +112,7 @@ SpriteRenderer:
   m_SortingLayer: 0
   m_SortingOrder: 40
   m_MaskInteraction: 0
-  m_Sprite: {fileID: 21300000, guid: d3c493a5ffa638d46aab8db008afeb8d, type: 3}
+  m_Sprite: {fileID: 21300000, guid: ec17dd42201e42f4aaa36e42b5ab4298, type: 3}
   m_Color: {r: 1, g: 1, b: 1, a: 1}
   m_FlipX: 0
   m_FlipY: 0
@@ -251,7 +251,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   stats: {fileID: 11400000, guid: ff6c9dbb1f7c4d76918fe981705e91a0, type: 2}
   targetTag: Enemy1
-  detectionRange: 50
+  detectionRange: 3.3
   defaultAttackRange: 8
   defaultStopRange: 6
   cooldownVariation: 0
@@ -454,9 +454,10 @@ MonoBehaviour:
   baseSpeed: 1.5
   baseArmor: 0
   weapon: {fileID: 11400000, guid: 535f2be935534adbb5795fec4b4918cd, type: 2}
+  knockbackWeight: 0
   defense: {fileID: 11400000, guid: f48d96d9323a4b64e946486ca4f6a3e9, type: 2}
   modifiers: {fileID: 11400000, guid: ff6c9dbb1f7c4d76918fe981705e91a0, type: 2}
-  equipment: 0
+  equipment: 9
 --- !u!1001 &5308745416716574166
 PrefabInstance:
   m_ObjectHideFlags: 0

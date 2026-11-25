@@ -1,4 +1,4 @@
-﻿using UnityEngine;
+using UnityEngine;
 using System.Collections.Generic;
 using System.Linq;
 
@@ -40,6 +40,13 @@ public class Warehouse : MonoBehaviour
         if (Instance == this) Instance = null;
     }
 
+    private HexMapGenerator map;
+    internal bool LightsStartingHex(Vector2 point)
+    {
+        if (map == null) map = FindFirstObjectByType<HexMapGenerator>();
+        return map != null && map.gameObject.scene == gameObject.scene && map.ContainsStartingHex(point);
+    }
+
     public Vector3 GetSpawnPoint() => spawnPoint != null ? spawnPoint.position : transform.position;
     public Transform GetSpawnPointTransform() => spawnPoint != null ? spawnPoint : transform;
 
@@ -55,19 +62,62 @@ public class Warehouse : MonoBehaviour
         return human;
     }
 
+    internal bool DispatchCartRecovery(ResourceItem cart)
+    {
+        if (cart == null || !cart.IsRecoverableCart || cart.isReserved || cart.gameObject.scene != gameObject.scene ||
+            humanPrefab == null || porterPrefab == null || !porterPrefab.TryGetComponent<Porter>(out _) ||
+            OrderManager.CountHumansAtPortal(humanResourceType) < 1) return false;
+        var worker = Instantiate(humanPrefab, GetSpawnPoint(), Quaternion.identity);
+        if (!worker.TryGetComponent<HumanUnit>(out var human))
+        {
+            Destroy(worker);
+            return false;
+        }
+        human.RecoverCart(cart);
+        return true;
+    }
+
+    internal bool TryRecoverCart(HumanUnit human, ResourceItem cart)
+    {
+        if (human == null || cart == null || !cart.IsRecoverableCart || !cart.isReserved ||
+            !cart.gameObject.activeInHierarchy || porterPrefab == null) return false;
+        var porterObject = Instantiate(porterPrefab, human.transform.position, Quaternion.identity);
+        if (!porterObject.TryGetComponent<Porter>(out var porter))
+        {
+            Destroy(porterObject);
+            return false;
+        }
+        if (human.TryGetComponent<Health>(out var health) && porter.TryGetComponent<Health>(out var porterHealth))
+            porterHealth.SetNormalizedHealth(health.NormalizedHealth);
+        porter.InitializeCart(cart.type);
+        porter.ReturnRecoveredCart(cart.CartCargo);
+        cart.gameObject.SetActive(false);
+        human.gameObject.SetActive(false);
+        Destroy(cart.gameObject);
+        Destroy(human.gameObject);
+        return true;
+    }
+
     public void ReturnHuman(HumanUnit human)
     {
         if (human == null) return;
         if (!human.TryCompletePortalReturn()) return;
+        if (human.PortalCargo != null) DepositResource(human.PortalCargo);
     }
 
     public Sprite HumanSprite => humanPrefab != null ? humanPrefab.GetComponentInChildren<SpriteRenderer>(true)?.sprite : null;
     public ResourceType HumanResource => humanResourceType;
-    public bool SendHumanHomeFrom(Vector3 position, float healthFraction = 1f)
+    public bool SendHumanHomeFrom(Vector3 position, float healthFraction = 1f, ResourceType cargo = null)
     {
         if (humanPrefab == null) return false;
         GameObject humanObject = Instantiate(humanPrefab, position, Quaternion.identity);
-        if (humanObject.TryGetComponent(out HumanUnit human)) { human.ReturnToPortal(); human.GetComponent<Health>()?.SetNormalizedHealth(healthFraction); return true; }
+        if (humanObject.TryGetComponent(out HumanUnit human))
+        {
+            human.PortalCargo = cargo;
+            human.ReturnToPortal();
+            human.GetComponent<Health>()?.SetNormalizedHealth(healthFraction);
+            return true;
+        }
         Destroy(humanObject);
         return false;
     }
@@ -102,10 +152,12 @@ public class Warehouse : MonoBehaviour
     {
         if (porter == null || cartResourceType == null || GlobalResourceManager.Instance == null) return;
         if (!porter.TryCompletePortalReturn()) return;
+        if (porter.RecoveredCart && gameObject.scene.name == "World")
+            GameFoundation.MetaProgression.ExpeditionContracts.Record("cart");
         porter.gameObject.SetActive(false);
-        using var notification = GameFoundation.UI.GameNotifications.BeginTransfer(humanResourceType, cartResourceType);
-        
-        GlobalResourceManager.Instance.AddResource(cartResourceType, 1);
+        using (GameFoundation.UI.GameNotifications.BeginTransfer(humanResourceType, cartResourceType))
+            GlobalResourceManager.Instance.AddResource(cartResourceType, 1);
+        if (porter.RecoveredCargo != null) DepositResource(porter.RecoveredCargo);
         
         Debug.Log("[Warehouse] Носильщик вернул телегу в запас.");
         
@@ -129,13 +181,28 @@ public class Warehouse : MonoBehaviour
         }
     }
 
-    public void DepositResource(ResourceType type)
+    public void DepositResource(ResourceType type, ResourceItem item = null)
     {
         var tower = GameFoundation.MetaProgression.PortalTowerProgression.Instance;
         if (tower != null && tower.TryDeliverCrystal(type, transform.position)) return;
+        if (type != null && type.Id == "CrystalDust")
+        {
+            GameFoundation.MetaProgression.WeaponRingDiagram.AddDust(1);
+            GameFoundation.Saves.SaveSlotPrefs.Save();
+            ResourceDeposited?.Invoke(type);
+            return;
+        }
         if (GlobalResourceManager.Instance != null && type != null)
         {
             GlobalResourceManager.Instance.AddResource(type, 1);
+            if (gameObject.scene.name == "World")
+            {
+                GameFoundation.MetaProgression.ExpeditionContracts.Record("deliver", type.Id);
+                if (item != null && item.FromScoutedHex)
+                    GameFoundation.MetaProgression.ExpeditionContracts.Record("scout", type.Id);
+            }
+            if (item != null && item.FromScoutedHex && type.Id == "MagicOre" && gameObject.scene.name == "World")
+                GameFoundation.Quests.StartingExpeditionQuests.Record(GameFoundation.Quests.StartingExpeditionQuests.ReconOreKey);
             ResourceDeposited?.Invoke(type);
         }
     }

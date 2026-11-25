@@ -9,7 +9,7 @@ public class EnemyAI : MonoBehaviour, IEnemyAI
     [SerializeField] private string targetTag = "Player";
     [SerializeField] private bool preferWorkers;
     public bool PrefersWorkers => preferWorkers;
-    [SerializeField] private float detectionRange = 10f;
+    [SerializeField, Min(0), InspectorName("Дальность обнаружения")] private float detectionRange = 3f;
     [SerializeField] private float attackRange = 0.5f; 
 
     [Header("Настройки атаки")]
@@ -34,6 +34,10 @@ public class EnemyAI : MonoBehaviour, IEnemyAI
     }
     private float nextTargetSearch, nextHomeSearch;
     private Transform _target;
+    private readonly CombatInvestigation investigation = new();
+    private bool pendingHomeOrder;
+    public bool IsInvestigating => investigation.Active;
+    private bool IsFriendly => CompareTag("Player");
     private Transform _boundaryTarget;
     private PortalMeleeBoundary _portalBoundary;
     private Transform _homeTransform;
@@ -55,6 +59,8 @@ public class EnemyAI : MonoBehaviour, IEnemyAI
     public float BaseAttackCooldown => combat!=null?combat.IntervalBeforeLevel:baseAttackCooldown;
     public float CooldownVariation => cooldownVariation;
     public float DetectionRange => detectionRange;
+    public bool HasVisibleCombatTarget => _target != null && _target.CompareTag("Enemy1") &&
+        CombatTargetRegistry.IsAlive(_target) && ((Vector2)(_target.position - transform.position)).sqrMagnitude <= DetectionRange * DetectionRange;
 
     void Awake()
     {
@@ -76,6 +82,7 @@ public class EnemyAI : MonoBehaviour, IEnemyAI
 
     public void ResetForSpawn()
     {
+        investigation.Clear(); pendingHomeOrder = false;
         _target = null; _homeTransform = null; _isAttacking = false; _nextAttackTime = 0;
         _hasAssignedHomePoint = false; nextHomeSearch = 0;
         nextTargetSearch = Time.time + CombatTargetRegistry.Stagger;
@@ -93,6 +100,9 @@ public class EnemyAI : MonoBehaviour, IEnemyAI
         // Advance the existing attack cooldown at the slowed rate, including mid-cooldown entry/exit.
         if (_nextAttackTime > Time.time) _nextAttackTime += Time.deltaTime * (1f - AttackSpeedMultiplier);
         FindClosestTarget();
+        if (_target == null && investigation.NeedsTravel(transform.position))
+        { _offsetAnchor.transform.position = investigation.Position; OnMove?.Invoke(); return; }
+        if (_target == null && IsFriendly && !pendingHomeOrder) { OnStop?.Invoke(); return; }
 
         if (_target == null)
         {
@@ -154,7 +164,7 @@ public class EnemyAI : MonoBehaviour, IEnemyAI
                 _nextAttackTime = Time.time + _currentCooldown;
             }
         }
-        else if (distanceToTarget <= detectionRange && !_isAttacking)
+        else if (distanceToTarget <= DetectionRange && !_isAttacking)
         {
             OnMove?.Invoke();
         }
@@ -169,7 +179,7 @@ public class EnemyAI : MonoBehaviour, IEnemyAI
         // Целевая точка = Центр базы + Индивидуальный сдвиг
         Vector3 targetPoint = _hasAssignedHomePoint
             ? _assignedHomePoint
-            : _homeTransform.position + (Vector3)_personalOffset;
+            : _homeTransform.position + (CompareTag("Enemy1") ? Vector3.zero : (Vector3)_personalOffset);
         _offsetAnchor.transform.position = targetPoint;
 
         float distanceToPoint = Vector2.Distance(transform.position, targetPoint);
@@ -180,35 +190,38 @@ public class EnemyAI : MonoBehaviour, IEnemyAI
         }
         else
         {
+            if (IsFriendly) pendingHomeOrder = false;
             OnStop?.Invoke();
         }
     }
 
     private void FindClosestTarget()
     {
-        if (_target != null && (!CombatTargetRegistry.IsAlive(_target) ||
-            (_hasAssignedHomePoint && !CompareTag("Enemy1") &&
-             ((Vector2)(_target.position - _assignedHomePoint)).sqrMagnitude > detectionRange * detectionRange))) _target = null;
+        if (_target != null && (!CombatTargetRegistry.IsAlive(_target) || Vector2.Distance(transform.position,_target.position) > DetectionRange)) _target = null;
         if (Time.time < nextTargetSearch) return;
         nextTargetSearch = Time.time + .15f;
         _target = CompareTag("Enemy1") && targetTag == "Player"
-            ? CombatTargetRegistry.ClosestHostileTarget(transform.position, detectionRange, preferWorkers)
-            : CombatTargetRegistry.Closest(targetTag, transform.position, false, _hasAssignedHomePoint ? (Vector2?)_assignedHomePoint : null, detectionRange);
+            ? CombatTargetRegistry.ClosestHostileTarget(transform.position, DetectionRange, preferWorkers, DetectionRange)
+            : CombatTargetRegistry.Closest(targetTag, transform.position, false, null, float.PositiveInfinity, DetectionRange);
+        if (_target != null) investigation.Clear();
     }
 
     public void OnTakeDamage(Transform attacker = null)
     {
-        if (attacker != null)
+        if (attacker == null) return;
+        _isAttacking = false;
+        var visible = CombatInvestigation.LivingAttacker(attacker);
+        if (visible != null && Vector2.Distance(transform.position,visible.position) <= DetectionRange)
         {
-            if (preferWorkers && CompareTag("Enemy1") && targetTag == "Player")
-            {
-                nextTargetSearch = 0;
-                FindClosestTarget();
-                return;
-            }
-            _target = attacker;
-            _isAttacking = false;
+            _target = visible; investigation.Clear();
+
+            nextTargetSearch = Time.time + .15f;
+            return;
         }
+        investigation.Remember(attacker); _target = null; nextTargetSearch = 0;
+        GetComponent<EnemyVisuals>()?.BeginTravel();
+        _offsetAnchor.transform.position = investigation.Position;
+        OnMove?.Invoke();
     }
 
     private void ResetCooldown() => _currentCooldown = Mathf.Max(.05f, (BaseAttackCooldown + Random.Range(-cooldownVariation, cooldownVariation)) / MilitaryExperience.Multiplier(this));
@@ -217,6 +230,7 @@ public class EnemyAI : MonoBehaviour, IEnemyAI
     public Transform GetTarget() 
     {
         if (_target != null) return _target;
+        if (investigation.Active) { _offsetAnchor.transform.position = investigation.Position; return _offsetAnchor.transform; }
         if (_hasAssignedHomePoint || _homeTransform != null) return _offsetAnchor.transform;
         return null;
     }
@@ -229,8 +243,11 @@ public class EnemyAI : MonoBehaviour, IEnemyAI
     }
     public bool GetIsAttacking() => _isAttacking;
 
+    public void CancelArrivalOrder() => pendingHomeOrder = false;
+
     public void SetHomePoint(Vector3 worldPosition)
     {
+        investigation.Clear(); pendingHomeOrder = true;
         _target = null; _isAttacking = false; nextTargetSearch = 0;
         _hasAssignedHomePoint = true;
         _assignedHomePoint = worldPosition;

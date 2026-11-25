@@ -9,7 +9,7 @@ using UnityEngine.UI;
 namespace GameFoundation.Base
 {
     /// <summary>Scene-authored destination list and details share the same location data as the former tooltip.</summary>
-    public sealed class PortalPopupView : MonoBehaviour
+    public sealed partial class PortalPopupView : MonoBehaviour
     {
         [Serializable] public sealed class ResourceRow
         {
@@ -27,11 +27,6 @@ namespace GameFoundation.Base
         public PortalLocationDefinition Selected { get; private set; }
         public bool expeditionLayout;
         private PortalExpeditionPanel expedition;
-        private Image accessOverlay;
-        private Button accessButton;
-        private PriceButtonLayout accessPrice;
-        private Image accessIconA, accessIconB;
-        private Text accessAmountA, accessAmountB;
         private Sprite activeExpeditionSkull, inactiveExpeditionSkull;
         internal void SetExpeditionSkulls(Sprite active, Sprite inactive)
         {
@@ -40,6 +35,26 @@ namespace GameFoundation.Base
         }
         private DayCycleService day;
         private LocalizationService localization;
+
+        internal void EnsureResourceRows(int size)
+        {
+            int existing = resourceRows.Length;
+            if (existing == 0 || existing >= size) return;
+            var template = resourceRows[0];
+            Array.Resize(ref resourceRows, size);
+            for (int i = existing; i < size; i++)
+            {
+                var root = Instantiate(template.root, template.root.transform.parent);
+                root.name = $"Resource {i + 1}";
+                root.transform.localScale = template.root.transform.localScale;
+                resourceRows[i] = new ResourceRow
+                {
+                    root = root,
+                    icon = root.GetComponentsInChildren<Image>(true).First(image => image.gameObject != root),
+                    abundance = root.GetComponentInChildren<Text>(true)
+                };
+            }
+        }
 
         private void OnEnable()
         {
@@ -52,6 +67,13 @@ namespace GameFoundation.Base
             closeButton.onClick.AddListener(Close);
             travelButton.onClick.RemoveListener(Travel);
             travelButton.onClick.AddListener(Travel);
+            GameFoundation.Quests.QuestTutorialArrow.Attach(travelButton, () => reconOverlay == null &&
+                travelButton.IsInteractable() &&
+                (GameFoundation.Quests.RequiredTutorialProgress.MilitarySortie || GameFoundation.Quests.RequiredTutorialProgress.TowerSortie ||
+                 GameFoundation.Quests.StartingExpeditionQuests.Active("first_expedition_supplies") ||
+                 GameFoundation.Quests.StartingExpeditionQuests.Active("smithy_materials") ||
+                 GameFoundation.Quests.StartingExpeditionQuests.Active("first_reconnaissance") ||
+                 GameFoundation.Quests.RequiredTutorialProgress.CraftPractice), pointFromLeft: true);
             foreach (var row in locations) if (row != null) row.Bind(this);
             BuildingUpgradeService.Changed += Refresh;
             CraftProduction.Changed += Refresh;
@@ -66,6 +88,7 @@ namespace GameFoundation.Base
         }
         private void OnDisable()
         {
+            CloseReconnaissance(false);
             GlobalResourceManager.OnResourceChanged -= OnResourceChanged;
             closeButton.onClick.RemoveListener(Close);
             travelButton.onClick.RemoveListener(Travel);
@@ -76,7 +99,11 @@ namespace GameFoundation.Base
             day = null; localization = null;
         }
         private void OnResourceChanged(ResourceType _, int __) => Refresh();
-        public void Close() => PopupMotion.Hide(gameObject);
+        public void Close()
+        {
+            if (reconOverlay != null) CloseReconnaissance(true);
+            else PopupMotion.Hide(gameObject);
+        }
         public void Select(PortalLocationDefinition location)
         {
             if (location == null || !locations.Any(row => row != null && row.location == location)) return;
@@ -91,9 +118,12 @@ namespace GameFoundation.Base
                     ?? locations.FirstOrDefault(row => row != null && row.location != null)?.location;
             if (Selected == null) return;
             foreach (var row in locations) if (row != null && row.location != null) row.Refresh(Selected);
-            portalLevel.text = string.Format(Tr("base.portal.level", GameFoundation.Localization.GameText.Get("Уровень портала: {0} / {1}")), PortalProgression.Level, PortalProgression.MaxLevel);
+            var destinations = DayCycleService.GetPortalLocations();
+            portalLevel.text = string.Format(Tr("base.portal.destinations_open", "Открыто локаций: {0} / {1}"),
+                destinations.Count(PortalProgression.IsUnlocked), destinations.Count);
             title.text = expeditionLayout ? PortalProgression.Name(Selected).ToUpperInvariant() : PortalProgression.Name(Selected);
             description.text = Tr(Selected.DescriptionKey, Selected.FallbackDescription);
+            description.text = ExpeditionLocationRules.Description(Selected.LocationId) ?? description.text;
             for (int i = 0; i < dangerSkulls.Length; i++)
             {
                 var skull = dangerSkulls[i];
@@ -106,128 +136,79 @@ namespace GameFoundation.Base
                     skull.color = active || inactiveExpeditionSkull != null ? Color.white : new Color(.18f, .16f, .19f);
                 }
             }
+            var visibleResources = Selected.Resources.Where(hint => hint?.resource != null &&
+                hint.abundanceKey != "base.portal.abundance.absent").ToArray();
+            var mainResources = visibleResources.Where(hint => IsMainResource(hint.resource.Id)).ToArray();
+            var craftResources = visibleResources.Where(hint => !IsMainResource(hint.resource.Id)).ToArray();
             for (int i = 0; i < resourceRows.Length; i++)
             {
                 var row = resourceRows[i];
-                bool visible = i < Selected.Resources.Count && Selected.Resources[i].resource != null;
-                row.root.SetActive(visible);
-                if (!visible) continue;
-                var resource = Selected.Resources[i];
+                var resource = expeditionLayout
+                    ? (i < 5 ? mainResources.ElementAtOrDefault(i) : craftResources.ElementAtOrDefault(i - 5))
+                    : visibleResources.ElementAtOrDefault(i);
+                row.root.SetActive(resource != null);
+                if (resource == null) continue;
                 ResourceIconSizing.Apply(row.icon, resource.resource.resourceIcon);
                 row.abundance.text = Tr(resource.abundanceKey, resource.fallbackAbundance);
                 row.abundance.color = PortalResourceAbundance.ColorFor(resource.abundanceKey);
             }
             bool unlocked = PortalProgression.IsUnlocked(Selected);
-            RefreshAccess(unlocked);
+            if (!unlocked) description.text = AccessRequirement(Selected);
             var service = DayCycleService.Instance;
             bool entered = service?.EnteredToday == true;
             bool hasResidents = service?.HasExpeditionResidents == true;
+            int freeResidents = CraftProduction.FreeResidents(ResourceCatalog.Find("Human"));
+            string residentsHint = ExpeditionResidentsRequiredText + "\n" +
+                string.Format(Tr("base.portal.free_residents", "Свободно сейчас: {0}"), freeResidents);
             bool lacksResidents = unlocked && !entered && !hasResidents;
             travelButton.interactable = unlocked && !entered && hasResidents;
             BaseDisabledButtonHint.Set(travelButton, entered ? BaseDisabledButtonHint.Reason.TravelUsed :
-                PortalProgression.IsDemoLocked(Selected) ? BaseDisabledButtonHint.Reason.Demo : BaseDisabledButtonHint.Reason.PortalLevel,
-                reasonText: lacksResidents ? ExpeditionResidentsRequiredText : null);
+                BaseDisabledButtonHint.Reason.PortalLevel,
+                reasonText: lacksResidents ? residentsHint : !unlocked && !entered ? AccessRequirement(Selected) : null);
             travelLabel.text = Tr("base.portal.depart", GameFoundation.Localization.GameText.Get("Отправиться"));
-            status.text = entered ? Tr("base.portal.travel_used", "Сегодня вы уже пользовались порталом.") : !unlocked ? string.Format(Tr("base.portal.requires_level", GameFoundation.Localization.GameText.Get("Улучшите портал до ур. {0}")), Selected.RequiredPortalLevel) :
+            status.text = entered ? Tr("base.portal.travel_used", "Сегодня вы уже пользовались порталом.") : !unlocked ? Tr("base.portal.exploration_locked", "Заблокировано") :
                 lacksResidents ? ExpeditionResidentsRequiredText : Tr("base.portal.travel_once", "Путешествовать через портал можно только один раз в день.");
             status.color = travelButton.interactable ? readyColor : lockedColor;
             expedition?.Refresh();
         }
 
-        private void RefreshAccess(bool unlocked)
+        private static bool IsMainResource(string id) => id is "Wood" or "Berry" or "Stone" or "IronOre" or "MagicOre" or "Cart";
+
+        internal static string AccessRequirement(PortalLocationDefinition location)
         {
-            description.gameObject.SetActive(unlocked);
-            if (unlocked)
-            {
-                if (accessOverlay != null) accessOverlay.gameObject.SetActive(false);
-                return;
-            }
-            if (accessOverlay == null) CreateAccessOverlay();
-            accessOverlay.gameObject.SetActive(true);
-            var price = PortalProgression.AccessPrice(Selected);
-            bool demoLocked = PortalProgression.IsDemoLocked(Selected);
-            bool next = PortalProgression.IsNextDestination(Selected);
-            accessButton.interactable = !demoLocked && next && BuildingUpgradeService.CanUpgrade(PortalProgression.BuildingId);
-            BaseDisabledButtonHint.Set(accessButton, demoLocked ? BaseDisabledButtonHint.Reason.Demo :
-                next ? BaseDisabledButtonHint.Reason.Resources : BaseDisabledButtonHint.Reason.PortalLevel,
-                reasonText: !demoLocked && !next ? Tr("base.portal.previous_upgrade", "Требуется предыдущее улучшение") : null);
-            accessPrice.label.text = Tr("base.portal.upgrade_action", "Улучшить портал");
-            BuildingUpgradeButton.SetPrice(accessIconA, accessAmountA, price?.resourceA, price?.costA ?? 0);
-            BuildingUpgradeButton.SetPrice(accessIconB, accessAmountB, price?.resourceB, price?.costB ?? 0);
-            accessPrice.Refresh();
+            var previous = PortalProgression.PreviousDestination(location);
+            return string.Format(Tr("base.portal.requires_hexes", "Откройте гексы в локации {0}: {1} / {2}"),
+                PortalProgression.Name(previous), PortalProgression.OpenedHexes(previous), PortalProgression.HexesRequired);
         }
 
-        private void CreateAccessOverlay()
-        {
-            var detail = (RectTransform)title.transform.parent;
-            var theme = Resources.Load<ButtonVisualTheme>("UI/ButtonVisualTheme");
-            accessOverlay = new GameObject("Destination locked overlay", typeof(RectTransform), typeof(Image)).GetComponent<Image>();
-            var overlay = accessOverlay.rectTransform;
-            overlay.SetParent(detail, false);
-            overlay.anchorMin = Vector2.zero;
-            overlay.anchorMax = Vector2.one;
-            overlay.offsetMin = new Vector2(8, 8);
-            overlay.offsetMax = new Vector2(-8, -8);
-            accessOverlay.color = new Color(.07f, .055f, .08f, .16f);
-            accessOverlay.raycastTarget = false;
-
-            var visual = new GameObject("Upgrade portal", typeof(RectTransform), typeof(Image), typeof(Button));
-            var rect = (RectTransform)visual.transform;
-            rect.SetParent(overlay, false);
-            rect.anchorMin = new Vector2(0, .5f);
-            rect.anchorMax = new Vector2(1, .5f);
-            var descriptionRect = description.rectTransform;
-            rect.sizeDelta = new Vector2(descriptionRect.rect.width - detail.rect.width + 16, 64);
-            rect.anchoredPosition = new Vector2(0, descriptionRect.anchoredPosition.y + (descriptionRect.rect.height - rect.rect.height) * .5f);
-            var image = visual.GetComponent<Image>();
-            image.sprite = theme.textButtonSprite;
-            image.type = Image.Type.Sliced;
-            accessButton = visual.GetComponent<Button>();
-            accessButton.targetGraphic = image;
-            accessButton.transition = Selectable.Transition.None;
-            accessButton.onClick.AddListener(() =>
-            {
-                if (accessButton.IsInteractable() && PortalProgression.TryUnlockDestination(Selected))
-                    GameFoundation.Audio.GameAudioController.PlayUI(GameFoundation.Audio.GameAudioCue.BuildingComplete);
-            });
-            visual.AddComponent<UnifiedButtonFeedback>();
-            var label = AccessText(rect, "Label");
-            visual.AddComponent<ActionButtonLabelColor>().Configure(label);
-            accessIconA = AccessIcon(rect);
-            accessAmountA = AccessText(rect, "Amount");
-            accessIconB = AccessIcon(rect);
-            accessAmountB = AccessText(rect, "Amount");
-            accessPrice = visual.AddComponent<PriceButtonLayout>();
-            accessPrice.visual = rect;
-            accessPrice.label = label;
-            accessPrice.prices = new[] { accessIconA.rectTransform, accessAmountA.rectTransform, accessIconB.rectTransform, accessAmountB.rectTransform };
-        }
-
-        private Text AccessText(Transform parent, string name)
-        {
-            var label = new GameObject(name, typeof(RectTransform), typeof(Text)).GetComponent<Text>();
-            label.transform.SetParent(parent, false);
-            label.font = title.font;
-            label.raycastTarget = false;
-            QuestReadingText.Ensure(label);
-            return label;
-        }
-
-        private static Image AccessIcon(Transform parent)
-        {
-            var icon = new GameObject("Resource", typeof(RectTransform), typeof(Image)).GetComponent<Image>();
-            icon.transform.SetParent(parent, false);
-            icon.raycastTarget = false;
-            return icon;
-        }
         public void Travel()
         {
             if (PortalCloudTransition.IsLoading || (travelButton != null && !travelButton.IsInteractable())) return;
+            var destination = Selected;
+            if (destination != null && ExpeditionLocationRules.TryIntroduce(destination.LocationId, () =>
+                { if (this != null && isActiveAndEnabled && Selected == destination) ContinueTravel(); })) return;
+            ContinueTravel();
+        }
+
+        private void ContinueTravel()
+        {
+            if (Reconnaissance.Level > 0 && OpenReconnaissance()) return;
+            Depart(null);
+        }
+
+        private void Depart(ResourceType resource)
+        {
+            if (Reconnaissance.Level > 0 && GameFoundation.Quests.StartingExpeditionQuests.Active("first_reconnaissance") && resource?.Id != "MagicOre") return;
             var service = DayCycleService.Instance;
             var router = FindFirstObjectByType<RunSceneRouter>();
             if (service == null || router == null || Selected == null || !router.CanEnterRun) return;
             var site = service.Portals.FirstOrDefault(s => s.locationId == Selected.LocationId);
-            if (service.Enter(site)) router.EnterRun();
+            if (service.Enter(site))
+            {
+                Reconnaissance.Prepare(resource);
+                CloseReconnaissance(false);
+                router.EnterRun();
+            }
             else Refresh();
         }
         internal static string ExpeditionResidentsRequiredText =>

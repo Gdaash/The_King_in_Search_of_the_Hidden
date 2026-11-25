@@ -21,15 +21,27 @@ MonoBehaviour:
     capacityResource: {fileID: 11400000, guid: 7d8f39a11637b1145a6f2bd75c72f6e7, type: 2}
     capacityBeforeConstruction: 0
     constructionCapacity: 0
+    constructionCost:
+      additionalCapacity: 1
+      resourceA: {fileID: 0}
+      costA: 1
+      resourceB: {fileID: 0}
+      costB: 1
     levels: []
   - id: barracks
     nameKey: base.barracks
-    displayName: "\u041a\u0430\u0437\u0430\u0440\u043c\u0430"
+    displayName: "\u041A\u0430\u0437\u0430\u0440\u043C\u0430"
     builtByDefault: 0
     effect: 0
     capacityResource: {fileID: 11400000, guid: c14b57b8f262efa488a593a71e3675fe, type: 2}
     capacityBeforeConstruction: 0
     constructionCapacity: 0
+    constructionCost:
+      additionalCapacity: 1
+      resourceA: {fileID: 0}
+      costA: 1
+      resourceB: {fileID: 0}
+      costB: 1
     levels: []
   - id: archery_range
     nameKey: base.archery_range
@@ -39,15 +51,27 @@ MonoBehaviour:
     capacityResource: {fileID: 11400000, guid: 36bcea7d37e67cc488aa2acdbacf6b24, type: 2}
     capacityBeforeConstruction: 0
     constructionCapacity: 0
+    constructionCost:
+      additionalCapacity: 1
+      resourceA: {fileID: 0}
+      costA: 1
+      resourceB: {fileID: 0}
+      costB: 1
     levels: []
   - id: garrison
     nameKey: base.garrison.title
-    displayName: Гарнизон
+    displayName: "\u0413\u0430\u0440\u043D\u0438\u0437\u043E\u043D"
     builtByDefault: 1
     effect: 0
     capacityResource: {fileID: 0}
     capacityBeforeConstruction: 0
     constructionCapacity: 2
+    constructionCost:
+      additionalCapacity: 1
+      resourceA: {fileID: 0}
+      costA: 1
+      resourceB: {fileID: 0}
+      costB: 1
     levels:
     - additionalCapacity: 1
       resourceA: {fileID: 11400000, guid: 45c32916e7e552e44b4498d5417db2bc, type: 2}
@@ -147,6 +171,12 @@ MonoBehaviour:
     capacityResource: {fileID: 11400000, guid: 07868ec9cbda2e44a81ed7cdb689956f, type: 2}
     capacityBeforeConstruction: 0
     constructionCapacity: 10
+    constructionCost:
+      additionalCapacity: 1
+      resourceA: {fileID: 0}
+      costA: 1
+      resourceB: {fileID: 0}
+      costB: 1
     levels:
     - additionalCapacity: 5
       resourceA: {fileID: 11400000, guid: 45c32916e7e552e44b4498d5417db2bc, type: 2}
@@ -201,6 +231,12 @@ MonoBehaviour:
     capacityResource: {fileID: 0}
     capacityBeforeConstruction: 0
     constructionCapacity: 0
+    constructionCost:
+      additionalCapacity: 1
+      resourceA: {fileID: 0}
+      costA: 1
+      resourceB: {fileID: 0}
+      costB: 1
     levels:
     - additionalCapacity: 0
       resourceA: {fileID: 11400000, guid: 45c32916e7e552e44b4498d5417db2bc, type: 2}
@@ -229,7 +265,7 @@ MonoBehaviour:
       costB: 24
   - id: chicken_coop
     nameKey: base.housing.coop_name
-    displayName: "\u041a\u0443\u0440\u044f\u0442\u043d\u0438\u043a"
+    displayName: "\u041A\u0443\u0440\u044F\u0442\u043D\u0438\u043A"
     builtByDefault: 0
     effect: 0
     capacityResource: {fileID: 0}
@@ -254,7 +290,7 @@ MonoBehaviour:
       costB: 0
   - id: craft_smithy
     nameKey: base.craft_quarter.smithy
-    displayName: "Кузница"
+    displayName: "\u041A\u0443\u0437\u043D\u0438\u0446\u0430"
     builtByDefault: 0
     effect: 0
     capacityResource: {fileID: 0}
@@ -269,7 +305,7 @@ MonoBehaviour:
     levels: []
   - id: craft_leather_shop
     nameKey: base.craft_quarter.leather_shop
-    displayName: "Мастерская кожевника"
+    displayName: "\u041C\u0430\u0441\u0442\u0435\u0440\u0441\u043A\u0430\u044F \u043A\u043E\u0436\u0435\u0432\u043D\u0438\u043A\u0430"
     builtByDefault: 0
     effect: 0
     capacityResource: {fileID: 0}
@@ -278,13 +314,13 @@ MonoBehaviour:
     constructionCost:
       additionalCapacity: 0
       resourceA: {fileID: 11400000, guid: 45c32916e7e552e44b4498d5417db2bc, type: 2}
-      costA: 8
+      costA: 5
       resourceB: {fileID: 0}
       costB: 0
     levels: []
   - id: craft_charcoal_pit
     nameKey: base.craft_quarter.charcoal_pit
-    displayName: "Яма углежога"
+    displayName: "\u042F\u043C\u0430 \u0443\u0433\u043B\u0435\u0436\u043E\u0433\u0430"
     builtByDefault: 0
     effect: 0
     capacityResource: {fileID: 0}
@@ -297,24 +333,9 @@ MonoBehaviour:
       resourceB: {fileID: 0}
       costB: 0
     levels: []
-  - id: craft_tannery
-    nameKey: base.housing.tannery_name
-    displayName: "\u0414\u0443\u0431\u0438\u043b\u044c\u043d\u044f"
-    builtByDefault: 0
-    effect: 0
-    capacityResource: {fileID: 0}
-    capacityBeforeConstruction: 0
-    constructionCapacity: 0
-    constructionCost:
-      additionalCapacity: 0
-      resourceA: {fileID: 11400000, guid: 45c32916e7e552e44b4498d5417db2bc, type: 2}
-      costA: 10
-      resourceB: {fileID: 11400000, guid: 80528df5024cfad4d940509df98d860c, type: 2}
-      costB: 5
-    levels: []
   - id: housing_fields
     nameKey: base.district.fields_name
-    displayName: "\u041F\u043E\u043B\u044F"
+    displayName: "\u041E\u0433\u043E\u0440\u043E\u0434\u044B"
     builtByDefault: 0
     effect: 0
     capacityResource: {fileID: 0}
@@ -323,16 +344,52 @@ MonoBehaviour:
     constructionCost:
       additionalCapacity: 0
       resourceA: {fileID: 11400000, guid: 45c32916e7e552e44b4498d5417db2bc, type: 2}
-      costA: 10
+      costA: 6
       resourceB: {fileID: 0}
       costB: 0
     levels: []
   - id: magic_library
     nameKey: base.magic_library.title
-    displayName: Магическая башня
+    displayName: "\u041C\u0430\u0433\u0438\u0447\u0435\u0441\u043A\u0430\u044F \u0431\u0430\u0448\u043D\u044F"
     builtByDefault: 1
     effect: 0
     capacityResource: {fileID: 0}
     capacityBeforeConstruction: 0
     constructionCapacity: 0
+    constructionCost:
+      additionalCapacity: 1
+      resourceA: {fileID: 0}
+      costA: 1
+      resourceB: {fileID: 0}
+      costB: 1
     levels: []
+  - id: bakery
+    nameKey: base.bakery.name
+    displayName: "\u041F\u0435\u043A\u0430\u0440\u043D\u044F"
+    builtByDefault: 0
+    effect: 0
+    capacityResource: {fileID: 0}
+    capacityBeforeConstruction: 0
+    constructionCapacity: 1
+    constructionCost:
+      additionalCapacity: 1
+      resourceA: {fileID: 11400000, guid: 45c32916e7e552e44b4498d5417db2bc, type: 2}
+      costA: 10
+      resourceB: {fileID: 11400000, guid: 80528df5024cfad4d940509df98d860c, type: 2}
+      costB: 4
+    levels:
+    - additionalCapacity: 1
+      resourceA: {fileID: 11400000, guid: 45c32916e7e552e44b4498d5417db2bc, type: 2}
+      costA: 8
+      resourceB: {fileID: 11400000, guid: 80528df5024cfad4d940509df98d860c, type: 2}
+      costB: 4
+    - additionalCapacity: 1
+      resourceA: {fileID: 11400000, guid: 45c32916e7e552e44b4498d5417db2bc, type: 2}
+      costA: 12
+      resourceB: {fileID: 11400000, guid: 80528df5024cfad4d940509df98d860c, type: 2}
+      costB: 6
+    - additionalCapacity: 1
+      resourceA: {fileID: 11400000, guid: 45c32916e7e552e44b4498d5417db2bc, type: 2}
+      costA: 16
+      resourceB: {fileID: 11400000, guid: 80528df5024cfad4d940509df98d860c, type: 2}
+      costB: 8

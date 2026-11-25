@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using DG.Tweening;
@@ -51,10 +51,13 @@ namespace GameFoundation.MetaProgression
         private readonly Dictionary<ResourceType, int> _lastStoredResources = new();
         private readonly HashSet<ResourceType> _changedResources = new();
         private int _startingHumans;
+        private int _startingDust;
         private int _startingCarts;
         private float _runStartedAt;
         private int _runDurationSeconds;
         private bool _escaping;
+        private bool _dustInFlight;
+        private GameObject returnDustShade;
         private bool _firstExpeditionEmergencyEligible, _emergencyShown, _waitForTutorialRecall;
         private FirstRunLightTutorial _returnTutorial;
         private GameFoundation.Quests.QuestDefinition _woodQuest;
@@ -71,6 +74,31 @@ namespace GameFoundation.MetaProgression
         private Color _normalButtonLabelColor = Color.white;
         private float _portalHealthNormalized = 1f;
         private WorldCombatFeedback combatFeedback;
+        private TMP_Text contractProgress;
+        private bool portalDestroyed;
+
+        private void CreateContractProgress()
+        {
+            if (buttonLabel == null || escapeButton == null || string.IsNullOrEmpty(ExpeditionContracts.ProgressText)) return;
+            var canvas = escapeButton.GetComponentInParent<Canvas>();
+            if (canvas == null) return;
+            contractProgress = Instantiate(buttonLabel, canvas.transform);
+            contractProgress.name = "Expedition contract progress";
+            contractProgress.fontSize = 22;
+            contractProgress.alignment = TextAlignmentOptions.TopLeft;
+            contractProgress.raycastTarget = false;
+            var rect = contractProgress.rectTransform;
+            rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0, 1);
+            rect.anchoredPosition = new Vector2(28, -110);
+            rect.sizeDelta = new Vector2(410, 100);
+            ExpeditionContracts.Changed += UpdateContractProgress;
+            UpdateContractProgress();
+        }
+
+        private void UpdateContractProgress()
+        {
+            if (contractProgress != null) contractProgress.text = ExpeditionContracts.ProgressText;
+        }
 
         private void Awake() { WorldCasualties.Begin();GameFoundation.Saves.SaveSlotPrefs.BeginRunCheckpoint(); }
 
@@ -95,6 +123,7 @@ namespace GameFoundation.MetaProgression
             foreach (var item in CaptureResources())
                 _startingResources[item.Key] = item.Value;
             _startingHumans = GetTotalHumans();
+            _startingDust = WeaponRingDiagram.Dust;
             _startingCarts = GetTotalCarts();
             if (GlobalResourceManager.Instance != null)
                 foreach (var item in GlobalResourceManager.Instance.GetAllResourcesData())
@@ -115,7 +144,8 @@ namespace GameFoundation.MetaProgression
             if (portalTowerHealth != null) portalTowerHealth.Damaged += OnPortalDamaged;
             WorldCasualties.AllyDied += OnAllyDied;
             if (escapeButton != null) escapeButton.onClick.AddListener(OnEscapeClicked);
-            if (returnButton != null) returnButton.onClick.AddListener(ReturnToBase);
+            if (returnButton != null) { returnButton.onClick.AddListener(ReturnToBase); GameFoundation.Quests.QuestTutorialArrow.Attach(returnButton, () => ResultsActive && GameFoundation.Quests.RequiredTutorialProgress.StoryActive && returnButton.IsInteractable(), pointFromLeft:true, stepId:"world.results"); }
+            CreateContractProgress();
         }
 
         private void OnDestroy()
@@ -124,6 +154,8 @@ namespace GameFoundation.MetaProgression
             WorldCasualties.AllyDied -= OnAllyDied;
             if (portalTowerHealth != null) portalTowerHealth.Damaged -= OnPortalDamaged;
             WorldCasualties.End();
+            ExpeditionContracts.Changed -= UpdateContractProgress;
+            if (contractProgress != null) Destroy(contractProgress.gameObject);
             GlobalResourceManager.OnResourceChanged -= OnRunResourceChanged;
             if (escapeButton != null) escapeButton.onClick.RemoveListener(OnEscapeClicked);
             if (returnButton != null) returnButton.onClick.RemoveListener(ReturnToBase);
@@ -189,13 +221,16 @@ namespace GameFoundation.MetaProgression
         private static string PortalPopupText(string key, string fallback) =>
             GameFoundation.Base.PortalPopupView.Tr(key, fallback);
 
-        private static int GetTotalCarts()
+        private int GetTotalCarts()
         {
             var cart = ResourceCatalog.Find("Cart");
             if (cart == null || GlobalResourceManager.Instance == null) return 0;
             int total = GlobalResourceManager.Instance.GetResourceAmount(cart);
             foreach (var porter in FindObjectsByType<Porter>())
                 if (porter.OwnsCart) total++;
+            if (GetTotalHumans() > 0)
+                foreach (var item in FindObjectsByType<ResourceItem>())
+                    if (item.IsRecoverableCart) total++;
             return total;
         }
 
@@ -266,6 +301,7 @@ namespace GameFoundation.MetaProgression
                 _waitForTutorialRecall = true;
                 _returnTutorial.CompleteEmergencyReturn();
             }
+            if (GameFoundation.Quests.RequiredTutorialProgress.StoryActive) { _waitForTutorialRecall = true; GameFoundation.Quests.TutorialInputGate.Waiting = true; if (_returnTutorial == null) _returnTutorial = UnityEngine.Object.FindAnyObjectByType<FirstRunLightTutorial>(); _returnTutorial?.BeginRequiredRecallWait(); }
             _escaping = true;
             GameFoundation.UI.GameNotifications.Post(GameFoundation.Localization.GameText.Get("Отступление: возвращаемся в портал"));
             GameAudioController.PlayUI(GameAudioCue.Portal, 0.9f, 0.98f, 1.02f, 0.2f);
@@ -311,7 +347,9 @@ namespace GameFoundation.MetaProgression
             if (_loading || _showingStatistics) return;
             foodSufficiencyHint?.HideForEscape();
             DayCycleService.Instance?.DeactivateSelectedPortal();
+            portalDestroyed = true;
             GameFoundation.UI.GameNotifications.Post(GameFoundation.Localization.GameText.Get("Портал уничтожен"), GameFoundation.UI.NotificationKind.Negative);
+            if (GameFoundation.Quests.RequiredTutorialProgress.StoryActive) { _waitForTutorialRecall = true; GameFoundation.Quests.TutorialInputGate.Waiting = true; if (_returnTutorial == null) _returnTutorial = UnityEngine.Object.FindAnyObjectByType<FirstRunLightTutorial>(); _returnTutorial?.BeginRequiredRecallWait(); }
             _escaping = true;
             StopWorldForEscape();
             if (defeatMessage != null)
@@ -354,9 +392,53 @@ namespace GameFoundation.MetaProgression
                 (before > 0 || after > 0);
         }
 
+        private IEnumerator CollectReturnDust(PortalTowerProgression tower, int amount)
+        {
+            _dustInFlight = true;
+            GameSpeedControls.SetSimulationSpeed(0);
+            returnDustShade = new GameObject("Return dust dimmer", typeof(RectTransform), typeof(Canvas), typeof(GraphicRaycaster), typeof(Image));
+            var shadeCanvas = returnDustShade.GetComponent<Canvas>();
+            shadeCanvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            shadeCanvas.sortingOrder = ResourceUI.OverlayOrder - 2;
+            returnDustShade.GetComponent<Image>().color = new Color(0, 0, 0, .72f);
+
+            var bar = FindAnyObjectByType<PortalTowerExperienceBar>();
+            var barCanvas = bar != null ? bar.GetComponent<Canvas>() : null;
+            bool addedCanvas = bar != null && barCanvas == null;
+            if (addedCanvas) barCanvas = bar.gameObject.AddComponent<Canvas>();
+            int previousOrder = barCanvas != null ? barCanvas.sortingOrder : 0;
+            bool previousOverride = barCanvas != null && barCanvas.overrideSorting;
+            if (barCanvas != null)
+            {
+                barCanvas.overrideSorting = true;
+                barCanvas.sortingOrder = ResourceUI.OverlayOrder - 1;
+            }
+            yield return new WaitForSecondsRealtime(.12f);
+            tower.CashOutEnergy();
+            var hud = System.Array.Find(FindObjectsByType<ResourceUI>(FindObjectsSortMode.None), view => view.HasDustCell);
+            if (hud != null && bar != null) yield return hud.FlyCrystalDust((RectTransform)bar.transform, amount);
+            else WeaponRingDiagram.AddDust(amount);
+            if (barCanvas != null)
+            {
+                barCanvas.overrideSorting = previousOverride;
+                barCanvas.sortingOrder = previousOrder;
+                if (addedCanvas) Destroy(barCanvas);
+            }
+            _dustInFlight = false;
+            ShowStatistics();
+        }
+
         private void ShowStatistics()
         {
+            GameFoundation.Quests.TutorialInputGate.Waiting = false;
+            _returnTutorial?.EndRequiredRecallWait();
             if (_showingStatistics) return;
+            if (_dustInFlight) return;
+            if (!portalDestroyed && PortalTowerProgression.Instance is { Energy: >= 10 } tower)
+            {
+                StartCoroutine(CollectReturnDust(tower, Mathf.FloorToInt(tower.Energy / Mathf.Max(.01f, GameFoundation.Base.EntityBalance.Ring?.energyPerDust ?? 10))));
+                return;
+            }
             SettleUnreturnedHumans();
             Warehouse.SettlePorterCarts();
             if (militaryDeployment != null) militaryDeployment.SettleEscapeLosses();
@@ -373,17 +455,23 @@ namespace GameFoundation.MetaProgression
 
             int seconds = Mathf.Max(0, Mathf.FloorToInt(Time.realtimeSinceStartup - _runStartedAt));
             _runDurationSeconds = seconds;
+            GameFoundation.Quests.RequiredTutorialProgress.ReturnRun();
             ExpeditionTasks.Settle();
+            ExpeditionContracts.Settle(!portalDestroyed);
+            if (contractProgress != null) contractProgress.gameObject.SetActive(false);
             DayResourceLedger.EndRun(seconds);
             RecordFirstExpeditionRecovery();
             DayCycleService.Instance?.CompleteProductionDay(); GameFoundation.Saves.SaveSlotPrefs.CompleteRunCheckpoint();
             if (durationLabel != null)
                 durationLabel.text = GameFoundation.Localization.GameText.Format("Длительность забега: {0}", $"{seconds / 3600:00}:{seconds / 60 % 60:00}:{seconds % 60:00}");
 
+            if (durationLabel != null && !string.IsNullOrEmpty(ExpeditionContracts.ResultText))
+                durationLabel.text += "\n" + ExpeditionContracts.ResultText;
             var endingResources=CaptureResources();
             void ContinueToStatistics(){if(statisticsPanel!=null){statisticsPanel.SetActive(true);GameFoundation.UI.PopupMotion.ShowDimmed(statisticsPanel);}StartCoroutine(RevealStatistics(endingResources));}
-            if(casualtyPopup!=null&&WorldCasualties.HasLosses)casualtyPopup.Show(WorldCasualties.Dead,WorldCasualties.Missing,ContinueToStatistics);
+            if(casualtyPopup!=null&&(WorldCasualties.HasLosses||WorldCasualties.HasPromotions))casualtyPopup.Show(WorldCasualties.Dead,WorldCasualties.Missing,ContinueToStatistics);
             else ContinueToStatistics();
+            if (returnDustShade != null) Destroy(returnDustShade);
         }
 
         private void RecordFirstExpeditionRecovery()
@@ -428,15 +516,28 @@ namespace GameFoundation.MetaProgression
                 yield return new WaitForSecondsRealtime(rowRevealDelay);
             }
 
+            var dustRow = CreateStatisticsRow(statisticsContent, statisticsScroll);
+            if (dustRow != null)
+            {
+                dustRow.SetData(PortalArsenalPopup.T("ring.dust", "Кристальная пыль"),
+                    Resources.Load<Sprite>("UI/Crystal Dust"), _startingDust, WeaponRingDiagram.Dust);
+                yield return new WaitForSecondsRealtime(rowRevealDelay);
+            }
             if (returnButton != null) returnButton.gameObject.SetActive(true);
         }
 
         private void RevealRow(Transform content, ScrollRect scroll, ResourceType resource, int before, int after)
         {
-            if (content == null || rowTemplate == null) return;
+            var row = CreateStatisticsRow(content, scroll);
+            if (row != null) row.SetData(resource, before, after);
+        }
+
+        private WorldResourceStatRow CreateStatisticsRow(Transform content, ScrollRect scroll)
+        {
+            if (content == null || rowTemplate == null) return null;
             WorldResourceStatRow row = Instantiate(rowTemplate, content);
             row.gameObject.SetActive(true);
-            row.SetData(resource, before, after);
+
             var group = row.GetComponent<CanvasGroup>();
             if (group != null)
             {
@@ -447,6 +548,7 @@ namespace GameFoundation.MetaProgression
             row.transform.DOScale(1f, 0.28f).SetEase(Ease.OutBack).SetUpdate(true).SetLink(row.gameObject);
             Canvas.ForceUpdateCanvases();
             if (scroll != null) scroll.verticalNormalizedPosition = 0f;
+            return row;
         }
 
         private void ReturnToBase()

@@ -20,6 +20,15 @@ public static class CombatTargetRegistry
     private static void Reset() { targets.Clear(); homes.Clear(); searchSequence = 0; }
 
     public static float Stagger => (searchSequence++ % 11) * (.15f / 11);
+    public static bool HasLivingEnemy()
+    {
+        foreach (var entry in targets.Values)
+            if (entry.health != null && entry.health.isActiveAndEnabled && !entry.health.IsDead &&
+                entry.gameObject != null && entry.gameObject.activeInHierarchy && entry.gameObject.CompareTag("Enemy1"))
+                return true;
+        return false;
+    }
+
     public static void CollectHealth(string tag, List<Health> result, bool includeCivilians = false)
     {
         result.Clear();
@@ -50,7 +59,7 @@ public static class CombatTargetRegistry
         return workforce == null || workforce.CanBeAttacked;
     }
 
-    public static Transform Closest(string tag, Vector2 origin, bool lowestHealth = false, Vector2? home = null, float homeRange = float.PositiveInfinity)
+    public static Transform Closest(string tag, Vector2 origin, bool lowestHealth = false, Vector2? home = null, float homeRange = float.PositiveInfinity, float maximumRange = float.PositiveInfinity)
     {
         Transform best = null;
         float bestDistance = float.PositiveInfinity, bestHealth = float.PositiveInfinity;
@@ -61,6 +70,7 @@ public static class CombatTargetRegistry
             if (home.HasValue && ((Vector2)entry.transform.position - home.Value).sqrMagnitude > homeRange * homeRange) continue;
             float health = lowestHealth && entry.health != null ? entry.health.NormalizedHealth : 1;
             float distance = ((Vector2)entry.transform.position - origin).sqrMagnitude;
+            if (distance > maximumRange * maximumRange) continue;
             if (lowestHealth && health > bestHealth) continue;
             if ((!lowestHealth || health == bestHealth) && distance >= bestDistance) continue;
             best = entry.transform; bestDistance = distance; bestHealth = health;
@@ -68,7 +78,7 @@ public static class CombatTargetRegistry
         return best;
     }
 
-    public static Transform ClosestHostileTarget(Vector2 origin, float civilianRange, bool preferWorkers = false)
+    public static Transform ClosestHostileTarget(Vector2 origin, float civilianRange, bool preferWorkers = false, float maximumRange = float.PositiveInfinity)
     {
         Transform best = null; float nearest = float.PositiveInfinity;
         bool bestIsWorker = false;
@@ -80,6 +90,7 @@ public static class CombatTargetRegistry
             bool civilian = WorldCivilianTarget.Contains(entry.gameObject);
             if (!civilian && !entry.gameObject.CompareTag("Player")) continue;
             float distance = ((Vector2)entry.transform.position - origin).sqrMagnitude;
+            if (distance > maximumRange * maximumRange) continue;
             if (civilian && distance > civilianRange * civilianRange) continue;
             if (preferWorkers && bestIsWorker && !civilian) continue;
             if ((!preferWorkers || civilian == bestIsWorker) && distance >= nearest) continue;
@@ -97,6 +108,17 @@ public static class CombatTargetRegistry
             float distance = ((Vector2)home.transform.position - origin).sqrMagnitude;
             if (distance >= nearest) continue;
             nearest = distance; best = home.transform;
+        }
+        // The expedition portal is a registered damage target, not a legacy HomeBase.
+        foreach (var entry in targets.Values)
+        {
+            if (entry.gameObject == null || !entry.gameObject.activeInHierarchy ||
+                (entry.health != null && entry.health.IsDead)) continue;
+            var portal = entry.gameObject.GetComponentInParent<PortalMeleeBoundary>();
+            if (portal == null) continue;
+            float distance = ((Vector2)portal.transform.position - origin).sqrMagnitude;
+            if (distance >= nearest) continue;
+            nearest = distance; best = portal.transform;
         }
         return best;
     }

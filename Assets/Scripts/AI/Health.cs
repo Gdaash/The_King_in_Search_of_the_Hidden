@@ -5,6 +5,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using GameFoundation.MetaProgression;
+using GameFoundation.UI;
 
 public partial class Health : MonoBehaviour
 {
@@ -51,8 +52,6 @@ public partial class Health : MonoBehaviour
     private Coroutine _flashCoroutine;
     private Transform[] combatTargets;
     private GameFoundation.Bestiary.EnemyIdentity bestiaryIdentity;
-    private readonly Dictionary<MilitaryExperience, float> _contributors = new();
-    private MilitaryExperience _lastContributor;
 
     public float Armor => (GetComponent<Combatant>()?.Armor ?? 0) +
         (GameFoundation.MetaProgression.PortalWeaponController.Instance?.DefenseFieldArmor(this) ?? 0);
@@ -150,7 +149,6 @@ public partial class Health : MonoBehaviour
         ShieldHealth = ShieldCapacity = 0;
         ResetHitEffects();
         _dead = false; _cur = MaxHealth; _lastDamageTime = Time.time;
-        _contributors.Clear(); _lastContributor = null;
         _regenCoroutine = null; _flashCoroutine = null; hitScaleActive = false;
         if (targetSprite != null) { targetSprite.color = _orig; targetSprite.transform.localScale = hitBaseScale; }
         OnHealthChanged?.Invoke(1f);
@@ -166,7 +164,7 @@ public partial class Health : MonoBehaviour
     public void TakeDamage(float amount, DamageType presentation, Transform attacker = null) =>
         TakeDamage(amount, presentation, attacker, GameFoundation.Combat.CombatHitEffects.LightningJumpChance);
 
-    internal void TakeDamage(float amount, DamageType presentation, Transform attacker, float lightningJumpChance)
+    internal void TakeDamage(float amount, DamageType presentation, Transform attacker, float lightningJumpChance, GameFoundation.MetaProgression.PortalTowerBalance.Weapon? sourceWeapon = null)
     {
         if (TowerDarkness.Blocks(attacker)) return;
         if (_dead || amount <= 0 || !isActiveAndEnabled) return;
@@ -179,7 +177,7 @@ public partial class Health : MonoBehaviour
                 GameFoundation.MetaProgression.CombatUpgradeCatalog.Stat.FirstHit);
         ApplyResolvedDamage(final, attacker, Color.red);
         if (final > 0 && (!_dead || presentation == DamageType.Electric))
-            ApplyHitEffect(presentation, presentation == DamageType.Electric ? chainDamage : final, attacker, lightningJumpChance);
+            ApplyHitEffect(presentation, presentation == DamageType.Electric ? chainDamage : final, attacker, lightningJumpChance, sourceWeapon);
     }
 
     internal void TakeChainLightningDamage(float damage, Transform attacker)
@@ -195,20 +193,26 @@ public partial class Health : MonoBehaviour
     {
         if (TowerDarkness.Blocks(attacker)) return;
         if (_dead || final <= 0 || !isActiveAndEnabled) return;
-        MilitaryExperience contributor = attacker != null ? attacker.GetComponentInParent<MilitaryExperience>() : null;
-        if (contributor != null)
-        {
-            _contributors.TryGetValue(contributor, out float dealt);
-            _contributors[contributor] = dealt + final;
-            _lastContributor = contributor;
-        }
         float shieldAbsorbed = Mathf.Min(ShieldHealth, final);
         ShieldHealth -= shieldAbsorbed;
         float previousHealth = _cur;
         _cur = Mathf.Clamp(_cur - (final - shieldAbsorbed), 0, MaxHealth);
         _lastDamageTime = Time.time;
         TriggerFlash(flashColor);
-        if (_cur < previousHealth) Damaged?.Invoke(attacker);
+        if (gameObject.scene.name == "World" && attacker != null &&
+            (attacker.CompareTag("Enemy1") || attacker.root.CompareTag("Enemy1")))
+        {
+            bool porter = _ai is Porter || TryGetComponent<Porter>(out _);
+            bool peasant = _ai is HumanUnit || TryGetComponent<HumanUnit>(out _);
+            string warning = porter ? "Носильщик атакован" : peasant ? "Крестьянин атакован" :
+                TryGetComponent<MilitaryExperience>(out _) ? "Воин атакован" : null;
+            if (warning != null) GameNotifications.Post(warning, NotificationKind.Negative);
+            if ((porter || peasant) && _cur < previousHealth) GameSpeedControls.ResetForWave();
+        }
+        if (_cur < previousHealth)
+        {
+            Damaged?.Invoke(attacker);
+        }
         SpawnText(previousHealth - _cur + shieldAbsorbed, DamageType.Physical);
         OnHealthChanged?.Invoke(NormalizedHealth);
         var rangedAI = GetComponent<EnemyAI_Ranged>();
@@ -279,6 +283,31 @@ public partial class Health : MonoBehaviour
         _flashCoroutine = null;
     }
 
+    internal void PlaySpawnPulse()
+    {
+        if (targetSprite != null && _flashCoroutine == null && isActiveAndEnabled)
+            _flashCoroutine = StartCoroutine(SpawnPulse());
+    }
+
+    private IEnumerator SpawnPulse()
+    {
+        Color original = targetSprite.color;
+        Vector3 scale = targetSprite.transform.localScale;
+        hitScaleActive = true;
+        const float duration = .3f;
+        for (float age = 0; age < duration; age += Time.deltaTime)
+        {
+            float pulse = Mathf.Sin(age / duration * Mathf.PI);
+            targetSprite.color = Color.Lerp(original, new Color(1, 0, 0, original.a), .5f * pulse);
+            targetSprite.transform.localScale = scale * (1 + .1f * pulse);
+            yield return null;
+        }
+        targetSprite.color = original;
+        targetSprite.transform.localScale = scale;
+        hitScaleActive = false;
+        _flashCoroutine = null;
+    }
+
     private bool IsAIAttacking() 
     {
         if (_ai == null) return false;
@@ -298,12 +327,16 @@ public partial class Health : MonoBehaviour
         if (_dead) return;
         _dead = true; 
         ResetHitEffects();
+        GetComponent<Porter>()?.DropCartOnDeath();
         GetComponent<GameFoundation.MetaProgression.WorldLossIdentity>()?.RecordDeath();
         if (bestiaryIdentity != null) GameFoundation.Bestiary.BestiaryService.RegisterKill(bestiaryIdentity);
-        if (CompareTag("Enemy1") && bestiaryIdentity != null && GameFoundation.MetaProgression.PortalTowerProgression.Instance?.UsesArsenal == true)
-            GameFoundation.MetaProgression.PortalArsenalProgress.RecordKill(bestiaryIdentity.Id);
+        if (CompareTag("Enemy1") && bestiaryIdentity != null)
+        {
+            if (gameObject.scene.name == "World") GameFoundation.MetaProgression.ExpeditionContracts.Record("kill", bestiaryIdentity.Id);
+            if (GameFoundation.MetaProgression.PortalTowerProgression.Instance?.UsesArsenal == true)
+                GameFoundation.MetaProgression.PortalArsenalProgress.RecordKill(bestiaryIdentity.Id);
+        }
         if (CompareTag("Enemy1")) GameFoundation.MetaProgression.PortalTowerProgression.Instance?.AwardEnemyExperience(transform.position);
-        AwardMilitaryExperience();
         if (_regenCoroutine != null) StopCoroutine(_regenCoroutine);
         if (_flashCoroutine != null) StopCoroutine(_flashCoroutine);
         EnemyMovement movement = GetComponent<EnemyMovement>();
@@ -314,18 +347,6 @@ public partial class Health : MonoBehaviour
         if (ranged != null) ranged.enabled = false;
         foreach (Collider2D collider in GetComponentsInChildren<Collider2D>()) collider.enabled = false;
         StartCoroutine(DeathRoutine());
-    }
-
-    private void AwardMilitaryExperience()
-    {
-        foreach (MilitaryExperience contributor in _contributors.Keys.ToArray())
-        {
-            if (contributor == null) continue;
-            if (contributor == _lastContributor) contributor.AwardKill();
-            else contributor.AwardAssist();
-        }
-        _contributors.Clear();
-        _lastContributor = null;
     }
 
     private IEnumerator DeathRoutine()

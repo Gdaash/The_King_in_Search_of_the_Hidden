@@ -20,6 +20,17 @@ public sealed class JournalHudLayout : MonoBehaviour
     public void Toggle() => expanded = !expanded;
     public void SetExpanded(bool value) => expanded = value;
 
+    internal bool InsertQuestAfter(QuestPanel previous, QuestPanel quest)
+    {
+        if (quests == null) return false;
+        int index = System.Array.IndexOf(quests, previous);
+        if (index < 0) return false;
+        var stack = new System.Collections.Generic.List<QuestPanel>(quests);
+        stack.Insert(index + 1, quest);
+        quests = stack.ToArray();
+        return true;
+    }
+
     private void LateUpdate()
     {
         if (!log || quests == null) return;

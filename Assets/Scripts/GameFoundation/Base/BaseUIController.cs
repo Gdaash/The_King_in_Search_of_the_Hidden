@@ -1,5 +1,6 @@
 using GameFoundation.Localization;
 using GameFoundation.MetaProgression;
+using GameFoundation.Saves;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
@@ -58,15 +59,32 @@ namespace GameFoundation.Base
         {
             if (statusText != null) statusText.gameObject.SetActive(false);
             Bind(portalButton, OpenMap);
+            GameFoundation.Quests.QuestTutorialArrow.Attach(portalButton, () =>
+                !GameFoundation.UI.PopupMotion.AnyOpen && DayCycleService.Instance?.EnteredToday == false &&
+                !ResidentRecovery.Pending && !ResidentRecovery.NeedsHelp(GlobalResourceManager.Instance) &&
+                (GameFoundation.Quests.RequiredTutorialProgress.MilitarySortie || GameFoundation.Quests.RequiredTutorialProgress.TowerSortie || GameFoundation.Quests.RequiredTutorialProgress.RingNeedsOre ||
+                 GameFoundation.Quests.StartingExpeditionQuests.Active("first_expedition_supplies") ||
+                 GameFoundation.Quests.StartingExpeditionQuests.Active("smithy_materials") ||
+                 (GameFoundation.Quests.StartingExpeditionQuests.Active("first_reconnaissance") && (Reconnaissance.Level > 0 || !Reconnaissance.CanBuildOrUpgrade)) ||
+                 GameFoundation.Quests.RequiredTutorialProgress.CraftPractice), pointFromLeft: true);
             Bind(laboratoryButton, OpenLaboratory);
+            GameFoundation.Quests.QuestTutorialArrow.Attach(laboratoryButton, () => GameFoundation.Quests.RequiredTutorialProgress.LabPractice &&
+                BuildingUpgradeService.IsBuilt("laboratory") && !GameFoundation.UI.PopupMotion.AnyOpen, pointFromLeft:true, stepId:"laboratory");
+            GameFoundation.Quests.QuestTutorialArrow.Attach(closeLaboratoryButton, () => GameFoundation.Quests.RequiredTutorialProgress.LabPractice, pointFromLeft:true);
             Bind(nextDayButton, NextDay);
             Bind(confirmDayButton, ConfirmNextDay);
+            GameFoundation.Quests.QuestTutorialArrow.Attach(nextDayButton,
+                () => (FirstHousingNightPending || GameFoundation.Quests.RequiredTutorialProgress.StoryActive && DayCycleService.Instance?.EnteredToday == true) && !GameFoundation.UI.PopupMotion.AnyOpen && nextDayButton.IsInteractable());
+            GameFoundation.Quests.QuestTutorialArrow.Attach(confirmDayButton,
+                () => (FirstHousingNightPending || GameFoundation.Quests.RequiredTutorialProgress.StoryActive && DayCycleService.Instance?.EnteredToday == true) && confirmDayButton.IsInteractable(), pointFromLeft: true);
             Bind(cancelDayButton, CancelNextDay);
             Bind(closeDayButton, CancelNextDay);
             Bind(warehouseButton, OpenWarehouse);
             Bind(housingButton, OpenHousing);
             Bind(refugeesButton, OpenRefugees);
             Bind(blacksmithButton, OpenBlacksmith);
+            GameFoundation.Quests.QuestTutorialArrow.Attach(blacksmithButton, () => GameFoundation.Quests.RequiredTutorialProgress.CraftPractice && !GameFoundation.UI.PopupMotion.AnyOpen, pointFromLeft:true);
+            GameFoundation.Quests.QuestTutorialArrow.Attach(closeBlacksmithButton, () => GameFoundation.Quests.RequiredTutorialProgress.Done("crafted") && GameFoundation.Quests.StartingExpeditionQuests.Active("build_blacksmith"), pointFromLeft:true);
             Bind(libraryButton, OpenMagicLibrary);
             if (settingsButton != null && settingsButton.GetComponent<GameFoundation.Settings.GameMenuLauncher>() == null)
                 Bind(settingsButton, OpenSettings);
@@ -106,6 +124,9 @@ namespace GameFoundation.Base
         }
         private void Start()
         {
+            CraftProduction.CompleteLegacyCraftOrders();
+            CraftProduction.RecoverPendingCrafts();
+            GameFoundation.UI.BaseResourceFeedback.RecoverDeliveries();
             DayResourceLedger.EnterShelter();
             if (warehouse != null)
             {
@@ -275,11 +296,12 @@ namespace GameFoundation.Base
             Show(warehouse, true);
             engineeringBureau?.Refresh();
         }
-        public void OpenHousing() { HousingDistrictView.Install(housing); Show(housing, true); }
+        public void OpenHousing() { if (GameFoundation.Quests.RequiredTutorialProgress.Claimed("smithy_materials")) GameFoundation.Quests.RequiredTutorialLessons.Queue("food"); HousingDistrictView.Install(housing); Show(housing, true); }
         public void OpenRefugees() => Show(refugees, true);
         public void OpenBlacksmith() => Show(blacksmith, true);
         public void OpenMagicLibrary()
         {
+            if (!GameFoundation.Quests.StartingExpeditionQuests.TowerAvailable) return;
             if (!PortalArsenalPopup.IsOpen && !TryOpenArsenal()) Show(magicLibrary, true);
         }
         internal void OpenArsenalFromPortal(PortalPopupView portal)
@@ -294,6 +316,7 @@ namespace GameFoundation.Base
         }
         private bool TryOpenArsenal(System.Action onClose = null)
         {
+            if (!GameFoundation.Quests.StartingExpeditionQuests.TowerAvailable) return false;
             var balance = Resources.Load<PortalTowerBalance>("World/PortalTowerBalance");
             if (balance != null && balance.useSelectableArsenal && balance.useEnergyLoadout && balance.arsenalPopupPrefab != null)
             {
@@ -303,7 +326,7 @@ namespace GameFoundation.Base
             return false;
         }
         public void CloseMap() => Show(globalMap, false);
-        public void CloseLaboratory() => Show(laboratory, false);
+        public void CloseLaboratory() { GameFoundation.Quests.RequiredTutorialProgress.Record("laboratory"); Show(laboratory, false); }
         public void CloseSettings() => Show(settings, false);
         public void CloseWarehouse() => Show(warehouse, false);
         public void CloseHousing() => Show(housing, false);
@@ -312,6 +335,10 @@ namespace GameFoundation.Base
         public void CloseMagicLibrary() { baseArsenal?.Close(); Show(magicLibrary, false); }
         private void OnDestroy() { if (baseArsenal != null) Destroy(baseArsenal.gameObject); }
         public void NextDay() { if (PortalCloudTransition.IsLoading || !NextDayReady || DayCycleService.Instance == null) return; RefreshForecasts(); Show(nextDayConfirmation, true); }
+        private static bool FirstHousingNightPending => !PlaytestSettings.TutorialsAndQuestsDisabled &&
+            BuildingUpgradeService.IsBuilt("housing") && DayCycleService.Instance is { } day &&
+            day.Day <= SaveSlotPrefs.GetInt("foundation.building.housing.builtDay", 1) &&
+            SaveSlotPrefs.GetInt("foundation.quest.smithy_materials.accepted") == 0;
         public void CancelNextDay() { if (!ForestForagingService.IsPending) Show(nextDayConfirmation, false); }
         public void ConfirmNextDay()
         {

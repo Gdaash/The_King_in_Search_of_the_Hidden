@@ -19,16 +19,19 @@ namespace GameFoundation.Base
         private readonly List<(RectTransform row, Image icon, TMP_Text name, TMP_Text count)> troopRows = new();
         private readonly TMP_Text partyTitle, troopTitle;
         private readonly ScrollRect troopScroll;
-        private readonly ScrollRect resourceScroll;
-        private readonly PortalPopupView.ResourceRow[] resourceRows;
         private const float TroopViewportHeight = 300f;
         private const float PartyRowHeight = 50f;
         private readonly Button configureLoadout;
         private readonly TMP_Text configureLabel;
+        private PortalWeaponSlots previewSlots;
+        private readonly GameObject troopRestriction, weaponRestriction;
+        private readonly TMP_Text troopRestrictionLabel, weaponRestrictionLabel;
+        private readonly PortalPopupView view;
         private const string MagicTowerId = "magic_library";
 
         public PortalExpeditionPanel(PortalPopupView view)
         {
+            this.view = view;
             var detail = (RectTransform)view.title.transform.parent;
             var window = (RectTransform)detail.parent;
             float detailScale = ColumnWidth / detail.rect.width;
@@ -82,25 +85,36 @@ namespace GameFoundation.Base
             view.title.alignment=TextAnchor.MiddleLeft;
             Place(view.title.rectTransform, ColumnWidth - 48, 36, 0, 248);
             view.description.alignment = TextAnchor.UpperLeft;
-            Place(view.description.rectTransform, ColumnWidth - 48, 104, 0, ColumnContentTop - 52);
+            Place(view.description.rectTransform, ColumnWidth - 48, 116, 0, ColumnContentTop - 58);
             if (detail.Find("Danger Label")?.GetComponent<Text>() is Text dangerLabel)
             {
                 dangerLabel.fontSize = view.resourceRows[0].abundance.fontSize;
-                Place(dangerLabel.rectTransform, 140, 44, -148, 81);
+                Place(dangerLabel.rectTransform, 140, 44, -148, 69);
             }
             ConfigureDanger(view, detail);
             if (detail.Find("Resources Caption") is RectTransform resourceHeading)
-                Place(resourceHeading, ColumnWidth - 48, 32, 0, 31);
-            resourceRows = view.resourceRows;
-            resourceScroll = CreateVerticalScroll(detail, "Location resources", ColumnWidth - 48, 250, -125);
+                Place(resourceHeading, ColumnWidth - 48, 32, 0, 19);
+            const float resourceGap = 12f;
+            const float resourceWidth = (ColumnWidth - 48f - resourceGap) / 2f;
+            const int rowsPerColumn = 5;
+            var resources = Rect("Location resources", detail, ColumnWidth - 48, 250, 0, -137);
+            view.EnsureResourceRows(10);
             for (int i = 0; i < view.resourceRows.Length; i++)
             {
-                var resourceRect = (RectTransform)view.resourceRows[i].root.transform;
-                resourceRect.SetParent(resourceScroll.content, false);
-                Place(resourceRect, ColumnWidth - 48, 50, 0, -25 - i * 50);
-                resourceRect.anchorMin = resourceRect.anchorMax = new Vector2(.5f, 1);
-                if (view.resourceRows[i].root.TryGetComponent<Image>(out var rowImage))
-                    rowImage.color = i % 2 == 0 ? new Color(.17f, .14f, .195f) : new Color(.135f, .11f, .16f);
+                var row = view.resourceRows[i];
+                var resourceRect = (RectTransform)row.root.transform;
+                resourceRect.SetParent(resources, false);
+                int column = i / rowsPerColumn;
+                int rowIndex = i % rowsPerColumn;
+                Place(resourceRect, resourceWidth, 50, (column - .5f) * (resourceWidth + resourceGap), 100 - rowIndex * 50);
+                Place(row.icon.rectTransform, 48, 48, -resourceWidth * .5f + 32, 0);
+                Place(row.abundance.rectTransform, resourceWidth - 68, 46, 27, 0);
+                row.abundance.alignment = TextAnchor.MiddleLeft;
+                row.abundance.resizeTextForBestFit = false;
+                row.abundance.fontSize = 22;
+                row.abundance.horizontalOverflow = HorizontalWrapMode.Wrap;
+                if (row.root.TryGetComponent<Image>(out var rowImage))
+                    rowImage.color = (rowIndex + column) % 2 == 0 ? new Color(.17f, .14f, .195f) : new Color(.135f, .11f, .16f);
             }
             var panel = Rect("Expedition", window, rightWidth, detail.rect.height, right, detail.anchoredPosition.y);
             PanelBackground(panel);
@@ -136,6 +150,7 @@ namespace GameFoundation.Base
             if (balance != null && balance.useEnergyLoadout && balance.weaponSlotsPrefab != null)
             {
                 var slots = Object.Instantiate(balance.weaponSlotsPrefab, window).GetComponent<PortalWeaponSlots>();
+                previewSlots = slots;
                 slots.Bind(balance, PortalWeaponSlots.Context.Preview);
                 var slotsRect = (RectTransform)slots.transform;
                 Place(slotsRect, slotsRect.rect.width, slotsRect.rect.height, -290, footerY + 18);
@@ -159,17 +174,33 @@ namespace GameFoundation.Base
             var travel = (RectTransform)view.travelButton.transform;
             travel.SetParent(window, false);
             Place(travel, 350, 60, travelX, footerY - 31);
+            troopRestriction = Restriction(panel, "Troops restricted", ColumnWidth - 48, 310, 0, -105, out troopRestrictionLabel);
+            weaponRestriction = Restriction(window, "Weapons restricted", 600, 174, -290, footerY + 8, out weaponRestrictionLabel);
             window.GetComponent<GameFoundation.UI.CanvasWindowFit>()?.Fit();
         }
 
         public void Refresh()
         {
-            int visibleResources = resourceRows.Count(row => row.root.activeSelf);
-            resourceScroll.content.sizeDelta = new Vector2(0, visibleResources * 50);
+            bool noWeapons = ExpeditionLocationRules.NoCrystals(view.Selected?.LocationId);
+            bool noTroops = ExpeditionLocationRules.NoTroops(view.Selected?.LocationId);
+            bool weaponsVisible = FirstRunLightTutorial.WeaponSelectionIntroduced;
+            weaponRestriction.SetActive(noWeapons && weaponsVisible);
+            troopRestrictionLabel.text = weaponRestrictionLabel.text = ExpeditionLocationRules.BlockedLabel;
+            if (previewSlots != null)
+            {
+                previewSlots.gameObject.SetActive(weaponsVisible);
+                var group = previewSlots.GetComponent<CanvasGroup>();
+                if (group == null) group = previewSlots.gameObject.AddComponent<CanvasGroup>();
+                group.interactable = group.blocksRaycasts = !noWeapons;
+            }
+            if (configureLoadout != null) configureLoadout.gameObject.SetActive(weaponsVisible);
+            foreach (var rect in new[] { (RectTransform)view.travelButton.transform, (RectTransform)view.status.transform })
+                rect.anchoredPosition = new Vector2(weaponsVisible && configureLoadout != null ? 290 : 0, rect.anchoredPosition.y);
             partyTitle.text = PortalPopupView.Tr("expedition.roster_heading", "Состав отряда").ToUpperInvariant();
             if (configureLoadout != null)
             {
-                configureLoadout.interactable = BuildingUpgradeService.IsBuilt(MagicTowerId);
+                configureLoadout.interactable = !noWeapons && BuildingUpgradeService.IsBuilt(MagicTowerId) &&
+                    GameFoundation.Quests.StartingExpeditionQuests.TowerAvailable;
                 configureLabel.text = PortalPopupView.Tr("expedition.configure_loadout", "Настроить");
             }
             foreach (var entry in party)
@@ -181,6 +212,7 @@ namespace GameFoundation.Base
                 entry.count.text = value.ToString();
             }
             RefreshTroops();
+            troopRestriction.SetActive(noTroops && troopTypes.Count > 0);
         }
 
         private void RefreshTroops()
@@ -299,7 +331,7 @@ namespace GameFoundation.Base
             view.dangerSkulls = new Image[10];
             for (int i = 0; i < 10; i++)
             {
-                var rect = Rect("Danger skull " + (i + 1), detail, 0, 0, -50 + i * 28, 81);
+                var rect = Rect("Danger skull " + (i + 1), detail, 0, 0, -50 + i * 28, 69);
                 var image = rect.gameObject.AddComponent<Image>();
                 image.raycastTarget = false;
                 ResourceIconSizing.Apply(image, active);
@@ -347,6 +379,19 @@ namespace GameFoundation.Base
             label.color = new Color(.94f, .88f, .73f);
             label.raycastTarget = false;
             return label;
+        }
+
+        private static GameObject Restriction(RectTransform parent, string name, float w, float h, float x, float y, out TMP_Text label)
+        {
+            var rect = Rect(name, parent, w, h, x, y);
+            var dim = rect.gameObject.AddComponent<Image>();
+            dim.sprite = Resources.Load<GameFoundation.UI.ButtonVisualTheme>("UI/ButtonVisualTheme")?.popupPanelSprite;
+            dim.type = Image.Type.Sliced;
+            dim.color = new Color(.82f, .80f, .87f, .97f);
+            dim.raycastTarget = true;
+            label = Label(rect, "Restriction", w - 32, h - 24, 0, 0, 24);
+            rect.gameObject.SetActive(false);
+            return rect.gameObject;
         }
 
         private static RectTransform Rect(string name, Transform parent, float w, float h, float x, float y)

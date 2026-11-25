@@ -33,6 +33,7 @@ namespace GameFoundation.MetaProgression
         {
             firstRun = DayCycleService.IsFirstPortalRun;
             if (!firstRun || escapeButton == null) return;
+            GameFoundation.Quests.QuestTutorialArrow.Attach(escapeButton, () => !FirstRunLightTutorial.BlocksInput && escapeButton.IsInteractable(), pointFromLeft: true);
             var rect = (RectTransform)escapeButton.transform;
             homePosition = rect.anchoredPosition;
             homeScale = rect.localScale;
@@ -69,6 +70,7 @@ namespace GameFoundation.MetaProgression
                 (resources == null || !suppliesQuest.HasRequiredStock(resources.GetResourceAmount))) return;
             // Resource and quest events can arrive synchronously during the same delivery.
             released = true;
+            GameSpeedControls.SetSimulationSpeed(1f);
             if (!alarm.ReleaseFirstRunWave()) released = false;
         }
 

@@ -24,9 +24,25 @@ namespace GameFoundation.MetaProgression
         public static bool AllowsLightActivation => active != null && active.step == Step.Activate;
         public static bool AllowsMilitaryToggle { get; private set; }
         private static FirstRunLightTutorial active;
-        enum Step { Inactive, Activate, Scout, Opening, Drag, Workers, Supplies, EmergencyReturn, Complete, Mining, Carriers, Delivery, LegacyCrystalIntro, FoodWarning, Activating, Military, MilitaryIntro, EnergyCrystalIntro, WeaponIntro, WeaponOn, WeaponReady, AlarmIntro, IncomingWave, AlarmSettling, FirstHarvest, EnergyDepleted, SecondBeam, SecondBeamLost }
+        enum Step { Inactive, Activate, Scout, Opening, Drag, Workers, Supplies, EmergencyReturn, Complete, Mining, Carriers, Delivery, LegacyCrystalIntro, FoodWarning, Activating, Military, MilitaryIntro, EnergyCrystalIntro, WeaponIntro, WeaponOn, WeaponReady, AlarmIntro, IncomingWave, AlarmSettling, FirstHarvest, EnergyDepleted, SecondBeam, SecondBeamLost, SilkIntro, SilkDarkness, CrystalChoice, RecallWaiting }
         private Step step;
         private string instructionSource, instructionScheme;
+        private SpriteRenderer beamGuide;
+        private SpiderForest silkForest;
+        private const string SilkLessonKey = "foundation.tutorial.silk_darkness.completed";
+
+        internal void QueueSilkLesson(SpiderForest forest)
+        {
+            if (!PlaytestSettings.TutorialsAndQuestsDisabled && SaveSlotPrefs.GetInt(SilkLessonKey) == 0 && silkForest == null)
+                silkForest = forest;
+        }
+        private RectTransform speechBubble;
+        private float speechWidth;
+        private float speechLeft;
+        private Canvas crystalLessonCanvas;
+        private bool createdCrystalCanvas, previousCrystalSorting;
+        private int previousCrystalOrder;
+        internal static bool WeaponSelectionIntroduced => SaveSlotPrefs.GetInt("foundation.tutorial.weapon_selection.introduced") != 0 || WeaponTutorialComplete;
         public static bool WaitsForLightExplanation => active != null &&
             (active.step == Step.Activate || active.step == Step.Activating || active.step == Step.Scout);
         private Vector2 firstHex;
@@ -77,7 +93,12 @@ namespace GameFoundation.MetaProgression
             hold.Configure(() => step is Step.Scout or Step.Workers or Step.Carriers or Step.Supplies or
                 Step.LegacyCrystalIntro or Step.EnergyCrystalIntro or Step.WeaponIntro or Step.WeaponReady or
                 Step.FoodWarning or Step.MilitaryIntro or Step.AlarmIntro or Step.IncomingWave or Step.EnergyDepleted or
-                Step.SecondBeam or Step.SecondBeamLost, OnNext);
+                Step.SecondBeam or Step.SecondBeamLost or Step.SilkIntro or Step.CrystalChoice, OnNext);
+            speechBubble = (RectTransform)instruction.transform.parent;
+            speechWidth = speechBubble.rect.width;
+            speechLeft = speechBubble.anchoredPosition.x - speechWidth * speechBubble.pivot.x;
+            QuestTutorialArrow.Attach(nextButton, () => step != Step.SecondBeam && nextButton.IsInteractable(), pointFromLeft: true);
+            TutorialInputGate.Bind(nextButton, () => window.activeInHierarchy && nextButton.gameObject.activeInHierarchy, "world.explanation", 1000);
         }
         private void OnEnable()
         {
@@ -101,7 +122,8 @@ namespace GameFoundation.MetaProgression
             if (step == Step.LegacyCrystalIntro) yield break;
             while (PortalTowerProgression.IsChoosingUpgrade) yield return null;
             if (PlaytestSettings.TutorialsAndQuestsDisabled) yield break;
-            if (!DayCycleService.IsFirstPortalRun || SaveSlotPrefs.GetInt(CompletedKey,0)!=0) yield break;
+            if (SaveSlotPrefs.GetInt(CompletedKey,0)!=0) { if (!RequiredTutorialProgress.Done("camera")) ShowCameraHint(); yield break; }
+            if (!DayCycleService.IsFirstPortalRun) yield break;
             LockInput();
             previousAutoRepeat=lights.AutoRepeat;autoRepeatOverridden=true;lights.SetAutoRepeat(true);
             step=Step.Activate;
@@ -132,8 +154,9 @@ namespace GameFoundation.MetaProgression
 
         private void OnWaveChanged()
         {
+            if (!ExpeditionLocationRules.CrystalsAllowed) return;
             if (alarm.WaveNumber == 1 && alarm.CurrentWaveStage == AlarmSystem.WaveStage.Attacking &&
-                !PlaytestSettings.TutorialsAndQuestsDisabled && !DayCycleService.IsFirstPortalRun && !energyTower.WeaponsAvailable)
+                !PlaytestSettings.TutorialsAndQuestsDisabled && RequiredTutorialProgress.MilitaryReturned && !energyTower.WeaponsAvailable)
                 weaponLessonPending = true;
         }
 
@@ -163,6 +186,8 @@ namespace GameFoundation.MetaProgression
 
         private void LateUpdate()
         {
+            UpdateBeamGuide();
+            if (UpdateSilkLesson()) return;
             if (window.activeInHierarchy && instructionSource != null &&
                 instructionScheme != GameFoundation.InputSupport.ControllerGlyphs.Scheme)
                 RefreshInstruction();
@@ -345,17 +370,61 @@ namespace GameFoundation.MetaProgression
             GameSpeedControls.SetSimulationSpeed(0);
         }
         private void ResumeTime(){if(!paused)return;paused=false;GameSpeedControls.SetSimulationSpeed(previousSpeed);}
-        private void Show(string text)
+        private void UpdateBeamGuide()
+        {
+            var frame = window.activeInHierarchy && !QuestTutorialArrow.TooltipShowing ?
+                (step == Step.SilkDarkness && silkForest != null ? lights.TutorialFrameNear(silkForest.transform.position) :
+                lights.TutorialFrame(step is Step.Drag or Step.Military ? 0 : step == Step.SecondBeam ? 1 : -1)) : null;
+            if (frame == null || !frame.enabled)
+            {
+                if (beamGuide != null) beamGuide.enabled = false;
+                return;
+            }
+            if (beamGuide == null)
+            {
+                var sprite = Resources.Load<Sprite>("UI/Tutorial Arrow");
+                if (sprite == null) return;
+                beamGuide = new GameObject("Tutorial arrow – light frame", typeof(SpriteRenderer)).GetComponent<SpriteRenderer>();
+                beamGuide.transform.SetParent(transform, false);
+                beamGuide.sprite = sprite;
+                beamGuide.sortingLayerName = "OverLight";
+                beamGuide.sortingOrder = 30000;
+            }
+            beamGuide.enabled = true;
+            var bounds = frame.bounds;
+            var guideTransform = beamGuide.transform;
+            guideTransform.rotation = Quaternion.Euler(0, 0, 90);
+            guideTransform.localScale = Vector3.one;
+            float length = .55f;
+            var scale = guideTransform.lossyScale;
+            guideTransform.localScale = Vector3.one * (length / (beamGuide.sprite.bounds.size.y * Mathf.Abs(scale.y)));
+            float frameLeft = bounds.center.x - Mathf.Min(bounds.extents.x, .55f);
+            guideTransform.position = new Vector3(frameLeft - length * .5f - .08f + .04f * Mathf.Sin(Time.unscaledTime * 3),
+                bounds.center.y, bounds.center.z);
+        }
+
+        internal void BeginRequiredRecallWait() { step = Step.RecallWaiting; ShowWaiting(); }
+        internal void EndRequiredRecallWait() { if (step == Step.RecallWaiting) { step = Step.Complete; window.SetActive(false); } }
+        private void ShowWaiting() => Show(TutorialText("world.tutorial.wait", "Подождём."), compact: true);
+        private void Show(string text, bool compact = false)
         {
             continueHint.SetActive(false);nextButton.gameObject.SetActive(false);
             instructionSource = text;
             RefreshInstruction();
             window.SetActive(true);
+            speechBubble.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal,
+                compact ? Mathf.Min(speechWidth, Mathf.Max(200, instruction.preferredWidth + 48)) : speechWidth);
+            var bubblePosition = speechBubble.anchoredPosition;
+            bubblePosition.x = speechLeft + speechBubble.rect.width * speechBubble.pivot.x;
+            speechBubble.anchoredPosition = bubblePosition;
+            LayoutRebuilder.ForceRebuildLayoutImmediate(speechBubble);
         }
         private void RefreshInstruction()
         {
             instructionScheme = GameFoundation.InputSupport.ControllerGlyphs.Scheme;
             string displayed = GameText.Get(instructionSource);
+            displayed = displayed.Replace("<sprite name=\"AlarmGray\">", "<size=200%><sprite name=\"AlarmGray\"></size>")
+                .Replace("<sprite name=\"AlarmRed\">", "<size=200%><sprite name=\"AlarmRed\"></size>");
             if (GameFoundation.InputSupport.ControllerInput.Active)
                 displayed = System.Text.RegularExpressions.Regex.Replace(displayed, "<size=64><sprite=0></size>", step == Step.Military ? "{control:Context}" : step == Step.Drag ? "{control:Drag}" : "{control:Confirm}");
             GameFoundation.UI.InlineKeycaps.SetText(instruction, displayed);
@@ -363,10 +432,8 @@ namespace GameFoundation.MetaProgression
         private void ShowNext()
         {
             continueHint.SetActive(false);
-            bool closes = step is Step.FoodWarning or Step.LegacyCrystalIntro or Step.EnergyCrystalIntro or Step.WeaponReady or
-                Step.EnergyDepleted or Step.SecondBeam or Step.SecondBeamLost;
             var label = nextButton.GetComponentInChildren<TMP_Text>(true);
-            label.text=GameText.Get(closes ? "Закрыть" : "Далее");
+            label.text=GameText.Get("Дальше");
             var theme = Resources.Load<GameFoundation.UI.ButtonVisualTheme>("UI/ButtonVisualTheme");
             if (theme != null) label.color = theme.neutralLabelColor;
             nextButton.gameObject.SetActive(true);
@@ -376,7 +443,7 @@ namespace GameFoundation.MetaProgression
             QueueSecondBeamLesson();
             if(step!=Step.Activate)return;
             step=Step.Activating;
-            window.SetActive(false);
+            ShowWaiting();
             StartCoroutine(ExplainActivatedLight());
         }
         private System.Collections.IEnumerator ExplainActivatedLight()
@@ -457,6 +524,7 @@ namespace GameFoundation.MetaProgression
         public static bool IsAllowedDragTarget(Vector2 position)
         {
             if(!AllowsLightDrag||active==null)return true;
+            if (active.step == Step.SilkDarkness) return active.silkForest == null || (position - (Vector2)active.silkForest.transform.position).sqrMagnitude > 1;
             float closest=float.MaxValue;
             foreach(var magnet in HexMagnet.ActiveInstances)
             {
@@ -468,16 +536,90 @@ namespace GameFoundation.MetaProgression
         }
         private void OnLightMoved(Vector2 position)
         {
+            if (step == Step.SilkDarkness) return;
             if(step!=Step.Drag||!IsAllowedDragTarget(position))return;
             AllowsLightDrag=false;step=Step.Supplies;Pause();
             Show(TutorialText("world.tutorial.supplies", SuppliesInstruction));ShowNext();
         }
+        private bool UpdateSilkLesson()
+        {
+            if (silkForest == null || lights.Escaped || WorldEscapeController.ResultsActive) return false;
+            if (step == Step.SilkDarkness)
+            {
+                if (silkForest.CanRegrowInDarkness || !silkForest.IsStorageFull())
+                {
+                    SaveSlotPrefs.SetInt(SilkLessonKey, 1);
+                    SaveSlotPrefs.Save();
+                    silkForest = null;
+                    Unlock();
+                    step = Step.Complete;
+                    window.SetActive(false);
+                }
+                return true;
+            }
+            if (!silkForest.IsStorageFull() && step != Step.SilkIntro)
+            {
+                silkForest = null;
+                return false;
+            }
+            if (step == Step.SilkIntro || BlocksInput || silkForest.CanRegrowInDarkness ||
+                PortalCloudTransition.IsLoading || GameFoundation.UI.PopupMotion.AnyOpen) return false;
+            return TryShowPausedMessage(Step.SilkIntro, TutorialText("world.tutorial.silk_darkness",
+                "Шелковая паутина растёт только в темноте. Убери луч с этого гекса – через 10 секунд в темноте здесь снова появится паутина."));
+        }
+
+        private void RestoreCrystalLessonCanvas()
+        {
+            if (crystalLessonCanvas == null) return;
+            crystalLessonCanvas.overrideSorting = previousCrystalSorting;
+            crystalLessonCanvas.sortingOrder = previousCrystalOrder;
+            if (createdCrystalCanvas) Destroy(crystalLessonCanvas);
+            crystalLessonCanvas = null;
+        }
+
+        internal bool TryExplainUpgradeCrystal()
+        {
+            if (PlaytestSettings.TutorialsAndQuestsDisabled || BlocksInput || SaveSlotPrefs.GetInt("foundation.tutorial.crystal_choice.seen") != 0) return false;
+            LockInput();
+            step = Step.CrystalChoice;
+            crystalLessonCanvas = window.GetComponent<Canvas>();
+            createdCrystalCanvas = crystalLessonCanvas == null;
+            if (createdCrystalCanvas) crystalLessonCanvas = window.AddComponent<Canvas>();
+            previousCrystalSorting = crystalLessonCanvas.overrideSorting;
+            previousCrystalOrder = crystalLessonCanvas.sortingOrder;
+            Pause();
+            Show(TutorialText("world.tutorial.crystal_choice", "Мы добыли редкий кристалл! Выбери одно из трёх усилений оружия башни. Оно действует только в этой вылазке. Или распыли кристалл и получи кристальную пыль для постоянного улучшения оружия в магической башне."));
+            ShowNext();
+            crystalLessonCanvas.overrideSorting = true;
+            crystalLessonCanvas.sortingOrder = 32761;
+            return true;
+        }
+
         private void OnNext()
         {
+            if (step == Step.CrystalChoice)
+            {
+                RestoreCrystalLessonCanvas();
+                SaveSlotPrefs.SetInt("foundation.tutorial.crystal_choice.seen", 1);
+                SaveSlotPrefs.Save();
+                step = Step.Complete;
+                window.SetActive(false);
+                Unlock();
+                ResumeTime();
+                return;
+            }
+            if (step == Step.SilkIntro)
+            {
+                step = Step.SilkDarkness;
+                AllowsLightDrag = true;
+                ResumeTime();
+                Show(TutorialText("world.tutorial.silk_move_light", "Убери луч с гекса с паутиной."));
+                return;
+            }
             if (step == Step.AlarmIntro)
             {
                 step = Step.AlarmSettling;
-                window.SetActive(false);
+                ShowWaiting();
                 ResumeTime();
                 StartCoroutine(ShowWorkersAfterAlarm());
                 return;
@@ -505,6 +647,8 @@ namespace GameFoundation.MetaProgression
             if (step == Step.WeaponIntro)
             {
                 step = Step.WeaponOn;
+                SaveSlotPrefs.SetInt("foundation.tutorial.weapon_selection.introduced", 1);
+                SaveSlotPrefs.Save();
                 energyTower.PrepareWeaponPractice();
                 practiceSlots.HighlightPracticeSlot(1);
                 Show(TutorialText("world.tutorial.weapon_select",
@@ -537,16 +681,16 @@ namespace GameFoundation.MetaProgression
                 // The weapon picker takes ownership of the same CanvasGroup immediately.
                 Unlock(true);ResumeTime();completed?.Invoke();return;
             }
-            if(step==Step.Scout){step=Step.Opening;window.SetActive(false);ResumeTime();return;}
+            if(step==Step.Scout){step=Step.Opening;ShowWaiting();ResumeTime();return;}
             if(step==Step.Workers)
             {
-                step=Step.Mining;window.SetActive(false);ResumeTime();
+                step=Step.Mining;ShowWaiting();ResumeTime();
                 if(tutorialResources.Count>0)BeginHarvestPresentation();
                 return;
             }
             if(step==Step.Carriers)
             {
-                step=Step.Delivery;window.SetActive(false);ResumeTime();
+                step=Step.Delivery;ShowWaiting();ResumeTime();
                 return;
             }
             if(step==Step.Supplies)
@@ -576,6 +720,11 @@ namespace GameFoundation.MetaProgression
             var lr = label.rectTransform;lr.anchorMin = Vector2.zero;lr.anchorMax = Vector2.one;lr.offsetMin = new Vector2(20,8);lr.offsetMax = new Vector2(-20,-8);
             var group = root.GetComponent<CanvasGroup>();group.blocksRaycasts = false;group.interactable = false;
             float started = Time.unscaledTime;float dismissed = -1;string previousLanguage = null, previousScheme = null;
+            var camera = Camera.main;
+            Vector3 initialCameraPosition = camera != null ? camera.transform.position : Vector3.zero;
+            bool zoomLesson = RequiredTutorialProgress.Done("camera_moved"), zoomedIn = RequiredTutorialProgress.Done("camera_in"), zoomedOut = RequiredTutorialProgress.Done("camera_out");
+            TutorialInputGate.CameraLesson = true;
+            float previousZoom = camera != null ? camera.orthographicSize : 0;
             while (root != null && lights != null && !lights.Escaped)
             {
                 string language = LocalizationService.Instance?.Language;
@@ -585,18 +734,38 @@ namespace GameFoundation.MetaProgression
                     previousLanguage = language;
                     previousScheme = scheme;
                     const string key = "world.tutorial.camera_hint";string format = LocalizationService.Instance?.Get(key);
-                    GameFoundation.UI.InlineKeycaps.SetText(label, string.Format(string.IsNullOrEmpty(format) || format == key ? "Перемещать камеру: {0}" : format, "{key:W} {key:A} {key:S} {key:D}"));
-                    if (GameFoundation.InputSupport.ControllerInput.Active) label.text = GameFoundation.InputSupport.ControllerGlyphs.Format(GameFoundation.InputSupport.ControllerPrompts.Camera);
+                    GameFoundation.UI.InlineKeycaps.SetText(label, zoomLesson ? TutorialText("world.tutorial.camera_zoom", "Приблизь и отдали камеру колесом мыши.") : string.Format(string.IsNullOrEmpty(format) || format == key ? "Перемещать камеру: {0}" : format, "{key:W} {key:A} {key:S} {key:D}"));
+                    if (GameFoundation.InputSupport.ControllerInput.Active) label.text = zoomLesson ? GameFoundation.InputSupport.ControllerGlyphs.Format(GameFoundation.InputSupport.ControllerPrompts.Zoom) : GameFoundation.InputSupport.ControllerGlyphs.Format(GameFoundation.InputSupport.ControllerPrompts.Camera);
                     rect.sizeDelta = new Vector2(Mathf.Ceil(label.GetPreferredValues(label.text).x) + 48, 56);
                 }
                 bool blocked = BlocksInput || PortalTowerProgression.IsChoosingUpgrade;
-                if (!blocked && Time.unscaledTime - started > 3 && dismissed < 0 &&
-                    (Input.GetKey(KeyCode.W) || Input.GetKey(KeyCode.A) || Input.GetKey(KeyCode.S) || Input.GetKey(KeyCode.D))) dismissed = Time.unscaledTime;
+                if (!blocked && camera != null && dismissed < 0)
+                {
+                    if (!zoomLesson && Time.unscaledTime - started > 3 &&
+                        (camera.transform.position - initialCameraPosition).sqrMagnitude > .04f)
+                    {
+                        zoomLesson = true;
+                        RequiredTutorialProgress.Record("camera_moved");
+                        previousZoom = camera.orthographicSize;
+                        previousScheme = null;
+                    }
+                    else if (zoomLesson)
+                    {
+                        float zoom = camera.orthographicSize;
+                        zoomedIn |= zoom < previousZoom - .001f;
+                        zoomedOut |= zoom > previousZoom + .001f;
+                        previousZoom = zoom;
+                        if (zoomedIn) RequiredTutorialProgress.Record("camera_in");
+                        if (zoomedOut) RequiredTutorialProgress.Record("camera_out");
+                        if (zoomedIn && zoomedOut) { dismissed = Time.unscaledTime; RequiredTutorialProgress.Record("camera"); TutorialInputGate.CameraLesson = false; }
+                    }
+                }
                 float alpha = dismissed < 0 ? 1 : 1 - (Time.unscaledTime - dismissed) / .4f;
                 group.alpha = blocked ? 0 : Mathf.Clamp01(alpha);
                 if (alpha <= 0) break;
                 yield return null;
             }
+            TutorialInputGate.CameraLesson = false;
             if (root != null) Destroy(root);
         }
         private void Unlock(bool preserveGroups=false)
@@ -617,7 +786,9 @@ namespace GameFoundation.MetaProgression
         }
         private void OnDisable()
         {
+            RestoreCrystalLessonCanvas();
             if (instruction != null) instruction.OnPreRenderText -= MirrorMilitaryMouseIcon;
+            if (beamGuide != null) beamGuide.enabled = false;
             if(lights!=null){lights.LightsTurnedOn-=OnActivated;lights.LightHexOpened-=OnHexOpened;lights.LightDraggedToHex-=OnLightMoved;}
             ResourceRequester.ResourceProduced-=OnResourceProduced;
             Warehouse.ResourceDeposited-=OnResourceDeposited;

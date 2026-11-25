@@ -126,7 +126,7 @@ namespace GameFoundation.Base
             {
                 effectLabel.text = buildingId == ExpeditionTasks.Coop
                     ? Tr("base.housing.coop_effect", "Позволяет ловить кур во время вылазок.")
-                    : Tr("base.housing.tannery_effect", "Позволяет собирать шкуры кабанов во время вылазок.");
+                    : Tr("base.housing.tannery_effect", "Позволяет выделывать кожу из шкур.");
             }
             else effectLabel.text = definition != null && next != null ? Effect(definition, next) : Tr("base.upgrade.max", "Максимум");
             priceLabel.text = next != null ? Tr("base.upgrade.price", "Цена улучшения") : "";

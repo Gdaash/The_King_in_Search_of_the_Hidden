@@ -63,6 +63,20 @@ namespace GameFoundation.MetaProgression
         private readonly Dictionary<ResourceRequester, TimerController[]> productionTimers = new();
         private readonly HashSet<UnityEngine.Object> pausedAlarmSources = new();
         public int LightCount => lights.Length;
+        internal SpriteRenderer TutorialFrameNear(Vector2 position)
+        {
+            int closest = -1;
+            float distance = float.MaxValue;
+            for (int i = 0; i < lights.Length; i++)
+            {
+                if (TutorialFrame(i) == null) continue;
+                float candidate = (lights[i].position - position).sqrMagnitude;
+                if (candidate < distance) { closest = i; distance = candidate; }
+            }
+            return TutorialFrame(closest);
+        }
+        internal SpriteRenderer TutorialFrame(int index) => index >= 0 && index < lights.Length && lights[index].beam != null &&
+            lights[index].beam.MarkerVisible ? lights[index].beam.Flag?.FrameRenderer : null;
         public bool HasVisibleLight => Array.Exists(lights, assignment => assignment.beam != null && assignment.beam.MarkerVisible);
         public bool Escaped => escaped;
         public bool AutoRepeat => autoRepeat;

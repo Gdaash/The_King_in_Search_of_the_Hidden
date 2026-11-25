@@ -1,4 +1,4 @@
-﻿using UnityEngine;
+using UnityEngine;
 using System.Linq;
 using System.Collections.Generic;
 
@@ -21,11 +21,31 @@ public class Porter : MonoBehaviour, IEnemyAI
     private bool _isGoingToResource = false;
     private bool _portalReturnCompleted;
     private ResourceType assignedCart;
+    internal ResourceType RecoveredCargo { get; private set; }
+    internal bool RecoveredCart { get; private set; }
     public ResourceType CartResource => assignedCart;
     public bool OwnsCart => assignedCart != null && !_portalReturnCompleted &&
         (!TryGetComponent<Health>(out var health) || !health.IsDead);
     public void InitializeCart(ResourceType resource) { assignedCart = resource; _portalReturnCompleted = false; }
     public void ForfeitCart() { assignedCart = null; _portalReturnCompleted = true; }
+
+    internal void DropCartOnDeath()
+    {
+        if (assignedCart == null || _portalReturnCompleted) return;
+        var cart = assignedCart;
+        ForfeitCart();
+        ResourceItem.DropCart(cart, transform.position, gameObject.scene, RecoveredCargo);
+    }
+
+    internal void ReturnRecoveredCart(ResourceType cargo)
+    {
+        RecoveredCart = true;
+        RecoveredCargo = cargo;
+        if (cargo != null && carrySlotRenderer != null)
+            carrySlotRenderer.sprite = cargo.defaultCarrySprite != null ? cargo.defaultCarrySprite : cargo.resourceIcon;
+        fleeing = true;
+        TryReturnToWarehouse();
+    }
 
     public bool TryCompletePortalReturn()
     {
@@ -169,8 +189,13 @@ public class Porter : MonoBehaviour, IEnemyAI
     {
         if (GlobalResourceManager.Instance != null && _targetResourceType != null)
         {
-            if (GlobalResourceManager.Instance.TrySpendResource(_targetResourceType, 1))
+            var stock = GlobalResourceManager.Instance;
+            var cargo = ResourceCatalog.IsFoodGroup(_targetResourceType)
+                ? ResourceCatalog.FoodResources.Select(ResourceCatalog.Find).FirstOrDefault(type => stock.GetResourceAmount(type) > 0)
+                : _targetResourceType;
+            if (cargo != null && stock.TrySpendResource(cargo, 1))
             {
+                _targetResourceType = cargo;
                 _hasResourceInHands = true;
                 _isGoingToWarehouse = false;
                 if (carrySlotRenderer != null && _targetResourceType.defaultCarrySprite != null)
@@ -210,7 +235,7 @@ public class Porter : MonoBehaviour, IEnemyAI
         // Если носильщик пришёл С РЕСУРСОМ — сдаём его в хранилище
         if (_hasResourceInHands && _targetResourceType != null)
         {
-            Warehouse.Instance.DepositResource(_targetResourceType);
+            Warehouse.Instance.DepositResource(_targetResourceType, _carriedResourceItem);
             if (_carriedResourceItem != null) Destroy(_carriedResourceItem.gameObject);
             ClearHands();
         }

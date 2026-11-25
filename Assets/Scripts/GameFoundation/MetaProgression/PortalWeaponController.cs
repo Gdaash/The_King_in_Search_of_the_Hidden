@@ -13,6 +13,10 @@ namespace GameFoundation.MetaProgression
         public GameObject beamPrefab;
         public Sprite lightningSprite;
         private ArcherTower tower;
+        private PortalWeaponRangePreview rangePreview;
+        public float ActiveWeaponRange => tower != null && progression != null &&
+            progression.ActiveWeapon != PortalTowerBalance.Weapon.None
+                ? Range(progression.ActiveWeapon) : 0;
         private FlashlightController beam;
         private Light2D spot;
         private Vector3 spotScale;
@@ -41,6 +45,7 @@ namespace GameFoundation.MetaProgression
             if (beam != null) beam.transform.root.gameObject.SetActive(false);
             foreach (var effect in effects) if (effect != null) Destroy(effect);
             effects.Clear(); lightTrails.Clear();
+            rangePreview?.SelectionChanged();
             // Already launched projectiles finish their flight; no new old-weapon shots spawn.
         }
         private void Awake() { Instance=this; }
@@ -48,11 +53,20 @@ namespace GameFoundation.MetaProgression
         {
             foreach(var t in FindObjectsByType<ArcherTower>(FindObjectsSortMode.None))
                 if(t.GetStats()!=null && t.GetStats().IsPortalTower){tower=t;break;}
+            if (tower != null && progression != null && progression.UsesEnergyLoadout)
+                WeaponRingDiagram.RefreshSavedBonuses(progression.Balance, tower);
             effectMaterial=new Material(Shader.Find("Sprites/Default"));
+            if (tower != null && progression != null)
+            {
+                rangePreview = gameObject.AddComponent<PortalWeaponRangePreview>();
+                rangePreview.Initialize(tower, this, effectMaterial);
+            }
         }
         private PortalTowerBalance.WeaponDefinition Def(PortalTowerBalance.Weapon w) => progression.Balance.FindWeapon(w);
         private float Range(PortalTowerBalance.Weapon w) => progression.WeaponRange(w, tower.GetStats()?.bonusAttackRange ?? 0);
-        private float Radius(PortalTowerBalance.Weapon w) => Def(w).radius*progression.Multiplier(w,PortalTowerBalance.Effect.Area);
+        private float Radius(PortalTowerBalance.Weapon w) => w == PortalTowerBalance.Weapon.Rings
+            ? progression.ScaledRingStat(w, "ringWidth", Def(w).radius * 2, PortalTowerBalance.Effect.Area, CombatUpgradeCatalog.Stat.Area) / 2
+            : progression.ScaledRingStat(w, "radius", Def(w).radius, PortalTowerBalance.Effect.Area, CombatUpgradeCatalog.Stat.Area);
         private float Damage(PortalTowerBalance.Weapon w) => progression.WeaponDamage(w, tower.GetStats()?.UnifiedBonusDamage ?? 0);
         private float Cooldown(PortalTowerBalance.Weapon w) => progression.AttackInterval(w,tower.GetStats()?.bonusAttackSpeed??0);
         private Transform Source => tower.GetComponent<TowerVisuals>()?.ShootPoint ?? tower.transform;
@@ -71,7 +85,7 @@ namespace GameFoundation.MetaProgression
                 (!progression.UsesEnergyLoadout || HasEnemyInRange(PortalTowerBalance.Weapon.Rings)))
             {
                 ringTime=Time.time+Cooldown(PortalTowerBalance.Weapon.Rings);
-                StartCoroutine(RingVolley());
+                FireRing();
             }
             if(progression.HasWeapon(PortalTowerBalance.Weapon.Lightning) && Time.time>=lightningTime)
                 LightningVolley();
@@ -194,17 +208,13 @@ namespace GameFoundation.MetaProgression
         {
             foreach(var trail in lightTrails)trail.line.gameObject.SetActive(false);
         }
-        private IEnumerator RingVolley()
+        private void FireRing()
         {
-            if (!progression.CanPayForShot(PortalTowerBalance.Weapon.Rings)) yield break;
-            GameAudioController.PlayAt(GameAudioCue.MagicAttack,tower.transform.position);
-            for(int i=0;i<progression.Count(PortalTowerBalance.Weapon.Rings);i++)
-            {
-                if(progression.ExpeditionEnded || TowerDarkness.Blocks(tower.transform))yield break;
-                if (!progression.TrySpendShot(PortalTowerBalance.Weapon.Rings)) yield break;
-                if (i == 0) progression.ReportReload(PortalTowerBalance.Weapon.Rings, ringTime);
-                StartCoroutine(Ring());yield return new WaitForSeconds(.22f);
-            }
+            const PortalTowerBalance.Weapon weapon = PortalTowerBalance.Weapon.Rings;
+            if (progression.ExpeditionEnded || TowerDarkness.Blocks(tower.transform) || !progression.TrySpendShot(weapon)) return;
+            GameAudioController.PlayAt(GameAudioCue.MagicAttack, tower.transform.position);
+            progression.ReportReload(weapon, ringTime);
+            StartCoroutine(Ring());
         }
         private LineRenderer Line(string name,Color color,float width,int count)
         {
@@ -221,7 +231,7 @@ namespace GameFoundation.MetaProgression
             Vector2 origin=tower.transform.position;
             var line=Line("Portal expanding ring",new Color(.65f,.55f,1,.85f),.12f,65);
             var hit=new HashSet<Health>();float radius=0,previous=0;
-            float speed=Def(w).expansionSpeed*progression.Multiplier(w,PortalTowerBalance.Effect.ExpansionSpeed);
+            float speed=progression.ScaledRingStat(w, "speed", Def(w).expansionSpeed, PortalTowerBalance.Effect.ExpansionSpeed, CombatUpgradeCatalog.Stat.Speed);
             float range=Range(w),thickness=Radius(w),damage=Damage(w);
             line.startWidth = line.endWidth = thickness * 2;
             while(radius<range && !progression.ExpeditionEnded)
@@ -249,7 +259,8 @@ namespace GameFoundation.MetaProgression
             foreach(var h in enemies)if(Enemy(h) && Vector2.Distance(tower.transform.position,h.transform.position)<=Range(w))candidates.Add(h);
             if(candidates.Count==0)return;
             lightningTime=Time.time+Cooldown(w);
-            for(int i=0;i<progression.Count(w);i++)
+            int count = 1;
+            for(int i=0;i<count;i++)
             {
                 // Prefer different living targets; surplus strikes can hit the same survivor again.
                 if(candidates.Count==0)
@@ -258,7 +269,11 @@ namespace GameFoundation.MetaProgression
                 candidates.RemoveAll(enemy => !Enemy(enemy));
                 if(candidates.Count==0) break;
                 if (!progression.TrySpendShot(w)) break;
-                if (i == 0) progression.ReportReload(w, lightningTime);
+                if (i == 0)
+                {
+                    count = progression.ConsumeAttackCount(w);
+                    progression.ReportReload(w, lightningTime);
+                }
                 int index=Random.Range(0,candidates.Count);var h=candidates[index];candidates.RemoveAt(index);
                 Vector3 end=h.HitEffectPosition;
                 h.TakeDamage(Damage(w), Def(w).damageType, tower.transform, progression.Profile(w).ChainChance);

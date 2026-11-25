@@ -36,7 +36,7 @@ namespace GameFoundation.Base
 
         private void Awake()
         {
-            if (closeButton != null) closeButton.onClick.AddListener(Close);
+            if (closeButton != null) { closeButton.onClick.AddListener(Close); GameFoundation.Quests.QuestTutorialArrow.Attach(closeButton, () => panel.activeInHierarchy && GameFoundation.Quests.RequiredTutorialProgress.StoryActive, pointFromLeft:true, stepId:"day.report"); }
         }
 
         private void OnDestroy()

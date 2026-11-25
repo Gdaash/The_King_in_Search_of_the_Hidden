@@ -7,14 +7,17 @@ using UnityEngine;
 
 namespace GameFoundation.MetaProgression
 {
-    /// <summary>Permanent destination access uses the shared building upgrade catalog and save slot.</summary>
+    /// <summary>Destination access tracks exploration per location and save slot.</summary>
     public static class PortalProgression
     {
         public const string BuildingId = "portal";
         public static bool BalancePreviewAllLocations => Resources.Load<PortalTowerBalance>("World/PortalTowerBalance")?.openAllLocationsForBalanceTest == true;
         public static bool DemoRestrictionsEnabled => !BalancePreviewAllLocations;
         public const string DemoLocationId = "forest";
-        public static bool IsDemoLocked(PortalLocationDefinition location) => DemoRestrictionsEnabled && location != null && location.LocationId != DemoLocationId;
+#if UNITY_EDITOR
+        public static bool IsDemoLocked(PortalLocationDefinition location) =>
+            DemoRestrictionsEnabled && location != null && location.LocationId != DemoLocationId;
+#endif
         private const string LevelKey = "foundation.building.portal.upgradeLevel";
         private const string MigrationKey = "foundation.portal.upgradesMigrated";
         private const string CityMigrationKey = "foundation.portal.cityAccessMigrated";
@@ -26,20 +29,37 @@ namespace GameFoundation.MetaProgression
         }
         public static int Level => BuildingUpgradeService.Level(BuildingId);
         public static int MaxLevel => BuildingUpgradeService.Catalog?.Find(BuildingId)?.levels.Count ?? 0;
-        public static bool IsUnlocked(PortalLocationDefinition location) => location != null && (BalancePreviewAllLocations || !IsDemoLocked(location) && Level >= location.RequiredPortalLevel);
+        public static int HexesRequired => Mathf.Max(1, GameFoundation.Base.EntityBalance.Spawn?.hexesForLocationUnlock ?? 36);
 
-        public static BuildingUpgradeCatalog.Level AccessPrice(PortalLocationDefinition location)
+        public static PortalLocationDefinition PreviousDestination(PortalLocationDefinition location) =>
+            location == null || location.RequiredPortalLevel <= 0 ? null : DayCycleService.GetPortalLocations()
+                .FirstOrDefault(item => item.RequiredPortalLevel == location.RequiredPortalLevel - 1);
+
+        public static int OpenedHexes(PortalLocationDefinition location) =>
+            location == null ? 0 : Mathf.Clamp(SaveSlotPrefs.GetInt(HexKey(location)), 0, HexesRequired);
+
+        public static bool IsUnlocked(PortalLocationDefinition location)
         {
-            var levels = BuildingUpgradeService.Catalog?.Find(BuildingId)?.levels;
-            int index = (location?.RequiredPortalLevel ?? 0) - 1;
-            return levels != null && index >= 0 && index < levels.Count ? levels[index] : null;
+            if (location == null) return false;
+            if (BalancePreviewAllLocations || location.LocationId == DemoLocationId) return true;
+            var previous = PreviousDestination(location);
+            return previous != null && OpenedHexes(previous) >= HexesRequired && IsUnlocked(previous);
         }
 
-        public static bool IsNextDestination(PortalLocationDefinition location) =>
-            location != null && location.RequiredPortalLevel == Level + 1 && AccessPrice(location) != null;
+        public static void RecordOpenedHex()
+        {
+            if (DayCycleService.Instance == null) return;
+            var location = DayCycleService.GetPortalLocation(DayCycleService.CurrentPortalLocationId);
+            if (location == null) return;
+            ExpeditionContracts.Record("hex");
+            int count = OpenedHexes(location);
+            if (count >= HexesRequired) return;
+            SaveSlotPrefs.SetInt(HexKey(location), count + 1);
+            SaveSlotPrefs.Save();
+        }
 
-        public static bool TryUnlockDestination(PortalLocationDefinition location) =>
-            IsNextDestination(location) && BuildingUpgradeService.TryUpgrade(BuildingId);
+        private static string HexKey(PortalLocationDefinition location) =>
+            "foundation.portal.openedHexes." + location.LocationId;
 
         public static string DestinationsAt(int level) => string.Join(", ", DayCycleService.GetPortalLocations()
             .Where(l => l.RequiredPortalLevel == level).Select(l => Name(l)));
@@ -61,7 +81,7 @@ namespace GameFoundation.MetaProgression
             if (migrateCity && level > 0) level++;
             if (migrateLegacy)
             {
-                // Previously paid destinations remain accessible when an existing save is upgraded.
+                // Preserve the legacy portal building upgrade level for existing saves.
                 int legacyLevel = sites.Where(s => s.active)
                     .Select(s => DayCycleService.GetPortalLocation(s.locationId)?.RequiredPortalLevel ?? 0)
                     .DefaultIfEmpty(0).Max();

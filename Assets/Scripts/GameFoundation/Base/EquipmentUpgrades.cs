@@ -1,10 +1,10 @@
-﻿using System;
+using System;
 using UnityEngine;
 using PlayerPrefs = GameFoundation.Saves.SaveSlotPrefs;
 
 namespace GameFoundation.Base
 {
-    public enum EquipmentKind { None, Sword, Bow, Cart, Spear, LeatherArmor, IronArmor }
+    public enum EquipmentKind { None, Sword, Bow, Cart, Spear, LeatherArmor, IronArmor, Crossbow, LeatherProduction, Sling }
 
     /// <summary>Permanent, save-slot scoped equipment improvements shared by every unit.</summary>
     public static class EquipmentUpgrades
@@ -12,23 +12,36 @@ namespace GameFoundation.Base
         public static event Action Changed;
         internal static void ResetBlacksmithUpgrades()
         {
-            foreach (var kind in new[] { EquipmentKind.Sword, EquipmentKind.Bow, EquipmentKind.Cart, EquipmentKind.Spear, EquipmentKind.LeatherArmor, EquipmentKind.IronArmor })
+            foreach (var kind in new[] { EquipmentKind.Sword, EquipmentKind.Bow, EquipmentKind.Cart, EquipmentKind.Spear, EquipmentKind.LeatherArmor, EquipmentKind.IronArmor, EquipmentKind.Crossbow, EquipmentKind.LeatherProduction, EquipmentKind.Sling })
                 PlayerPrefs.SetInt(Key(kind), 0);
             Changed?.Invoke();
         }
         public static string Key(EquipmentKind kind) => "blacksmith.upgrade." + kind;
-        public static int Maximum(EquipmentKind kind) => kind == EquipmentKind.None ? 0 : kind == EquipmentKind.Cart ? 5 : 10;
+        public static int Maximum(EquipmentKind kind) => EntityBalance.Improvement(kind)?.prices.Length ?? (kind == EquipmentKind.None ? 0 : kind is EquipmentKind.Cart or EquipmentKind.LeatherProduction ? 5 : 10);
         public static int Level(EquipmentKind kind) => Mathf.Clamp(PlayerPrefs.GetInt(Key(kind), 0), 0, Maximum(kind));
-        public static int PercentPerLevel(EquipmentKind kind) => kind == EquipmentKind.LeatherArmor ? 5 : 10;
+        public static int PercentPerLevel(EquipmentKind kind) => EntityBalance.Improvement(kind)?.percentPerLevel ?? (kind == EquipmentKind.LeatherArmor ? 5 : 10);
         public static float Multiplier(EquipmentKind kind) => 1 + PercentPerLevel(kind) * .01f * Level(kind);
-        public static int Cost(EquipmentKind kind) => kind switch {
-            EquipmentKind.Sword or EquipmentKind.Spear => 5 + 3 * Level(kind),
+        public static int Cost(EquipmentKind kind) => EntityBalance.Improvement(kind) is { } configured
+            ? (Level(kind) < configured.prices.Length ? configured.prices[Level(kind)] : 0) : kind switch {
+            EquipmentKind.LeatherProduction => 1 + Level(kind),
+            EquipmentKind.Sword or EquipmentKind.Spear or EquipmentKind.Crossbow or EquipmentKind.Sling => 5 + 3 * Level(kind),
             EquipmentKind.LeatherArmor or EquipmentKind.IronArmor => 2 + Level(kind), EquipmentKind.Bow => 10 + 5 * Level(kind),
             EquipmentKind.Cart => Level(kind) == 0 ? 5 : 10 + 10 * Level(kind), _ => 0 };
+        public static int LeatherSuccessPercent
+        {
+            get
+            {
+                var recipe = EntityBalance.Recipe("Leather");
+                if (recipe is { rollSuccess: false }) return 100;
+                var upgrade = recipe?.successUpgrade ?? EquipmentKind.LeatherProduction;
+                return Mathf.Clamp((recipe?.baseSuccessPercent ?? 30) + PercentPerLevel(upgrade) * Level(upgrade), 0, 100);
+            }
+        }
         public static bool CanBuy(EquipmentKind kind, ResourceType resource) => kind != EquipmentKind.None && Level(kind) < Maximum(kind)
-            && resource != null && GlobalResourceManager.Instance != null && GlobalResourceManager.Instance.GetResourceAmount(resource) >= Cost(kind);
+            && (EntityBalance.Improvement(kind)?.resource ?? resource) != null && GlobalResourceManager.Instance != null && GlobalResourceManager.Instance.GetResourceAmount(EntityBalance.Improvement(kind)?.resource ?? resource) >= Cost(kind);
         public static bool TryBuy(EquipmentKind kind, ResourceType resource)
         {
+            resource = EntityBalance.Improvement(kind)?.resource ?? resource;
             using var save = GameFoundation.Saves.SaveSlotPrefs.Batch();
             if (!CanBuy(kind, resource)) return false;
             int next = Level(kind) + 1;

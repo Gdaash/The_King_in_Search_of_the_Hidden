@@ -38,6 +38,7 @@ namespace GameFoundation.Base
             }
         }
         public List<Building> buildings = new();
-        public Building Find(string id) => buildings.Find(b => b.id == id);
+        public Building Find(string id) => EntityBalance.Find(id)?.building is { } configured && !string.IsNullOrEmpty(configured.id)
+            ? configured : buildings.Find(b => b.id == id);
     }
 }

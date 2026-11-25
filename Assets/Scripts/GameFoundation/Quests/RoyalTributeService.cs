@@ -1,4 +1,4 @@
-﻿using GameFoundation.Saves;
+using GameFoundation.Saves;
 using GameFoundation.Localization;
 using UnityEngine;
 using System.Collections.Generic;
@@ -46,11 +46,11 @@ namespace GameFoundation.Quests
                 if (!IsRoyal(quest) || !QuestProgress.IsAccepted(quest)) continue;
                 int today = GameFoundation.MetaProgression.DayCycleService.Instance?.Day ?? 1;
                 string prefix = "foundation.quest." + quest.id + ".";
-                if (QuestProgress.DeadlineDay(quest) <= 0) { Restart(quest, today + 30); QuestProgress.NotifyChanged(); return; }
+                if (QuestProgress.DeadlineDay(quest) <= 0) { Restart(quest, today + Mathf.Max(1, quest.deadlineDays)); QuestProgress.NotifyChanged(); return; }
                 // Migrate old terminal quests into the recurring levy without charging them twice.
                 if (QuestProgress.IsClaimed(quest) || QuestProgress.IsFailed(quest))
                 {
-                    Restart(quest, today + 30); QuestProgress.NotifyChanged(); return;
+                    Restart(quest, today + Mathf.Max(1, quest.deadlineDays)); QuestProgress.NotifyChanged(); return;
                 }
                 if (QuestProgress.DeadlineDay(quest) > today) continue;
                 var before = new Dictionary<ResourceType,int>(resources.GetAllResourcesData());
@@ -60,7 +60,7 @@ namespace GameFoundation.Quests
                 using (GameFoundation.UI.GameNotifications.BeginAction())
                 {
                     // Renew before emitting resource changes: no callback can settle this period twice.
-                    Restart(quest, today + 30);
+                    Restart(quest, today + Mathf.Max(1, quest.deadlineDays));
                     SaveSlotPrefs.SetInt(CartDebtKey, 0);
                     SaveSlotPrefs.SetInt(ResidentDebtKey, 0);
                     if (paid)

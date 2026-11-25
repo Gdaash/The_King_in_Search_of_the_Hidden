@@ -1,3 +1,4 @@
+using GameFoundation.MetaProgression;
 using Input = GameFoundation.InputSupport.PlayerInput;
 using System;
 using System.Collections.Generic;
@@ -17,6 +18,7 @@ public sealed class CheatResourcePopup : MonoBehaviour
     public sealed class ResourceRow
     {
         public ResourceType resource;
+        public bool crystalDust;
         public Image icon;
         public Text nameText;
         public Text amountText;
@@ -75,24 +77,25 @@ public sealed class CheatResourcePopup : MonoBehaviour
         CreateResourceList();
         foreach (ResourceRow row in rows)
         {
-            if (row == null || row.resource == null) continue;
-            Bind(row.subtractHundred, row.resource, -100);
-            Bind(row.subtractTen, row.resource, -10);
-            Bind(row.subtractFive, row.resource, -5);
-            Bind(row.subtractOne, row.resource, -1);
-            Bind(row.addOne, row.resource, 1);
-            Bind(row.addFive, row.resource, 5);
-            Bind(row.addTen, row.resource, 10);
-            Bind(row.addHundred, row.resource, 100);
+            if (row == null || (!row.crystalDust && row.resource == null)) continue;
+            Bind(row.subtractHundred, row, -100);
+            Bind(row.subtractTen, row, -10);
+            Bind(row.subtractFive, row, -5);
+            Bind(row.subtractOne, row, -1);
+            Bind(row.addOne, row, 1);
+            Bind(row.addFive, row, 5);
+            Bind(row.addTen, row, 10);
+            Bind(row.addHundred, row, 100);
 
             if (row.icon != null)
             {
-                ResourceIconSizing.Apply(row.icon, row.resource.resourceIcon);
-                row.icon.enabled = row.resource.resourceIcon != null;
+                var sprite = row.crystalDust ? Resources.Load<Sprite>("UI/Crystal Dust") : row.resource.resourceIcon;
+                ResourceIconSizing.Apply(row.icon, sprite);
+                row.icon.enabled = sprite != null;
             }
             if (row.nameText != null)
             {
-                row.nameText.text = row.resource.resourceName;
+                row.nameText.text = row.crystalDust ? "Кристальная пыль" : row.resource.resourceName;
                 var label = row.nameText.rectTransform;
                 label.offsetMin += new Vector2(18f, 0);
             }
@@ -123,16 +126,17 @@ public sealed class CheatResourcePopup : MonoBehaviour
             position.y + (size.y - height) * .5f);
         scroll.viewport.offsetMax = new Vector2(-scrollbarGutter, 0);
         var existing = new HashSet<ResourceType>(rows.Where(row => row?.resource != null).Select(row => row.resource));
-        foreach (var resource in ResourceCatalog.All)
+        foreach (var resource in ResourceCatalog.All.Append(null))
         {
-            if (resource == null || !existing.Add(resource)) continue;
+            if (resource != null && !existing.Add(resource)) continue;
             var clone = Instantiate(templateRect, scroll.content);
-            clone.name = resource.Id;
+            clone.name = resource != null ? resource.Id : "Crystal Dust";
             T Copy<T>(T original) where T : Component =>
                 original == null ? null : clone.Find(original.transform.name)?.GetComponent<T>();
             rows.Add(new ResourceRow
             {
                 resource = resource,
+                crystalDust = resource == null,
                 icon = Copy(template.icon),
                 nameText = Copy(template.nameText),
                 amountText = Copy(template.amountText),
@@ -230,7 +234,7 @@ public sealed class CheatResourcePopup : MonoBehaviour
             if (construction.gameObject.scene != scene || string.IsNullOrEmpty(construction.BuildingId) || !ids.Add(construction.BuildingId)) continue;
             entries[construction.DisplayName] = construction.BuildingId;
         }
-        if (entries.Count == 0) return;
+
         if (ids.Contains("housing"))
             foreach (string id in new[] { GameFoundation.MetaProgression.ExpeditionTasks.Coop,
                 GameFoundation.MetaProgression.ExpeditionTasks.Tannery, HousingDistrict.Fields })
@@ -267,8 +271,25 @@ public sealed class CheatResourcePopup : MonoBehaviour
         var heading = ResetLabel(rail, "Heading", new Vector2(272, 48), Vector2.up * (top - 30), 24);
         heading.text = CheatText("cheat.reset_buildings", "Сброс построек");
         heading.color = new Color(.91f, .77f, .48f);
-        float step = Mathf.Min(62, (rail.rect.height - 84) / entries.Count);
-        int index = 0;
+        float step = Mathf.Min(62, (rail.rect.height - 84) / (entries.Count + 2));
+        for (int i = 0; i < 2; i++)
+        {
+            bool unlock = i == 0;
+            string caption = unlock ? "Открыть всё оружие" : "Закрыть всё оружие";
+            var rect = ResetRect(rail, caption, new Vector2(262, Mathf.Min(52, step - 6)),
+                Vector2.up * (top - 74 - step * i));
+            var image = rect.gameObject.AddComponent<Image>();
+            image.sprite = theme?.textButtonSprite;
+            image.type = Image.Type.Sliced;
+            var button = rect.gameObject.AddComponent<Button>();
+            button.targetGraphic = image;
+            button.transition = Selectable.Transition.None;
+            rect.gameObject.AddComponent<GameFoundation.UI.UnifiedButtonFeedback>();
+            var label = ResetLabel(rect, "Caption", new Vector2(248, rect.rect.height - 4), Vector2.zero, 22);
+            label.text = caption;
+            button.onClick.AddListener(() => PortalArsenalProgress.SetCheatWeaponUnlocks(unlock));
+        }
+        int index = 2;
         foreach (var entry in entries)
         {
             string id = entry.Value;
@@ -330,10 +351,18 @@ public sealed class CheatResourcePopup : MonoBehaviour
                (selected.GetComponent<InputField>() != null || selected.GetComponent<TMP_InputField>() != null);
     }
 
-    private void Bind(Button button, ResourceType resource, int delta)
+    private void Bind(Button button, ResourceRow row, int delta)
     {
         if (button != null)
-            button.onClick.AddListener(() => Change(resource, delta));
+            button.onClick.AddListener(() =>
+            {
+                if (row.crystalDust)
+                {
+                    WeaponRingDiagram.AddDust(delta);
+                    Refresh();
+                }
+                else Change(row.resource, delta);
+            });
     }
 
     private void Change(ResourceType resource, int delta)
@@ -371,6 +400,7 @@ public sealed class CheatResourcePopup : MonoBehaviour
         changingAllResources = true;
         try
         {
+            WeaponRingDiagram.AddDust(delta);
             foreach (var resource in ResourceCatalog.All.Distinct())
             {
                 if (resource == null || resource.isMilitaryUnit) continue;
@@ -404,8 +434,13 @@ public sealed class CheatResourcePopup : MonoBehaviour
         foreach (ResourceRow row in rows)
         {
             if (row == null) continue;
-            bool available = _lastManager != null && row.resource != null;
-            int amount = available ? _lastManager.GetResourceAmount(row.resource) : 0;
+            bool available = row.crystalDust || (_lastManager != null && row.resource != null);
+            int amount = row.crystalDust ? WeaponRingDiagram.Dust : available ? _lastManager.GetResourceAmount(row.resource) : 0;
+            if (row.crystalDust)
+            {
+                if (row.nameText != null) row.nameText.text = PortalArsenalPopup.T("ring.dust", "Кристальная пыль");
+                if (row.icon != null) ResourceIconSizing.Apply(row.icon, Resources.Load<Sprite>("UI/Crystal Dust"));
+            }
             if (row.amountText != null)
                 row.amountText.text = available ? amount.ToString() : "–";
             if (row.nameText != null && row.resource != null)

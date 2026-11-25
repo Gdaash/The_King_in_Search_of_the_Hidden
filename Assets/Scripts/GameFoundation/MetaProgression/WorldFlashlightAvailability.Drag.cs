@@ -16,7 +16,7 @@ namespace GameFoundation.MetaProgression
         private bool dragHadAssignment, dragDetached;
         private Transform dragOriginAnchor;
         public bool LightsActivated { get; private set; }
-        private bool ModalBlocksLightInput => PortalTowerProgression.IsChoosingUpgrade || PortalArsenalPopup.IsOpen || WorldEscapeController.ResultsActive || PortalCloudTransition.IsLoading;
+        private bool ModalBlocksLightInput => GameFoundation.Quests.TutorialInputGate.BlocksWorldInput || PortalTowerProgression.IsChoosingUpgrade || PortalArsenalPopup.IsOpen || WorldEscapeController.ResultsActive || PortalCloudTransition.IsLoading;
         public bool CanActivateLights => !ModalBlocksLightInput && !escaped && !LightsActivated && lights.Length > 0 &&
             (!FirstRunLightTutorial.BlocksInput || FirstRunLightTutorial.AllowsLightActivation);
         public bool IsDragging => draggedLight >= 0;

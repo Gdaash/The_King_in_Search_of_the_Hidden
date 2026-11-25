@@ -25,9 +25,16 @@ public class EnemyMovement : MonoBehaviour
     private float _finalSpeed;
     private float _individualVariation; // Персональное отклонение скорости
     private readonly Dictionary<object, float> areaSlows = new();
+    private float frostExitSlow, frostExitUntil;
+    public void ApplyFrostExitSlow(float fraction)
+    {
+        frostExitSlow = Mathf.Clamp(fraction, 0, .8f);
+        frostExitUntil = Time.time + .5f;
+    }
+
     public float AreaSlowMultiplier
     {
-        get { float strongest = 0; foreach (var slow in areaSlows.Values) strongest = Mathf.Max(strongest, slow); return 1 - strongest; }
+        get { float strongest = Time.time < frostExitUntil ? frostExitSlow : 0; foreach (var slow in areaSlows.Values) strongest = Mathf.Max(strongest, slow); return 1 - strongest; }
     }
     public void SetAreaSlow(object source, float fraction)
     {
@@ -82,14 +89,14 @@ public class EnemyMovement : MonoBehaviour
 
     private void OnDisable() 
     {
-        areaSlows.Clear();
+        areaSlows.Clear(); frostExitUntil = 0;
         if (stats != null) stats.OnStatsUpdated -= UpdateSpeed;
         GameFoundation.Base.EquipmentUpgrades.Changed -= UpdateSpeed;
     }
 
     public void ResetForSpawn()
     {
-        areaSlows.Clear(); _canMove = false;
+        areaSlows.Clear(); frostExitUntil = 0; _canMove = false;
         _individualVariation = Random.Range(-speedVariation, speedVariation);
         UpdateSpeed();
     }
@@ -151,7 +158,8 @@ public class EnemyMovement : MonoBehaviour
 
     private void HandleFlip()
     {
-        if (Mathf.Abs(_rb.linearVelocity.x) > flipThreshold)
+        float threshold = GetComponent<Porter>() != null ? .001f : flipThreshold;
+        if (Mathf.Abs(_rb.linearVelocity.x) > threshold)
         {
             float newScaleX = _rb.linearVelocity.x > 0 ? _initialScaleX : -_initialScaleX;
             transform.localScale = new Vector3(newScaleX, transform.localScale.y, transform.localScale.z);

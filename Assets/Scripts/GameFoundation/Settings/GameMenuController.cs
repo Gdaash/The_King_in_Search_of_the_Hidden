@@ -20,6 +20,8 @@ namespace GameFoundation.Settings
         private bool confirming, showingSettings, opened, leaving;
         private float previousSpeed;
         private int openedFrame;
+        internal static GameMenuController ActiveMenu { get; private set; }
+        internal static bool IsOpen => ActiveMenu != null && ActiveMenu.isActiveAndEnabled;
         public bool IsConfirming => confirming;
         public int ClosedFrame { get; private set; } = -1;
         private void Awake()
@@ -31,6 +33,10 @@ namespace GameFoundation.Settings
         public void Open(SettingsPopupController popup)
         {
             if (opened) return;
+            ActiveMenu = this;
+            var inputGroup = GetComponent<CanvasGroup>();
+            if (inputGroup == null) inputGroup = gameObject.AddComponent<CanvasGroup>();
+            inputGroup.ignoreParentGroups = true; inputGroup.blocksRaycasts = inputGroup.interactable = true;
             settings = popup; previousSpeed = GameSpeedControls.SimulationSpeed;
             openedFrame = Time.frameCount;
             opened = true; confirming = showingSettings = leaving = false;

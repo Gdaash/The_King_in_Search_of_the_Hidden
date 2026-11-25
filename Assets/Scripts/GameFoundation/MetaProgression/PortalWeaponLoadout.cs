@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using GameFoundation.Saves;
 using UnityEngine;
 namespace GameFoundation.MetaProgression
@@ -6,7 +6,7 @@ namespace GameFoundation.MetaProgression
     /// <summary>Slot-local assignments. Slot zero is always the immutable Off command.</summary>
     public static class PortalWeaponLoadout
     {
-        public const int InitialSlotCount = 3;
+        public const int InitialSlotCount = 2;
         public const int MaximumSlotCount = 7;
         private static readonly string[] SlotResearch =
         {
@@ -27,14 +27,18 @@ namespace GameFoundation.MetaProgression
                 foreach (string research in SlotResearch)
                 {
                     if (stats == null || !stats.HasUpgrade(research)) break;
-                    count++;
+                    count = Mathf.Max(3, count) + 1;
                 }
+                if (SaveSlotPrefs.GetInt(Prefix + "2") != 0) count = Mathf.Max(count, 3);
                 return Mathf.Clamp(Mathf.Max(count, SaveSlotPrefs.GetInt(Prefix + "capacity")), InitialSlotCount, MaximumSlotCount);
             }
         }
-        internal const int SlotPrice = 10;
+        private static readonly int[] SlotPrices = { 5, 30, 50, 60, 70 };
+        internal static int SlotPrice => PriceForSlot(SlotCount);
+        private static int PriceForSlot(int index) => index >= InitialSlotCount && index < MaximumSlotCount
+            ? (GameFoundation.Base.EntityBalance.Ring?.slotPrices is { Length: > 4 } prices ? prices[index - InitialSlotCount] : SlotPrices[index - InitialSlotCount]) : 0;
         internal static ResourceType SlotResource => ResourceCatalog.Find("MagicOre");
-        internal static bool CanAffordSlot => SlotResource != null &&
+        internal static bool CanAffordSlot => SlotPrice > 0 && SlotResource != null &&
             GlobalResourceManager.Instance?.GetResourceAmount(SlotResource) >= SlotPrice;
 
         internal static bool TryBuySlot(int index)
@@ -43,11 +47,12 @@ namespace GameFoundation.MetaProgression
             var resources = GlobalResourceManager.Instance;
             if (index != SlotCount || index >= MaximumSlotCount ||
                 ore == null || resources == null) return false;
+            int price = PriceForSlot(index);
             using (SaveSlotPrefs.Batch())
             {
-                if (!resources.TrySpendResource(ore, SlotPrice)) return false;
+                if (!resources.TrySpendResource(ore, price)) return false;
                 SaveSlotPrefs.SetInt(Prefix + "capacity", index + 1);
-                GameSaveService.CommitArsenalUnlock(SaveSlotPrefs.SelectedSlot, "Global_Resource_" + ore.Id, SlotPrice);
+                GameSaveService.CommitArsenalUnlock(SaveSlotPrefs.SelectedSlot, "Global_Resource_" + ore.Id, price);
             }
             Changed?.Invoke();
             return true;
@@ -62,6 +67,20 @@ namespace GameFoundation.MetaProgression
             SaveSlotPrefs.DeleteKey(Prefix + "capacity");
             Changed?.Invoke();
         }
+        internal static void RemoveAssignments(System.Collections.Generic.HashSet<PortalTowerBalance.Weapon> weapons)
+        {
+            int startingSlot = SaveSlotPrefs.GetInt(Prefix + "start", 1);
+            for (int slot = 1; slot < MaximumSlotCount; slot++)
+            {
+                if (!weapons.Contains((PortalTowerBalance.Weapon)SaveSlotPrefs.GetInt(Prefix + slot))) continue;
+                if (slot == 2 && SlotCount >= 3)
+                    SaveSlotPrefs.SetInt(Prefix + "capacity", SlotCount);
+                SaveSlotPrefs.SetInt(Prefix + slot, (int)PortalTowerBalance.Weapon.None);
+                if (startingSlot == slot) SaveSlotPrefs.SetInt(Prefix + "start", 0);
+            }
+            Changed?.Invoke();
+        }
+
         public static PortalTowerBalance.Weapon Get(int slot) =>
             slot > 0 && slot < SlotCount ? GetAssignedWeapon(slot) : PortalTowerBalance.Weapon.None;
 

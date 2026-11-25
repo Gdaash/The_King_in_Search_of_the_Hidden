@@ -64,7 +64,7 @@ namespace GameFoundation.MetaProgression
         private bool IsRelevant(ResourceType changed)
         {
             if (changed == null) return false;
-            if (changed == foodResource) return true;
+            if (ResourceCatalog.Matches(foodResource, changed)) return true;
             if (dailyFoodConsumers == null) return false;
             foreach (ResourceType consumer in dailyFoodConsumers)
                 if (consumer == changed) return true;

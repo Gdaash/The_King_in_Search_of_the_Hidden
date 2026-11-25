@@ -33,6 +33,7 @@ public class EnemyProjectile : MonoBehaviour
     private string _targetTag;
     private List<GlobalStats.DamageInfo> _damageData;
     private Transform _owner;
+    public Vector3 LaunchOrigin { get; private set; }
     private float _damageMultiplier = 1f;
     private bool _hasHit;
     private bool singleDamage;
@@ -65,6 +66,7 @@ public class EnemyProjectile : MonoBehaviour
         _targetTag = targetTag;
         _damageData = damageData;
         _owner = owner;
+        LaunchOrigin = owner != null ? owner.position : transform.position;
         _damageMultiplier = Mathf.Max(0f, damageMultiplier);
         _speedMultiplier = Mathf.Max(.01f,speedMultiplier);
         float angle = Mathf.Atan2(dir.y, dir.x) * Mathf.Rad2Deg;
@@ -77,12 +79,16 @@ public class EnemyProjectile : MonoBehaviour
         ApplyDamagePalette(primary);
     }
 
+    private GameFoundation.MetaProgression.PortalTowerBalance.Weapon? sourceWeapon;
+
     public void SetupHit(Vector3 dir,string targetTag,float damage,DamageType type,Transform owner,float speedMultiplier=1,float minimumLifetime=0,
-        GameFoundation.Combat.CombatWeapon.TargetMode mode=GameFoundation.Combat.CombatWeapon.TargetMode.SingleTarget)
+        GameFoundation.Combat.CombatWeapon.TargetMode mode=GameFoundation.Combat.CombatWeapon.TargetMode.SingleTarget,
+        GameFoundation.MetaProgression.PortalTowerBalance.Weapon? weapon=null)
     {
         Setup(dir,targetTag,null,owner,1,speedMultiplier,minimumLifetime);
         singleDamage=true;hitDamage=damage;hitType=type;
         targetMode = mode;
+        sourceWeapon = weapon;
         ApplyDamagePalette(type);
     }
 
@@ -137,7 +143,7 @@ public class EnemyProjectile : MonoBehaviour
         }
         deathAge += delta;
         float t = Mathf.Clamp01(deathAge / deathDuration);
-        float peak = targetMode == GameFoundation.Combat.CombatWeapon.TargetMode.Area ? 1.2f : 1.3f;
+        float peak = blastVisualPeak > 0 ? blastVisualPeak : targetMode == GameFoundation.Combat.CombatWeapon.TargetMode.Area ? 1.2f : 1.3f;
         float scale = collapseOnImpact ? (t < .25f ? Mathf.Lerp(1, peak, t * 4) : peak * (1 - Mathf.SmoothStep(0, 1, (t - .25f) / .75f))) :
             Mathf.Lerp(1, 1.2f, Mathf.Clamp01(t * 4));
         animatedVisual.localScale = visualScale * scale;
@@ -175,10 +181,35 @@ public class EnemyProjectile : MonoBehaviour
         else if (((1 << target.layer) & obstacleLayers) != 0) BeginDeath();
     }
 
+    private float blastRadius;
+    private float blastVisualPeak;
+    internal void SetBlastRadius(float radius)
+    {
+        blastRadius = radius;
+        var sprite = animatedVisual.GetComponent<SpriteRenderer>();
+        if (sprite == null || sprite.sprite == null) return;
+        float diameter = sprite.sprite.bounds.size.x * Mathf.Abs(animatedVisual.lossyScale.x);
+        if (diameter > 0) blastVisualPeak = 2 * radius / diameter;
+    }
+
     private void DamageContactArea(Health first)
     {
         impactTargets.Clear();
         if (first != null) impactTargets.Add(first);
+        if (blastRadius > 0)
+        {
+            impactOverlaps.Clear();
+            Physics2D.OverlapCircle(transform.position, blastRadius, new ContactFilter2D().NoFilter(), impactOverlaps);
+            foreach (var other in impactOverlaps)
+            {
+                var health = other.GetComponentInParent<Health>();
+                if (health != null && (other.CompareTag(_targetTag) || health.CompareTag(_targetTag)))
+                    impactTargets.Add(health);
+            }
+            foreach (var victim in impactTargets) DamageTarget(victim);
+            return;
+        }
+
         // Query the actual projectile shapes enlarged by 20%, not a separate oversized splash circle.
         Vector3 originalScale = transform.localScale;
         transform.localScale = originalScale * 1.2f;
@@ -207,7 +238,7 @@ public class EnemyProjectile : MonoBehaviour
     private void DamageTarget(Health target)
     {
         if (target == null || target.IsDead) return;
-        if (singleDamage) target.TakeDamage(hitDamage, hitType, _owner != null ? _owner : transform);
+        if (singleDamage) target.TakeDamage(hitDamage, hitType, _owner != null ? _owner : transform, GameFoundation.Combat.CombatHitEffects.LightningJumpChance, sourceWeapon);
         else if (_damageData != null)
         {
             float total = 0; foreach (var damage in _damageData) total += damage.TotalDamage;

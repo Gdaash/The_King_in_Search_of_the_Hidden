@@ -242,7 +242,7 @@ RectTransform:
   - {fileID: 3822936089281788975}
   - {fileID: 4272921838718879547}
   - {fileID: 6174833303042317603}
-  - {fileID: 3918173072853967112}
+  - {fileID: 7995705658277589782}
   m_Father: {fileID: 2818586483113297733}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
@@ -3632,8 +3632,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::GameFoundation.UI.CanvasWindowFit
   margin: 20
   footerSpace: 0
-  alignBelowResources: 0
-  topInset: 110
 --- !u!1 &2343971308222543009
 GameObject:
   m_ObjectHideFlags: 0
@@ -4009,7 +4007,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::GameFoundation.Base.MilitaryBuildingsController
   fortButton: {fileID: 323369195219007334}
-  barracksButton: {fileID: 5210071702499149149}
+  barracksButton: {fileID: 5329475222885765279}
   archeryRangeButton: {fileID: 5528922333363009730}
   fortPopup: {fileID: 7811938614839631643}
   barracksPopup: {fileID: 6593414773946960322}
@@ -5248,8 +5246,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::GameFoundation.UI.CanvasWindowFit
   margin: 20
   footerSpace: 0
-  alignBelowResources: 0
-  topInset: 110
 --- !u!1 &2863275612451764799
 GameObject:
   m_ObjectHideFlags: 0
@@ -24540,6 +24536,54 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 5669300679649031042}
     m_Modifications:
+    - target: {fileID: 275715729887110092, guid: 6609b19400e2efe429699f003e432ede, type: 3}
+      propertyPath: m_IsActive
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 278518203587235267, guid: 6609b19400e2efe429699f003e432ede, type: 3}
+      propertyPath: training
+      value: 
+      objectReference: {fileID: 5407294012734378299}
+    - target: {fileID: 281492434498134682, guid: 6609b19400e2efe429699f003e432ede, type: 3}
+      propertyPath: artworkReference
+      value: 
+      objectReference: {fileID: 3821007813048000346}
+    - target: {fileID: 281492434498134682, guid: 6609b19400e2efe429699f003e432ede, type: 3}
+      propertyPath: artworkSprites.Array.size
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 281492434498134682, guid: 6609b19400e2efe429699f003e432ede, type: 3}
+      propertyPath: 'artworkSprites.Array.data[0]'
+      value: 
+      objectReference: {fileID: 5925943614026083788}
+    - target: {fileID: 2507602396189664912, guid: 6609b19400e2efe429699f003e432ede, type: 3}
+      propertyPath: m_SizeDelta.x
+      value: 127
+      objectReference: {fileID: 0}
+    - target: {fileID: 2507602396189664912, guid: 6609b19400e2efe429699f003e432ede, type: 3}
+      propertyPath: m_SizeDelta.y
+      value: 52
+      objectReference: {fileID: 0}
+    - target: {fileID: 3634177913331386306, guid: 6609b19400e2efe429699f003e432ede, type: 3}
+      propertyPath: m_SizeDelta.x
+      value: 277
+      objectReference: {fileID: 0}
+    - target: {fileID: 4822134746550942556, guid: 6609b19400e2efe429699f003e432ede, type: 3}
+      propertyPath: nameKey
+      value: base.military_district.title
+      objectReference: {fileID: 0}
+    - target: {fileID: 4822134746550942556, guid: 6609b19400e2efe429699f003e432ede, type: 3}
+      propertyPath: confirmation
+      value: 
+      objectReference: {fileID: 4185127774149601028}
+    - target: {fileID: 4822134746550942556, guid: 6609b19400e2efe429699f003e432ede, type: 3}
+      propertyPath: fallbackName
+      value: "\u0412\u043E\u0435\u043D\u043D\u044B\u0439 \u043A\u0432\u0430\u0440\u0442\u0430\u043B"
+      objectReference: {fileID: 0}
+    - target: {fileID: 6551059118494753442, guid: 6609b19400e2efe429699f003e432ede, type: 3}
+      propertyPath: m_SizeDelta.x
+      value: 171
+      objectReference: {fileID: 0}
     - target: {fileID: 6772078171864268126, guid: 6609b19400e2efe429699f003e432ede, type: 3}
       propertyPath: buildingSprites.Array.size
       value: 1
@@ -24548,6 +24592,14 @@ PrefabInstance:
       propertyPath: 'buildingSprites.Array.data[0]'
       value: 
       objectReference: {fileID: 5925943614026083788}
+    - target: {fileID: 6801983086527108812, guid: 6609b19400e2efe429699f003e432ede, type: 3}
+      propertyPath: key
+      value: base.military_district.title
+      objectReference: {fileID: 0}
+    - target: {fileID: 7241977488169757336, guid: 6609b19400e2efe429699f003e432ede, type: 3}
+      propertyPath: m_AnchoredPosition.x
+      value: -90.5
+      objectReference: {fileID: 0}
     - target: {fileID: 8511468992859643746, guid: 6609b19400e2efe429699f003e432ede, type: 3}
       propertyPath: m_Name
       value: Barracks Button
@@ -24632,18 +24684,6 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
-    - target: {fileID: 4822134746550942556, guid: 6609b19400e2efe429699f003e432ede, type: 3}
-      propertyPath: nameKey
-      value: base.military_district.title
-      objectReference: {fileID: 0}
-    - target: {fileID: 4822134746550942556, guid: 6609b19400e2efe429699f003e432ede, type: 3}
-      propertyPath: confirmation
-      value: 
-      objectReference: {fileID: 4185127774149601028}
-    - target: {fileID: 4822134746550942556, guid: 6609b19400e2efe429699f003e432ede, type: 3}
-      propertyPath: fallbackName
-      value: "\u0412\u043E\u0435\u043D\u043D\u044B\u0439 \u043A\u0432\u0430\u0440\u0442\u0430\u043B"
-      objectReference: {fileID: 0}
     - target: {fileID: 8940126697809476431, guid: 6609b19400e2efe429699f003e432ede, type: 3}
       propertyPath: m_Text
       value: "\u0412\u043E\u0435\u043D\u043D\u044B\u0439 \u043A\u0432\u0430\u0440\u0442\u0430\u043B"
@@ -24652,69 +24692,20 @@ PrefabInstance:
       propertyPath: m_FontData.m_HorizontalOverflow
       value: 0
       objectReference: {fileID: 0}
-    - target: {fileID: 281492434498134682, guid: 6609b19400e2efe429699f003e432ede, type: 3}
-      propertyPath: artworkReference
-      value: 
-      objectReference: {fileID: 3821007813048000346}
-    - target: {fileID: 281492434498134682, guid: 6609b19400e2efe429699f003e432ede, type: 3}
-      propertyPath: artworkSprites.Array.size
+    - target: {fileID: 9131368302826577430, guid: 6609b19400e2efe429699f003e432ede, type: 3}
+      propertyPath: m_Text
+      value: "\u0412\u043E\u0435\u043D\u043D\u044B\u0439\n\u043A\u0432\u0430\u0440\u0442\u0430\u043B"
+      objectReference: {fileID: 0}
+    - target: {fileID: 9131368302826577430, guid: 6609b19400e2efe429699f003e432ede, type: 3}
+      propertyPath: m_FontData.m_HorizontalOverflow
       value: 1
-      objectReference: {fileID: 0}
-    - target: {fileID: 281492434498134682, guid: 6609b19400e2efe429699f003e432ede, type: 3}
-      propertyPath: 'artworkSprites.Array.data[0]'
-      value: 
-      objectReference: {fileID: 5925943614026083788}
-    - target: {fileID: 9131368302826577430, guid: 6609b19400e2efe429699f003e432ede, type: 3}
-      propertyPath: m_Text
-      value: "\u0412\u043E\u0435\u043D\u043D\u044B\u0439 \u043A\u0432\u0430\u0440\u0442\u0430\u043B"
-      objectReference: {fileID: 0}
-    - target: {fileID: 9131368302826577430, guid: 6609b19400e2efe429699f003e432ede, type: 3}
-      propertyPath: m_FontData.m_HorizontalOverflow
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 6801983086527108812, guid: 6609b19400e2efe429699f003e432ede, type: 3}
-      propertyPath: key
-      value: base.military_district.title
-      objectReference: {fileID: 0}
-    - target: {fileID: 278518203587235267, guid: 6609b19400e2efe429699f003e432ede, type: 3}
-      propertyPath: training
-      value: 
-      objectReference: {fileID: 5407294012734378299}
-    - target: {fileID: 3634177913331386306, guid: 6609b19400e2efe429699f003e432ede, type: 3}
-      propertyPath: m_SizeDelta.x
-      value: 277
-      objectReference: {fileID: 0}
-    - target: {fileID: 7241977488169757336, guid: 6609b19400e2efe429699f003e432ede, type: 3}
-      propertyPath: m_AnchoredPosition.x
-      value: -90.5
-      objectReference: {fileID: 0}
-    - target: {fileID: 6551059118494753442, guid: 6609b19400e2efe429699f003e432ede, type: 3}
-      propertyPath: m_SizeDelta.x
-      value: 171
-      objectReference: {fileID: 0}
-    - target: {fileID: 2507602396189664912, guid: 6609b19400e2efe429699f003e432ede, type: 3}
-      propertyPath: m_SizeDelta.x
-      value: 127
-      objectReference: {fileID: 0}
-    - target: {fileID: 2507602396189664912, guid: 6609b19400e2efe429699f003e432ede, type: 3}
-      propertyPath: m_SizeDelta.y
-      value: 52
-      objectReference: {fileID: 0}
-    - target: {fileID: 275715729887110092, guid: 6609b19400e2efe429699f003e432ede, type: 3}
-      propertyPath: m_IsActive
-      value: 0
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 6609b19400e2efe429699f003e432ede, type: 3}
---- !u!224 &3918173072853967112 stripped
-RectTransform:
-  m_CorrespondingSourceObject: {fileID: 8779292379255589999, guid: 6609b19400e2efe429699f003e432ede, type: 3}
-  m_PrefabInstance: {fileID: 1666397874145312633}
-  m_PrefabAsset: {fileID: 0}
---- !u!114 &5210071702499149149 stripped
+--- !u!114 &5329475222885765279 stripped
 MonoBehaviour:
   m_CorrespondingSourceObject: {fileID: 6833690664287317990, guid: 6609b19400e2efe429699f003e432ede, type: 3}
   m_PrefabInstance: {fileID: 1666397874145312633}
@@ -24725,6 +24716,11 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 4e29b1a8efbd4b44bb3f3716e73f07ff, type: 3}
   m_Name: 
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Button
+--- !u!224 &7995705658277589782 stripped
+RectTransform:
+  m_CorrespondingSourceObject: {fileID: 8779292379255589999, guid: 6609b19400e2efe429699f003e432ede, type: 3}
+  m_PrefabInstance: {fileID: 1666397874145312633}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1001 &1710381792310567180
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -28048,8 +28044,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 809614074302709366, guid: 64728d5bb4987a4438ed9c43dbbc7036, type: 3}
       propertyPath: m_Text
-      value: "\u0420\u0435\u043C\u0435\u0441\u043B\u0435\u043D\u043D\u044B\u0439
-        \u043A\u0432\u0430\u0440\u0442\u0430\u043B"
+      value: "\u0420\u0435\u043C\u0435\u0441\u043B\u0435\u043D\u043D\u044B\u0439\n\u043A\u0432\u0430\u0440\u0442\u0430\u043B"
       objectReference: {fileID: 0}
     - target: {fileID: 809614074302709366, guid: 64728d5bb4987a4438ed9c43dbbc7036, type: 3}
       propertyPath: m_Color.b
@@ -28073,7 +28068,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 809614074302709366, guid: 64728d5bb4987a4438ed9c43dbbc7036, type: 3}
       propertyPath: m_FontData.m_HorizontalOverflow
-      value: 0
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 888123121806584847, guid: 64728d5bb4987a4438ed9c43dbbc7036, type: 3}
       propertyPath: m_Pivot.x
@@ -28415,7 +28410,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 7522999095169139371, guid: 9d02b29cd397e7e4f9bc11a09b7670db, type: 3}
       propertyPath: m_Text
-      value: "\u041C\u0430\u0433\u0438\u0447\u0435\u0441\u043A\u0430\u044F \u0431\u0430\u0448\u043D\u044F"
+      value: "\u041C\u0430\u0433\u0438\u0447\u0435\u0441\u043A\u0430\u044F\n\u0431\u0430\u0448\u043D\u044F"
       objectReference: {fileID: 0}
     - target: {fileID: 7522999095169139371, guid: 9d02b29cd397e7e4f9bc11a09b7670db, type: 3}
       propertyPath: m_Color.b
@@ -28439,7 +28434,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 7522999095169139371, guid: 9d02b29cd397e7e4f9bc11a09b7670db, type: 3}
       propertyPath: m_FontData.m_HorizontalOverflow
-      value: 0
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 7773533996174211917, guid: 9d02b29cd397e7e4f9bc11a09b7670db, type: 3}
       propertyPath: m_IsActive
@@ -31197,7 +31192,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 6967997005545865268, guid: 5fb687b221ac88841bd15bd85f26f270, type: 3}
       propertyPath: m_FontData.m_HorizontalOverflow
-      value: 0
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 7483892603224822349, guid: 5fb687b221ac88841bd15bd85f26f270, type: 3}
       propertyPath: m_Pivot.x

@@ -8,7 +8,7 @@ namespace GameFoundation.Audio
         ResourceGain, ResourceSpend, ProductionComplete, BuildingComplete,
         Portal, BowAttack, SwordAttack, MagicAttack, Hit, Death,
         Danger, MonsterSpawn, FootstepA, FootstepB, WoodWork, StoneWork,
-        DialogueWord, DialogueOpen, DialogueNext, DialogueClose, QuestAccept, QuestComplete, QuestReward, ContentUnlock, QuestFly, RefugeesArrival, RefugeeAdmit, RecruitWarrior, DisarmWarrior
+        DialogueWord, DialogueOpen, DialogueNext, DialogueClose, QuestAccept, QuestComplete, QuestReward, ContentUnlock, QuestFly, RefugeesArrival, RefugeeAdmit, RecruitWarrior, DisarmWarrior, MilitaryLevelUp
     }
 
     [CreateAssetMenu(menuName = "Game Foundation/Audio/Game Audio Library")]
@@ -28,6 +28,7 @@ namespace GameFoundation.Audio
         public AudioClip dialogueWord, dialogueOpen, dialogueNext, dialogueClose;
         public AudioClip questAccept, questComplete, questReward, contentUnlock, questFly;
         public AudioClip refugeesArrival, refugeeAdmit, recruitWarrior, disarmWarrior;
+        public AudioClip militaryLevelUp;
 
         [Header("Экономика и строительство")]
         public AudioClip resourceGain;
@@ -68,6 +69,7 @@ namespace GameFoundation.Audio
             GameAudioCue.RefugeeAdmit => refugeeAdmit,
             GameAudioCue.RecruitWarrior => recruitWarrior,
             GameAudioCue.DisarmWarrior => disarmWarrior,
+            GameAudioCue.MilitaryLevelUp => militaryLevelUp,
             GameAudioCue.ResourceGain => resourceGain,
             GameAudioCue.ResourceSpend => resourceSpend,
             GameAudioCue.ProductionComplete => productionComplete,

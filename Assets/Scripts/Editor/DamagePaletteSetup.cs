@@ -29,8 +29,8 @@ public static class DamagePaletteSetup
   var old=AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Sprites/Resources/Iron.png");
   var icon=AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Sprites/Resources/UI/IronOre.png");
   var carry=AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Sprites/Resources/Carry/IronOre.png");
-  var ground=AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Sprites/Resources/Ground/IronOre.png");
-  var iron=AssetDatabase.LoadAssetAtPath<ResourceType>("Assets/Resources/ResourceTypes/Iron.asset");iron.resourceIcon=icon;iron.defaultCarrySprite=carry;iron.groundSprite=ground;EditorUtility.SetDirty(iron);
+  var ground=AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Sprites/Resources/Ground/IronOre Drop.png");
+  var iron=AssetDatabase.LoadAssetAtPath<ResourceType>("Assets/Resources/ResourceTypes/IronOre.asset");iron.resourceIcon=icon;iron.defaultCarrySprite=carry;iron.groundSprite=ground;EditorUtility.SetDirty(iron);
   string oldPath=AssetDatabase.GetAssetPath(old);
   foreach(string path in AssetDatabase.FindAssets("t:Prefab",new[]{"Assets/Prefabs"}).Select(AssetDatabase.GUIDToAssetPath))
   {

@@ -14,8 +14,9 @@ namespace GameFoundation.Base
         [SerializeField] private UnitDescriptionDefinition crossbowmanDescription;
         private bool archersSelected;
         private bool districtRange;
-        internal bool CanTrainSlinger(MilitaryTrainingView barracks) => barracks.CanArm(null, slinger);
-        internal void SelectSlinger(MilitaryTrainingView barracks) => barracks.SelectUnit(null, slinger, slingerDescription);
+        private ResourceType Sling => ResourceCatalog.Find("Sling");
+        internal bool CanTrainSlinger(MilitaryTrainingView barracks) => Sling != null && barracks.CanArm(Sling, slinger);
+        internal void SelectSlinger(MilitaryTrainingView barracks) => barracks.SelectUnit(Sling, slinger, slingerDescription);
 
         internal void UseDistrictRange()
         {
@@ -28,7 +29,7 @@ namespace GameFoundation.Base
             label.GetComponent<GameFoundation.Localization.LocalizedText>()?.SetKey("base.range.crossbowmen");
             if (slingersTab.TryGetComponent<BaseDisabledButtonHint>(out var hint)) hint.enabled = false;
         }
-        public bool CanTrain => (districtRange ? GetComponent<MilitaryTrainingView>().CanArm(crossbow, crossbowman) : GetComponent<MilitaryTrainingView>().CanArm(null, slinger)) ||
+        public bool CanTrain => (districtRange ? GetComponent<MilitaryTrainingView>().CanArm(crossbow, crossbowman) : CanTrainSlinger(GetComponent<MilitaryTrainingView>())) ||
             GetComponent<MilitaryTrainingView>().CanArm(bow, archer);
 
         private void Awake()
@@ -51,7 +52,7 @@ namespace GameFoundation.Base
             var view = GetComponent<MilitaryTrainingView>();
             if (archersSelected) view.SelectUnit(bow, archer, archerDescription);
             else if (districtRange) view.SelectUnit(crossbow, crossbowman, crossbowmanDescription);
-            else view.SelectUnit(null, slinger, slingerDescription);
+            else view.SelectUnit(Sling, slinger, slingerDescription);
             archersTab.interactable = BuildingUpgradeService.IsBuilt("archery_range");
             if (archersTab.TryGetComponent<BaseDisabledButtonHint>(out var hint)) hint.enabled = false;
             RefreshIndicators();
@@ -60,7 +61,7 @@ namespace GameFoundation.Base
         internal void RefreshIndicators()
         {
             var view = GetComponent<MilitaryTrainingView>();
-            Tint(slingersTab, !archersSelected, districtRange ? view.CanArm(crossbow, crossbowman) : view.CanArm(null, slinger));
+            Tint(slingersTab, !archersSelected, districtRange ? view.CanArm(crossbow, crossbowman) : CanTrainSlinger(view));
             Tint(archersTab, archersSelected, view.CanArm(bow, archer));
         }
 

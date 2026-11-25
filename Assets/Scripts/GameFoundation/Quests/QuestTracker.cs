@@ -51,8 +51,9 @@ namespace GameFoundation.Quests
                 ContentUnlocks.RestoreClaimedRewards(catalog);
                 RoyalTributeService.Process(catalog, resources);
                 if (catalog != null) foreach (var entry in catalog.quests) QuestProgress.TryFail(entry, resources);
-                var quest = QuestProgress.Current(catalog);
-                if (QuestProgress.TryComplete(quest, resources)) GameNotifications.Post(GameFoundation.Localization.GameText.Get("Задание выполнено: ") + quest.title, NotificationKind.Positive);
+                if (catalog != null) foreach (var quest in catalog.quests)
+                    if (QuestProgress.TryComplete(quest, resources))
+                        GameNotifications.Post(GameFoundation.Localization.GameText.Get("Задание выполнено: ") + quest.title, NotificationKind.Positive);
                 ActivateDialogues();
             }
             finally { evaluating = false; }

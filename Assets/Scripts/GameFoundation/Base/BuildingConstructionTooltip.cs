@@ -26,6 +26,7 @@ namespace GameFoundation.Base
         [SerializeField, Min(0f)] private float descriptionHorizontalPadding = 68f;
 
         private CanvasGroup group;
+        internal bool IsShowing => group != null && group.alpha > .01f;
         private RectTransform rect;
         private ResourceType firstResource, secondResource;
         private int firstCost, secondCost;

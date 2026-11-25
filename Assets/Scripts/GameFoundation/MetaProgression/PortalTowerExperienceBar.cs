@@ -23,6 +23,7 @@ namespace GameFoundation.MetaProgression
         private GameFoundation.Localization.LocalizationService language;
         private void OnEnable()
         {
+            if (!ExpeditionLocationRules.CrystalsAllowed) { gameObject.SetActive(false); return; }
             progression.Changed += Refresh;
             progression.EnergyChanged += Refresh;
             progression.EnergyLightCountChanged += ShowLightChange;
@@ -176,7 +177,8 @@ namespace GameFoundation.MetaProgression
                 int threshold = PortalEnergyRules.LightThreshold(progression.Balance, i, progression.CrystalEfficiencyRank);
                 var crystalRect = energyCrystals[i].rectTransform;
                 energyCrystals[i].GetComponent<ResourceTooltipTrigger>().Initialize(
-                    string.Format(PortalArsenalPopup.T("energy.threshold", "Энергия для зажигания: {0}"), threshold), crystalRect);
+                    string.Format(PortalArsenalPopup.T("energy.threshold.numbered", "Энергия для зажигания {0} луча:\n{1}"),
+                        GameFoundation.Localization.LocalizationService.Instance?.Language == "ru" ? new[] { "второго", "третьего", "четвёртого", "пятого", "шестого" }[i] : (i + 2).ToString(), threshold), crystalRect, 700f);
                 energyTicks[i].gameObject.SetActive(threshold <= progression.EnergyCapacity);
                 energyTicks[i].anchorMin = energyTicks[i].anchorMax = new Vector2((float)threshold / progression.EnergyCapacity,.5f);
                 energyTicks[i].anchoredPosition = Vector2.zero;

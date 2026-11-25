@@ -10,7 +10,7 @@ internal static class TributeTooltip
     {
         string received = russian ? "За получение" : "For receiving";
         string tax = russian ? "дополнительный налог" : "additional tax";
-        return $"\n\n{received} {amount}\u00a0<size=200%><sprite name=\"{icon}\"></size> – {tax} {amount}\u00a0<size=200%><sprite name=\"TributeOreIcon\"></size>.";
+        return $"\n\n{received} {amount}\u00a0<size=260%><sprite name=\"{icon}\"></size> {tax} {amount}\u00a0<size=260%><sprite name=\"TributeOreIcon\"></size>.";
     }
 
     internal static TMP_SpriteAsset Icons(ResourceType ore)
@@ -25,7 +25,7 @@ internal static class TributeTooltip
         return icons;
     }
 
-    private static TMP_SpriteAsset Make(Sprite sprite, string name)
+    internal static TMP_SpriteAsset Make(Sprite sprite, string name)
     {
         var asset = ScriptableObject.CreateInstance<TMP_SpriteAsset>();
         asset.spriteSheet = sprite.texture;

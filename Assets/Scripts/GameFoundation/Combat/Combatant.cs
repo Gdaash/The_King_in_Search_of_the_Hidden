@@ -21,18 +21,18 @@ namespace GameFoundation.Combat
             (equipment switch
             {
                 EquipmentKind.Bow => EquipmentUpgrades.Multiplier(EquipmentKind.LeatherArmor),
-                EquipmentKind.Sword or EquipmentKind.IronArmor => EquipmentUpgrades.Multiplier(EquipmentKind.IronArmor),
+                EquipmentKind.Sword or EquipmentKind.IronArmor or EquipmentKind.Crossbow => EquipmentUpgrades.Multiplier(EquipmentKind.IronArmor),
                 _ => 1f
             });
         public float SpeedBeforeLevel => Mathf.Max(.1f,baseSpeed+(modifiers!=null?modifiers.bonusSpeed:0)) * (equipment == GameFoundation.Base.EquipmentKind.Cart ? GameFoundation.Base.EquipmentUpgrades.Multiplier(equipment) : 1);
         public float DamageBeforeLevel => (weapon!=null?Mathf.Max(0,weapon.damage+(modifiers!=null?modifiers.UnifiedBonusDamage:0)):0) *
-            (equipment is EquipmentKind.Sword or EquipmentKind.Bow or EquipmentKind.Spear ? GameFoundation.Base.EquipmentUpgrades.Multiplier(equipment) : 1);
+            (equipment is EquipmentKind.Sword or EquipmentKind.Bow or EquipmentKind.Spear or EquipmentKind.Crossbow or EquipmentKind.Sling ? GameFoundation.Base.EquipmentUpgrades.Multiplier(equipment) : 1);
         public float IntervalBeforeLevel => Mathf.Max(.05f,(weapon!=null?weapon.interval:1.5f)-(modifiers!=null?modifiers.bonusAttackSpeed:0));
         public float RangeBeforeLevel => Mathf.Max(0,(weapon!=null?weapon.range:0)+(modifiers!=null?modifiers.bonusAttackRange:0));
         public float Damage => DamageBeforeLevel*MilitaryExperience.Multiplier(this);
         public float Interval => IntervalBeforeLevel/MilitaryExperience.Multiplier(this);
         public float Range => RangeBeforeLevel*MilitaryExperience.Multiplier(this);
-        public float ArmorForLevel(int level) => Mathf.Max(0,baseArmor*(1+(Mathf.Clamp(level,1,50)-1)*.025f)+(modifiers!=null?modifiers.bonusArmor:0));
+        public float ArmorForLevel(int level) => Mathf.Max(0,baseArmor*(1+(Mathf.Clamp(level,1,50)-1)*(EntityBalance.Progression?.enemyArmorGrowthPerRank ?? .025f))+(modifiers!=null?modifiers.bonusArmor:0));
         public float Armor => ArmorForLevel(GetComponent<EnemyLevel>()?.Level??1);
         public float ResistanceMultiplier(DamageType type)
         {

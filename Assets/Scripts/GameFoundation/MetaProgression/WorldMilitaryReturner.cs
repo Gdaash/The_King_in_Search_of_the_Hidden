@@ -18,6 +18,7 @@ namespace GameFoundation.MetaProgression
         {
             portal = targetPortal;
             arrived = onArrived;
+            GetComponent<MilitaryExperience>()?.BeginRetreat();
             body = GetComponent<Rigidbody2D>();
             initialScaleX = Mathf.Abs(transform.localScale.x);
             WorldMilitaryArrivalMover arrivalMover = GetComponent<WorldMilitaryArrivalMover>();

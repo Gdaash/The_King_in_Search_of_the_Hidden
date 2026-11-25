@@ -38,9 +38,7 @@ public static class EquipmentUpgradeSetup
             var r=(RectTransform)Find(root.transform,column); r.anchoredPosition = new Vector2(column=="Product Column"?-492:column=="Price Column"?-282:-126,190);
         }
         var wood=AssetDatabase.LoadAssetAtPath<ResourceType>("Assets/Resources/ResourceTypes/Wood.asset");
-        var iron=AssetDatabase.LoadAssetAtPath<ResourceType>("Assets/Resources/ResourceTypes/Iron.asset");
-        // Resource asset is named IronOre in some earlier project versions.
-        if(iron==null)iron=AssetDatabase.LoadAssetAtPath<ResourceType>("Assets/Resources/ResourceTypes/IronOre.asset");
+        var iron=AssetDatabase.LoadAssetAtPath<ResourceType>("Assets/Resources/ResourceTypes/IronOre.asset");
         view.rows = new BlacksmithUpgradeView.Row[3];
         var so = new SerializedObject(craft);
         var cart = new SerializedObject(root.GetComponent<WarehouseCartPurchaseView>());

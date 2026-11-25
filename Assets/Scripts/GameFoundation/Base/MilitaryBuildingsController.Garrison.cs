@@ -174,6 +174,7 @@ namespace GameFoundation.Base
             if (definition != null) garrisonDetails.Show(definition, selection.Profile);
             garrisonDisarm.gameObject.SetActive(selection.Profile != null);
             garrisonDisarm.interactable = selection.Profile != null;
+            MilitaryTrainingView.SetDisarmHint(garrisonDisarm, selection.Unit, GarrisonEquipment(selection.Unit));
             disarmLabel.text = GameText.Get("Разоружить");
             disarmLabel.color = garrisonDisarm.interactable ? new Color(.55f, .85f, .54f) : new Color(.64f, .59f, .68f);
         }
@@ -192,20 +193,22 @@ namespace GameFoundation.Base
                 secondPriceAffordable: HasGarrisonResource(next.resourceB, next.costB));
         }
 
+        private static ResourceType GarrisonEquipment(ResourceType unit) => ResourceCatalog.Find(unit?.Id switch
+        {
+            "Spearman" => "Spear",
+            "Slinger" => "Sling",
+            "Archer" => "Bow",
+            "Swordsman" => "Sword",
+            "Crossbowman" => "Crossbow",
+            _ => ""
+        });
+
         private void DisarmGarrisonWarrior()
         {
             var choice = garrisonWarriors.Find(item => item.Profile.id == selectedProfile);
             if (choice.Profile == null) return;
             selectedProfile = null;
-            string weapon = choice.Unit.Id switch
-            {
-                "Spearman" => "Spear",
-                "Archer" => "Bow",
-                "Swordsman" => "Sword",
-                "Crossbowman" => "Crossbow",
-                _ => null
-            };
-            MilitaryTrainingView.DisarmStored(choice.Unit, ResourceCatalog.Find(weapon), choice.Profile);
+            MilitaryTrainingView.DisarmStored(choice.Unit, GarrisonEquipment(choice.Unit), choice.Profile);
         }
     }
 }

@@ -109,6 +109,8 @@ namespace GameFoundation.Audio
             resourceAmounts.Clear();
             resourceVoiceEnds.Clear();
             resourceSource.Stop();
+            ObserveSettings();
+            observedSettings?.ApplyMaster();
             PlaySceneMusic(scene.name);
             DiscoverRuntimeObjects();
         }

@@ -60,8 +60,10 @@ public class HexManager : MonoBehaviour
     private void AssignHexContents()
     {
         int difficulty = GameFoundation.MetaProgression.DayCycleService.CurrentPortalDifficulty;
+        bool forest = gameObject.scene.name == "World" &&
+            GameFoundation.MetaProgression.DayCycleService.CurrentPortalLocationId == "forest";
         IReadOnlyList<HexGroupSettings> activeGroups = groups;
-        if (difficulty > 1 && difficultyTable != null && difficultyTable.TryGetExactGroups(difficulty, out var configuredGroups))
+        if (gameObject.scene.name == "World" && difficultyTable != null && difficultyTable.TryGetExactGroups(difficulty, out var configuredGroups))
             activeGroups = configuredGroups;
         HexBlocker[] allHexes = Object.FindObjectsByType<HexBlocker>(FindObjectsSortMode.None);
         var groupedHexes = allHexes.GroupBy(h => h.groupID);
@@ -74,7 +76,10 @@ public class HexManager : MonoBehaviour
             
             if (settings != null && settings.prefabsForGroup.Count > 0)
             {
-                List<HexPrefabData> spawnPool = PrepareSpawnPool(settings.prefabsForGroup, hexesInGroup.Count);
+                var entries = settings.prefabsForGroup;
+                if (forest && currentID == 2)
+                    entries = entries.Where(entry => entry.contentID != "magic_ore_mine").ToList();
+                List<HexPrefabData> spawnPool = PrepareSpawnPool(entries, hexesInGroup.Count);
                 ShuffleList(hexesInGroup);
 
                 for (int i = 0; i < hexesInGroup.Count; i++)
@@ -104,7 +109,21 @@ public class HexManager : MonoBehaviour
                 }
             }
         }
-        EnsureGuaranteedMagicOre(allHexes, activeGroups);
+        if (forest)
+        {
+            if (Random.value < (GameFoundation.Base.EntityBalance.Spawn?.forestSecondRingOreChance ?? .3f)) EnsureForestOre(allHexes, activeGroups, GameFoundation.Base.EntityBalance.Spawn?.forestChanceRing ?? 2);
+            EnsureForestOre(allHexes, activeGroups, GameFoundation.Base.EntityBalance.Spawn?.forestGuaranteedOreRing ?? 3);
+        }
+        if (gameObject.scene.name == "World" && GameFoundation.MetaProgression.DayCycleService.CurrentPortalLocationId == "steppes")
+        {
+            int cartCount = allHexes.Count(_ => Random.value < (GameFoundation.Base.EntityBalance.Spawn?.steppeCartHexChance ?? .25f));
+            var empty = allHexes.Where(hex => hex.prefabToSpawn == null).ToList();
+            ShuffleList(empty);
+            for (int i = 0; i < Mathf.Min(cartCount, empty.Count); i++)
+                empty[i].HasAbandonedCart = true;
+        }
+        if (gameObject.scene.name == "World")
+            GameFoundation.MetaProgression.Reconnaissance.Mark(allHexes, activeGroups);
     }
 
     public static bool IsMagicOreContent(GameObject prefab)
@@ -115,23 +134,21 @@ public class HexManager : MonoBehaviour
         return prefab.GetComponentsInChildren<ResourceRequester>(true).Any(requester => requester.ProducesResource(ore));
     }
 
-    private void EnsureGuaranteedMagicOre(HexBlocker[] hexes, IReadOnlyList<HexGroupSettings> activeGroups)
+    private static void EnsureForestOre(HexBlocker[] hexes, IReadOnlyList<HexGroupSettings> activeGroups, int ring)
     {
-        // Base also has a HexManager, but the ore guarantee belongs to expeditions only.
-        if (gameObject.scene.name != "World") return;
-        int ring = GameFoundation.MetaProgression.DayCycleService.GuaranteedMagicOreRing;
-        if (ring == 0) return;
         var candidates = hexes.Where(hex => hex.GetComponentInParent<HexMapGenerator>() is HexMapGenerator generator &&
             generator.IsRingHex(hex.transform, ring)).ToList();
         if (candidates.Any(hex => IsMagicOreContent(hex.prefabToSpawn))) return;
-        var ore = activeGroups.Concat(groups).SelectMany(group => group.prefabsForGroup)
+        candidates.RemoveAll(hex => hex.WillAutoUnlock || hex.prefabToSpawn != null &&
+            hex.prefabToSpawn.GetComponentInChildren<SpiderForest>() != null);
+        var ore = activeGroups.SelectMany(group => group.prefabsForGroup)
             .FirstOrDefault(data => IsMagicOreContent(data.prefab));
         if (ore == null || candidates.Count == 0)
         {
             Debug.LogError($"[HexManager] Cannot guarantee magical ore: missing ore prefab or ring {ring}.");
             return;
         }
-        var target = candidates[Random.Range(0, candidates.Count)];
+        var target = candidates.OrderBy(hex => hex.prefabToSpawn != null).ThenBy(_ => Random.value).First();
         var danger = ore.prefab.GetComponentInChildren<DangerSource>(true);
         target.AssignContent(ore.prefab, danger != null ? danger.dangerLevel : 0, false);
     }

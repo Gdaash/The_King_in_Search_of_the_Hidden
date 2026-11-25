@@ -1,4 +1,4 @@
-﻿using GameFoundation.MetaProgression;
+using GameFoundation.MetaProgression;
 using GameFoundation.Saves;
 using UnityEngine;
 
@@ -9,7 +9,7 @@ namespace GameFoundation.Base
         public const int HouseCount = 8;
         public const string Fields = "housing_fields";
         private const string Prefix = "foundation.housing.district.";
-        private const int ExtraHouseCapacity = 5;
+        private static int ExtraHouseCapacity => EntityBalance.Daily?.extraHouseCapacity ?? 5;
         public static int HouseCapacityGain(int index, int rank) => index == 0 && rank == 0
             ? BuildingUpgradeService.Catalog?.Find("housing")?.constructionCapacity ?? 10 : ExtraHouseCapacity;
 
@@ -72,7 +72,7 @@ namespace GameFoundation.Base
             for (int i = 0; i < HouseCount; i++)
                 if (CanPurchaseHouse(i)) return true;
             return CanPurchaseAnnex(ExpeditionTasks.Coop) ||
-                CanPurchaseAnnex(Fields);
+                CanPurchaseAnnex(Fields) || CanPurchaseAnnex("bakery");
         }
 
         public static bool TryPurchaseHouse(int index)
@@ -88,21 +88,26 @@ namespace GameFoundation.Base
             if (!ExpeditionTasks.CoopBuilt) return false;
             var chicken = ResourceCatalog.Find("Chicken");
             return GlobalResourceManager.Instance != null && GlobalResourceManager.Instance.TryExchangeResources(
-                chicken, 1, chicken, 0, ResourceCatalog.Find("Berry"), 1);
+                chicken, 1, chicken, 0, ResourceCatalog.Find("Meat"), 1);
         }
 
         public readonly struct Production
         {
-            public readonly int Chickens, Capacity, Chicks, Eggs, FieldFood;
+            public readonly int Chickens, Capacity, Chicks, Eggs, FieldFood, FlourUsed, Bread;
             internal readonly int First, Second, RestingPairs;
             public int ChicksKept => Mathf.Min(Chicks, Mathf.Max(0, Capacity - Chickens));
-            public int Food => Eggs + Chicks - ChicksKept + FieldFood;
-            internal Production(int chickens, int capacity, int chicks, int eggs, int fieldFood, int first, int second, int pairCredit)
+            public int BerryFood => Eggs + Chicks - ChicksKept + FieldFood;
+            public int Food => BerryFood + Bread;
+            internal Production(int chickens, int capacity, int chicks, int eggs, int fieldFood, int first, int second, int pairCredit, int flourUsed = 0)
             {
                 Chickens = chickens; Capacity = capacity; Chicks = chicks; Eggs = eggs;
                 FieldFood = fieldFood; First = first; Second = second; RestingPairs = pairCredit;
+                FlourUsed = flourUsed; Bread = flourUsed * (EntityBalance.Daily?.breadPerFlour ?? 2);
             }
         }
+
+        public static int BakeryCapacity => BuildingUpgradeService.IsBuilt("bakery")
+            ? (1 + BuildingUpgradeService.Level("bakery")) * (EntityBalance.Daily?.bakeryInputPerLevel ?? 1) : 0;
 
         public static Production Forecast()
         {
@@ -112,12 +117,14 @@ namespace GameFoundation.Base
                 ? BuildingUpgradeService.Catalog?.Find(Fields)?.constructionCapacity ?? 0 : 0;
             return Calculate(chickens, ExpeditionTasks.CoopCapacity, fieldFood,
                 SaveSlotPrefs.GetInt(Prefix + "egg.first"), SaveSlotPrefs.GetInt(Prefix + "egg.second"),
-                SaveSlotPrefs.GetInt(Prefix + "egg.third"), SaveSlotPrefs.GetInt(Prefix + "restingPairs"));
+                SaveSlotPrefs.GetInt(Prefix + "egg.third"), SaveSlotPrefs.GetInt(Prefix + "restingPairs"),
+                Mathf.Min(BakeryCapacity, stock?.GetResourceAmount(ResourceCatalog.Find("Flour")) ?? 0,
+                    (int.MaxValue - (stock?.GetResourceAmount(ResourceCatalog.Find("Bread")) ?? 0)) / Mathf.Max(1, EntityBalance.Daily?.breadPerFlour ?? 2)));
         }
 
         // Age buckets preserve each hen's three-day laying cadence. New birds start at age zero.
         internal static Production Calculate(int chickens, int capacity, int fieldFood,
-            int first, int second, int third, int pairCredit)
+            int first, int second, int third, int pairCredit, int flourUsed = 0)
         {
             third = Mathf.Clamp(third, 0, chickens);
             second = Mathf.Clamp(second, 0, chickens - third);
@@ -125,13 +132,15 @@ namespace GameFoundation.Base
             first += chickens - first - second - third;
             int pairs = chickens / 2;
             int completed = Mathf.Clamp(pairCredit, 0, pairs);
-            return new Production(chickens, capacity, completed, third, fieldFood, first, second, pairs - completed);
+            return new Production(chickens, capacity, completed, third, fieldFood, first, second, pairs - completed, flourUsed);
         }
 
         public static void Produce()
         {
             var stock = GlobalResourceManager.Instance;
             if (stock == null) return;
+            using var batch = SaveSlotPrefs.Batch();
+            CraftProduction.CompleteLegacyCraftOrders();
             var result = Forecast();
             if (ExpeditionTasks.CoopBuilt)
             {
@@ -141,7 +150,11 @@ namespace GameFoundation.Base
                 SaveSlotPrefs.SetInt(Prefix + "restingPairs", result.RestingPairs);
                 if (result.ChicksKept > 0) stock.AddResource(ResourceCatalog.Find("Chicken"), result.ChicksKept);
             }
-            if (result.Food > 0) stock.AddResource(ResourceCatalog.Find("Berry"), result.Food);
+            if (result.FieldFood > 0) stock.AddResource(ResourceCatalog.Find("Apple"), result.FieldFood);
+            int animalFood = result.Eggs + result.Chicks - result.ChicksKept;
+            if (animalFood > 0) stock.AddResource(ResourceCatalog.Find("Meat"), animalFood);
+            if (result.FlourUsed > 0 && stock.TrySpendResource(ResourceCatalog.Find("Flour"), result.FlourUsed))
+                stock.AddResource(ResourceCatalog.Find("Bread"), result.Bread);
 
         }
     }

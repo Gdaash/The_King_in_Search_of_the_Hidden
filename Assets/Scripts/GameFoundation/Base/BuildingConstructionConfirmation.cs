@@ -14,7 +14,13 @@ namespace GameFoundation.Base
         private BaseBuildingConstruction target;
         public BaseBuildingConstruction Target => target;
 
-        private void Awake() { confirm.onClick.AddListener(Confirm); cancel.onClick.AddListener(Cancel); }
+        private void Awake()
+        {
+            confirm.onClick.AddListener(Confirm);
+            cancel.onClick.AddListener(Cancel);
+            GameFoundation.Quests.QuestTutorialArrow.Attach(confirm, () => target != null &&
+                GameFoundation.Quests.StartingExpeditionQuests.GuideConstruction(target.BuildingId) && confirm.IsInteractable());
+        }
         private void OnEnable()
         {
             GlobalResourceManager.OnResourceChanged += ResourceChanged;

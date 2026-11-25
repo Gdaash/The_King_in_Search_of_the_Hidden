@@ -44,7 +44,7 @@ namespace GameFoundation.Base
         private string alignedDeployment, alignedRules;
         private float alignedRulesY = float.NaN;
 
-        private static ResourceType ArmorFor(ResourceType unit) => unit?.Id switch
+        private static ResourceType ArmorFor(ResourceType unit) => EntityBalance.Recruitment(unit) is { } configured ? configured.armor : unit?.Id switch
         {
             "Archer" => ResourceCatalog.Find("LeatherArmor"),
             "Swordsman" or "Crossbowman" => ResourceCatalog.Find("IronArmor"),
@@ -54,13 +54,18 @@ namespace GameFoundation.Base
         internal bool DistrictPage { get; set; }
         internal Button ArmButton => armButton;
         public bool CanArmWarrior => CanArm(weapon, warrior);
+        private static ResourceType EquipmentFor(ResourceType unit, ResourceType fallback) => EntityBalance.Recruitment(unit) is { } recipe ? recipe.weapon : fallback;
+        private static int WeaponCost(ResourceType unit) => EntityBalance.Recruitment(unit)?.weaponAmount ?? 1;
+        private static int ArmorCost(ResourceType unit) => EntityBalance.Recruitment(unit)?.armorAmount ?? 1;
         internal bool CanArm(ResourceType equipment, ResourceType unit)
         {
             var manager = GlobalResourceManager.Instance;
+            equipment = EquipmentFor(unit, equipment);
             var armor = ArmorFor(unit);
+            int Required(ResourceType resource) => (resource == human ? 1 : 0) + (resource == equipment ? WeaponCost(unit) : 0) + (resource == armor ? ArmorCost(unit) : 0);
             return manager != null && human != null && unit != null &&
-                CraftProduction.FreeResidents(human) > 0 && (equipment == null || manager.GetResourceAmount(equipment) > 0) &&
-                (armor == null || manager.GetResourceAmount(armor) > 0) &&
+                CraftProduction.FreeResidents(human) >= Required(human) && (equipment == null || manager.GetResourceAmount(equipment) >= Required(equipment)) &&
+                (armor == null || manager.GetResourceAmount(armor) >= Required(armor)) &&
                 BuildingUpgradeService.GarrisonCount(manager) < BuildingUpgradeService.MilitaryCapacity(unit);
         }
 
@@ -187,13 +192,24 @@ namespace GameFoundation.Base
 
         public void Arm()
         {
+            if (!GameFoundation.Quests.TutorialInputGate.Allows(armButton)) return;
             using var save = GameFoundation.Saves.SaveSlotPrefs.Batch();
             using var notification = GameNotifications.BeginAction();
             if (!CanArmWarrior) return;
             var armor = ArmorFor(warrior);
-            if (GlobalResourceManager.Instance?.TryExchangeResources(human, 1, weapon ?? human,
-                weapon != null ? 1 : 0, warrior, 1, armor, armor != null ? 1 : 0) == true)
+            weapon = EquipmentFor(warrior, weapon);
+            var recruit = RecruitTraining.PrepareRecruit(warrior, GlobalResourceManager.Instance.GetResourceAmount(warrior));
+            bool armed = false;
+            try
             {
+                armed = GlobalResourceManager.Instance?.TryExchangeResources(human, 1, weapon ?? human,
+                    weapon != null ? WeaponCost(warrior) : 0, warrior, 1, armor, armor != null ? ArmorCost(warrior) : 0) == true;
+            }
+            finally { if (!armed) MilitaryExperienceService.Remove(recruit); }
+            if (armed)
+            {
+                if (warrior?.Id == "Spearman" && GlobalResourceManager.Instance.GetResourceAmount(warrior) >= 2)
+                    GameFoundation.Quests.RequiredTutorialProgress.Record("hired");
                 MilitaryExperienceService.GetStored(warrior, GlobalResourceManager.Instance.GetResourceAmount(warrior));
                 GameNotifications.Post(GameFoundation.Localization.GameText.Get("Вооружён: ") + (unitDescription != null ? unitDescription.Title : GameFoundation.Localization.GameText.Get("Воин")), NotificationKind.Positive, warrior.resourceIcon);
                 GameFoundation.Audio.GameAudioController.PlayUI(GameFoundation.Audio.GameAudioCue.RecruitWarrior, .7f);
@@ -207,6 +223,12 @@ namespace GameFoundation.Base
             Refresh();
         }
 
+        internal static void SetDisarmHint(Button button, ResourceType unit, ResourceType equipment)
+        {
+            BaseDisabledButtonHint.SetRefund(button, BaseDisabledButtonHint.Reason.Warriors,
+                GameText.Get("Вернётся в запас"), (ResourceCatalog.Find("Human"), 1), (EquipmentFor(unit, equipment), WeaponCost(unit)), (ArmorFor(unit), ArmorCost(unit)));
+        }
+
         internal static void DisarmStored(ResourceType unit, ResourceType equipment, MilitaryProfile profile)
         {
             using var save = GameFoundation.Saves.SaveSlotPrefs.Batch();
@@ -216,9 +238,10 @@ namespace GameFoundation.Base
             if (manager == null || unit == null || resident == null ||
                 !manager.TrySpendResource(unit, 1)) return;
             manager.AddResource(resident, 1);
-            if (equipment != null) manager.AddResource(equipment, 1);
+            equipment = EquipmentFor(unit, equipment);
+            if (equipment != null) manager.AddResource(equipment, WeaponCost(unit));
             var armor = ArmorFor(unit);
-            if (armor != null) manager.AddResource(armor, 1);
+            if (armor != null) manager.AddResource(armor, ArmorCost(unit));
             if (profile != null) MilitaryExperienceService.Remove(profile);
             else MilitaryExperienceService.RemoveStored(unit);
             GameNotifications.Post(GameText.Get("Воин разоружён"), NotificationKind.Normal, unit.resourceIcon);
@@ -228,6 +251,7 @@ namespace GameFoundation.Base
 
         private void Refresh()
         {
+            weapon = EquipmentFor(warrior, weapon);
             var manager = GlobalResourceManager.Instance;
             int humans = CraftProduction.FreeResidents(human);
             int weapons = manager != null && weapon != null ? manager.GetResourceAmount(weapon) : 0;
@@ -235,13 +259,14 @@ namespace GameFoundation.Base
             if (armButton != null) armButton.interactable = CanArmWarrior;
             if (disarmButton != null) disarmButton.interactable = manager != null && warriors > 0;
             var armor = ArmorFor(warrior);
-            bool hasArmor = armor == null || manager != null && manager.GetResourceAmount(armor) > 0;
+            bool hasArmor = armor == null || manager != null && manager.GetResourceAmount(armor) >= ArmorCost(warrior);
             RefreshArmorPrice(armor, hasArmor);
             bool garrisonFull = BuildingUpgradeService.GarrisonCount(manager) >= BuildingUpgradeService.MilitaryCapacity(warrior);
             BaseDisabledButtonHint.Set(armButton, humans <= 0 ? BaseDisabledButtonHint.Reason.Residents : garrisonFull ? BaseDisabledButtonHint.Reason.MilitaryCapacity : BaseDisabledButtonHint.Reason.Weapons,
                 reasonText: garrisonFull && humans > 0 ? GameText.Get("Гарнизон заполнен") :
-                    humans > 0 && !hasArmor ? GameText.Get("Недостаточно ресурсов") : null);
-            BaseDisabledButtonHint.Set(disarmButton, BaseDisabledButtonHint.Reason.Warriors);
+                    humans > 0 && !hasArmor ? GameText.Format("Не хватает снаряжения: {0}", armor.DisplayName) :
+                    weapon != null && weapons <= 0 ? GameText.Format("Не хватает снаряжения: {0}", weapon.DisplayName) : null);
+            SetDisarmHint(disarmButton, warrior, weapon);
             if (humanAmount != null) humanAmount.text = humans.ToString();
             if (weaponAmount != null)
             {
@@ -250,7 +275,7 @@ namespace GameFoundation.Base
             }
             if (warriorAmount != null) warriorAmount.text = warriors.ToString();
             if (humanCostAmount != null) { humanCostAmount.text = "1"; humanCostAmount.color = humans > 0 ? affordableColor : unaffordableColor; }
-            if (weaponCostAmount != null) { weaponCostAmount.gameObject.SetActive(weapon != null); weaponCostAmount.text = "1"; weaponCostAmount.color = weapons > 0 ? affordableColor : unaffordableColor; }
+            if (weaponCostAmount != null) { weaponCostAmount.gameObject.SetActive(weapon != null); weaponCostAmount.text = WeaponCost(warrior).ToString(); weaponCostAmount.color = weapons >= WeaponCost(warrior) ? affordableColor : unaffordableColor; }
             ApplyIcon(humanIcon, human);
             ApplyIcon(weaponIcon, weapon);
             ApplyIcon(warriorIcon, warrior);
@@ -290,7 +315,7 @@ namespace GameFoundation.Base
             layout.iconAmountGap = armor != null ? 2 : 6;
             layout.labelGap = armor != null ? 6 : 16;
             ApplyIcon(armorCostIcon, armor);
-            armorCostAmount.text = "1";
+            armorCostAmount.text = ArmorCost(warrior).ToString();
             armorCostAmount.color = affordable ? affordableColor : unaffordableColor;
         }
 

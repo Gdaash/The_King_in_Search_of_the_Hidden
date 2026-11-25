@@ -14,7 +14,7 @@ namespace GameFoundation.Settings
         private void Awake() => GetComponent<Button>().onClick.AddListener(Open);
         private void Update()
         {
-            if (GameFoundation.MetaProgression.PortalArsenalPopup.IsOpen || GameFoundation.MetaProgression.PortalArsenalPopup.ClosedFrame == Time.frameCount) return;
+            if (!GameFoundation.Quests.TutorialInputGate.Locked && (GameFoundation.MetaProgression.PortalArsenalPopup.IsOpen || GameFoundation.MetaProgression.PortalArsenalPopup.ClosedFrame == Time.frameCount)) return;
 #if UNITY_EDITOR
             if (EditorWaveCheatPopup.IsOpen || EditorWaveCheatPopup.ClosedFrame == Time.frameCount) return;
 #endif
@@ -22,13 +22,13 @@ namespace GameFoundation.Settings
             if (!GameFoundation.Base.BuildingConstructionEffect.BlocksInput && Input.GetKeyDown(KeyCode.Escape) && (!menu || !menu.gameObject.activeInHierarchy && menu.ClosedFrame != Time.frameCount) &&
                 !GameFoundation.MetaProgression.PortalCloudTransition.IsLoading)
             {
-                if (!GameFoundation.UI.PopupMotion.ConsumeEscape()) Open();
+                if (GameFoundation.Quests.TutorialInputGate.Locked || !GameFoundation.UI.PopupMotion.ConsumeEscape()) Open();
             }
         }
         public void Open()
         {
-            if (GameFoundation.MetaProgression.FirstRunLightTutorial.EmergencyReturnRequired) return;
-            if (GameFoundation.MetaProgression.PortalArsenalPopup.IsOpen) return;
+            // Pause and saving remain available even during an emergency tutorial.
+            if (GameFoundation.MetaProgression.PortalArsenalPopup.IsOpen && !GameFoundation.Quests.TutorialInputGate.Locked) return;
             if (!menuPrefab) return;
             var canvas = GetComponentInParent<Canvas>().rootCanvas;
             if (!settings) { settings = Instantiate(settingsPrefab, canvas.transform); settings.gameObject.SetActive(false); }

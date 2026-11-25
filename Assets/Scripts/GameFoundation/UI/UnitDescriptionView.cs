@@ -132,7 +132,8 @@ namespace GameFoundation.UI
         public void Refresh()
         {
             if (definition == null || rows == null || rowTemplate == null || stats == null) return;
-            int stars = MilitaryExperienceService.Stars(profile);
+            int stars = profile != null ? MilitaryExperienceService.Stars(profile) :
+                definition.isEnemy ? 0 : RecruitTraining.StartingLevel(definition.resource);
             int enemyLevel = liveUnit != null ? liveUnit.GetComponent<EnemyLevel>()?.Level ?? 1 : AlarmSystem.Instance != null ? AlarmSystem.Instance.EnemyLevel : 1;
             float multiplier = definition.isEnemy ? EnemyLevel.MultiplierForLevel(enemyLevel) : 1f + stars * .1f;
             if (enemyLevelStars != null) { enemyLevelStars.gameObject.SetActive(definition.isEnemy); enemyLevelStars.SetStars(enemyLevel, AlarmSystem.MaximumEnemyLevel); }
@@ -144,6 +145,7 @@ namespace GameFoundation.UI
                 if (combat != null && combat.weapon != null)
                     description.text += "\n\n" + GameFoundation.Combat.CombatEffectText.Description(combat.weapon.damageType);
             }
+            LayoutDescription();
             if (portrait != null)
             {
                 portrait.enabled = definition.Portrait != null;
@@ -151,16 +153,19 @@ namespace GameFoundation.UI
             }
             if (progress != null)
             {
-                int earned = 0;
-                for (int level = 0; level < stars; level++) earned += MilitaryExperienceService.ExperienceForNextStar(level);
-                progress.text = definition.isEnemy ? string.Format(UnitDescriptionText.Get("enemy.level.detail", GameFoundation.Localization.GameText.Get("Уровень {0}/50 · без опыта")), enemyLevel) : profile == null ? T("recruit", GameFoundation.Localization.GameText.Get("Новобранец · без звёзд")) :
+                int earned = MilitaryExperienceService.ExperienceForLevel(stars);
+                progress.text = definition.isEnemy ? string.Format(UnitDescriptionText.Get("enemy.level.detail", GameFoundation.Localization.GameText.Get("Уровень {0}/50 · без опыта")), enemyLevel) :
+                    stars >= 10 ? string.Format(UnitDescriptionText.Get("military.veteran.progress", "Ветеран · уровень {0}/10 · опыт {1}"), MilitaryExperienceService.DisplayLevel(stars),
+                        stars >= MilitaryExperienceService.MaximumRank ? T("maximum", "максимум") : ((profile?.experience ?? earned) - earned) + " / " + MilitaryExperienceService.ExperienceForNextStar(stars)) :
+                    profile == null && stars > 0 ? string.Format(UnitDescriptionText.Get("military.training.preview", "Новый боец · уровень {0}/10"), stars) :
+                    profile == null ? T("recruit", GameFoundation.Localization.GameText.Get("Новобранец · без звёзд")) :
                     string.Format(T("progress", GameFoundation.Localization.GameText.Get("Уровень {0}/10 · опыт {1}")), stars,
-                        stars >= 10 ? T("maximum", GameFoundation.Localization.GameText.Get("максимум")) : (profile.experience - earned) + " / " + MilitaryExperienceService.ExperienceForNextStar(stars));
+                        (profile.experience - earned) + " / " + MilitaryExperienceService.ExperienceForNextStar(stars));
             }
             if (footer != null)
             {
                 footer.gameObject.SetActive(!definition.isEnemy);
-                footer.text = definition.isEnemy ? string.Empty : string.Format(T("footer_compact", GameFoundation.Localization.GameText.Get("За убийство: {0} опыта · за помощь: {1}\nНовый день полностью восстанавливает здоровье.")), MilitaryExperience.KillExperience, MilitaryExperience.AssistExperience);
+                footer.text = definition.isEnemy ? string.Empty : UnitDescriptionText.Get("military.combat.experience", "1 опыт за секунду участия в бою с видимым врагом.\nНовый день полностью восстанавливает здоровье.");
             }
 
             int visible = 0;
@@ -206,6 +211,30 @@ namespace GameFoundation.UI
                 if (!Mathf.Approximately(rect.rect.height, height))
                     rect.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, height);
             }
+        }
+
+        // Description wraps differently per unit and locale; move the table as one block.
+        private void LayoutDescription()
+        {
+            if (description == null || scroll == null) return;
+            var rule = transform.Find("Rule") as RectTransform;
+            if (rule == null) return;
+            var rect = description.rectTransform;
+            QuestReadingText.Ensure(description);
+            var reading = description.GetComponent<QuestReadingText>();
+            reading.Refresh();
+            float height = Mathf.Ceil(reading.Display.GetPreferredValues(description.text, rect.rect.width, float.PositiveInfinity).y);
+            float top = rect.anchoredPosition.y + rect.rect.height * (1f - rect.pivot.y);
+            rect.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, height);
+            rect.anchoredPosition = new Vector2(rect.anchoredPosition.x, top - height * (1f - rect.pivot.y));
+            float target = top - height - 16f;
+            float shift = target - rule.anchoredPosition.y;
+            if (Mathf.Abs(shift) < .1f) return;
+            rule.anchoredPosition += Vector2.up * shift;
+            foreach (string name in new[] { "Table Heading", "Value Heading" })
+                if (transform.Find(name) is RectTransform heading) heading.anchoredPosition += Vector2.up * shift;
+            var viewport = (RectTransform)scroll.transform;
+            viewport.offsetMax += Vector2.up * shift;
         }
 
         public float FitTooltipHeight()

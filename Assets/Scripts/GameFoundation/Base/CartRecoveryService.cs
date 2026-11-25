@@ -26,13 +26,13 @@ namespace GameFoundation.Base
             cart = Resources.Load<ResourceType>("ResourceTypes/Cart"); wood = Resources.Load<ResourceType>("ResourceTypes/Wood");
             cartCost = WarehouseCartPurchaseView.DefaultWoodCost;
             var workshop = Object.FindAnyObjectByType<WarehouseCartPurchaseView>(FindObjectsInactive.Include);
-            if (workshop != null) cartCost = workshop.WoodCost;
+            if (workshop != null) { cartCost = workshop.WoodCost; wood = workshop.InputResource; }
         }
         public static bool HasLivingCarrier() => Object.FindObjectsByType<Porter>(FindObjectsSortMode.None)
             .Any(p => !p.TryGetComponent<Health>(out var health) || health.CurrentHealth > 0);
         public static bool NeedsHelp(GlobalResourceManager resources, ResourceType cart, ResourceType wood, int price) =>
             !FirstExpeditionRecovery.Pending && resources != null && cart != null && wood != null && resources.GetResourceAmount(cart) == 0 &&
-            (!BuildingUpgradeService.IsBuilt("blacksmith") || resources.GetResourceAmount(wood) < price) && !HasLivingCarrier();
+            (!BuildingUpgradeService.IsBuilt("blacksmith") || (EntityBalance.Recipe("Cart") != null ? !EntityBalance.CanCraft("Cart") : resources.GetResourceAmount(wood) < price)) && !HasLivingCarrier();
         private void Update()
         {
             if (showing || Time.unscaledTime < nextCheck || PlaytestSettings.TutorialsAndQuestsDisabled) return;

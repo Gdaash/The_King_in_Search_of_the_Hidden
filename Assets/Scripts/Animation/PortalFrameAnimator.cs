@@ -28,7 +28,9 @@ public sealed class PortalFrameAnimator : MonoBehaviour
         if (_spriteRenderer == null || frames == null || frames.Length == 0)
             return;
 
-        int frameIndex = Mathf.FloorToInt(Time.time * framesPerSecond) % frames.Length;
-        _spriteRenderer.sprite = frames[frameIndex];
+        double cycleTime = frames.Length / (double)framesPerSecond;
+        int frameIndex = (int)((Time.unscaledTimeAsDouble % cycleTime) * framesPerSecond) % frames.Length;
+        Sprite frame = frames[frameIndex];
+        if (_spriteRenderer.sprite != frame) _spriteRenderer.sprite = frame;
     }
 }

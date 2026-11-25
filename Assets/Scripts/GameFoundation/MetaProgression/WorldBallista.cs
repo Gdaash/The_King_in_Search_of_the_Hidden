@@ -16,17 +16,19 @@ namespace GameFoundation.MetaProgression
         private Collider2D target;
         private float nextSearch, nextShot;
         public WorldEngineer Operator { get; private set; }
+        private MilitaryExperience operatorExperience;
 
         internal bool TryEnter(WorldEngineer engineer)
         {
             if (!IsAlive || Operator != null) return false;
             Operator = engineer;
+            operatorExperience = engineer.GetComponent<MilitaryExperience>();
             return true;
         }
 
         internal void Release(WorldEngineer engineer)
         {
-            if (Operator == engineer) Operator = null;
+            if (Operator == engineer) { Operator = null; operatorExperience = null; }
         }
 
         private void OnDisable() => Operator?.LeaveBallista();
@@ -46,9 +48,11 @@ namespace GameFoundation.MetaProgression
             if (target == null || !CombatTargetRegistry.IsAlive(target.transform)) return;
             Vector2 direction = (Vector2)target.bounds.center - (Vector2)rotatingHead.position;
             if (direction.sqrMagnitude < .001f || direction.sqrMagnitude > attackRange * attackRange) return;
+            bool lit = Operator.HasLightForShot();
+            if (lit) operatorExperience?.NotifyCombatParticipation(attackRange);
             var aim = Quaternion.Euler(0, 0, Mathf.Atan2(direction.y, direction.x) * Mathf.Rad2Deg);
             rotatingHead.rotation = Quaternion.RotateTowards(rotatingHead.rotation, aim, turnSpeed * Time.deltaTime);
-            if (Quaternion.Angle(rotatingHead.rotation, aim) > 3f || Time.time < nextShot || !Operator.HasLightForShot()) return;
+            if (Quaternion.Angle(rotatingHead.rotation, aim) > 3f || Time.time < nextShot || !lit) return;
 
             nextShot = Time.time + attackInterval;
             var bolt = Instantiate(boltPrefab, rotatingHead.position, aim);

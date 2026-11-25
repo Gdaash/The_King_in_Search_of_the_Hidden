@@ -1,4 +1,4 @@
-﻿using UnityEngine;
+using UnityEngine;
 using UnityEngine.SceneManagement;
 
 namespace GameFoundation.MetaProgression
@@ -12,6 +12,7 @@ namespace GameFoundation.MetaProgression
         {
             if (!CanEnterRun) return;
             GameFoundation.Saves.SaveSlotPrefs.BeginRunCheckpoint();
+            GameFoundation.Quests.RequiredTutorialProgress.BeginRun();
             ExpeditionTasks.Begin();
             DayResourceLedger.BeginRun();
             PortalCloudTransition.Load(runScene);
@@ -22,7 +23,9 @@ namespace GameFoundation.MetaProgression
             var military = FindAnyObjectByType<WorldMilitaryDeploymentController>();
             if (military != null) military.FinalizeSurvivors();
             Warehouse.SettlePorterCarts();
+            GameFoundation.Quests.RequiredTutorialProgress.ReturnRun();
             ExpeditionTasks.Settle();
+            ExpeditionContracts.Settle();
             DayResourceLedger.EndRun(); DayCycleService.Instance?.CompleteProductionDay(); GameFoundation.Saves.SaveSlotPrefs.CompleteRunCheckpoint(); PortalCloudTransition.Load(baseScene);
         }
     }

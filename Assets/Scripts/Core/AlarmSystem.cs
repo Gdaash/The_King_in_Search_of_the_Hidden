@@ -95,6 +95,7 @@ public partial class AlarmSystem : MonoBehaviour
     private DangerLevelNotificationView _activeDangerNotification;
     private DangerLevelNotificationView _energyLightNotification;
     private readonly List<Image> _thresholdSkulls = new();
+    private ResourceTooltipTrigger alarmValueTooltip;
     private float _displayedFill;
     private float _pendingAlarm;
     private int alarmRevision;
@@ -142,6 +143,7 @@ public partial class AlarmSystem : MonoBehaviour
         var member = instance.GetComponent<AlarmSpawnedEnemy>();
         if (member == null) member = instance.AddComponent<AlarmSpawnedEnemy>();
         member.Initialize(this, prefab, waveId);
+        instance.GetComponent<Health>().PlaySpawnPulse();
     }
 
     internal void ChangeEnemyCount(GameObject prefab, int delta)
@@ -491,15 +493,14 @@ public partial class AlarmSystem : MonoBehaviour
 
     private IEnumerator PlayAllyDeathNotifications()
     {
-        var energyBar = FindAnyObjectByType<GameFoundation.MetaProgression.PortalTowerExperienceBar>();
+        var alarmBar = fillImage != null ? fillImage.rectTransform.parent as RectTransform : transform as RectTransform;
         Transform parent = _canvas != null ? _canvas.transform : transform.parent;
         while (allyDeathNotifications.Count > 0)
         {
             activeAllyDeathNotification = Instantiate(dangerLevelNotificationPrefab, parent, false);
             activeAllyDeathNotification.name = "Ally death notification";
-            if (energyBar != null)
-                activeAllyDeathNotification.FollowBar((RectTransform)energyBar.transform, true, energyBar.TopCrystal);
-            yield return activeAllyDeathNotification.PlayAllyDeath(allyDeathNotifications.Dequeue(), () => _energyLightNotification);
+            activeAllyDeathNotification.FollowBar(alarmBar, false);
+            yield return activeAllyDeathNotification.PlayAllyDeath(allyDeathNotifications.Dequeue(), () => _activeDangerNotification);
             if (activeAllyDeathNotification != null) Destroy(activeAllyDeathNotification.gameObject);
             activeAllyDeathNotification = null;
         }
@@ -768,7 +769,12 @@ public partial class AlarmSystem : MonoBehaviour
 
     private void ApplyFill(float value)
     {
-        if (fillImage != null) fillImage.fillAmount = value;
+        if (fillImage != null)
+        {
+            fillImage.fillAmount = value;
+            var trigger = alarmValueTooltip;
+            if (trigger != null) trigger.Initialize(GameFoundation.Localization.GameText.Format("Тревога: {0}", currentAlarm.ToString("0.##")), fillImage.rectTransform);
+        }
         RefreshThresholdSkulls();
     }
 
@@ -977,8 +983,31 @@ public partial class AlarmSystem : MonoBehaviour
             Image skullImage = skull.GetComponent<Image>();
             skullImage.sprite = thresholdSkullSprite;
             skullImage.preserveAspect = true;
-            skullImage.raycastTarget = false;
+            skullImage.raycastTarget = true;
+            skull.AddComponent<ResourceTooltipTrigger>().Initialize(
+                GameFoundation.Localization.GameText.Format("Тревога для уровня опасности {0}:\n{1}", _thresholdSkulls.Count + 1, threshold.alarmValue.ToString("0.##")), skullRect);
             _thresholdSkulls.Add(skullImage);
+        }
+        if (fillImage != null)
+        {
+            if (alarmValueTooltip == null)
+            {
+                // A filled Image cannot receive pointer hits over its empty portion.
+                var hitArea = new GameObject("Alarm value hit area", typeof(RectTransform), typeof(Image), typeof(ResourceTooltipTrigger));
+                var rect = (RectTransform)hitArea.transform;
+                var fillRect = fillImage.rectTransform;
+                rect.SetParent(fillRect.parent, false);
+                rect.SetAsLastSibling();
+                rect.anchorMin = fillRect.anchorMin;
+                rect.anchorMax = fillRect.anchorMax;
+                rect.pivot = fillRect.pivot;
+                rect.sizeDelta = fillRect.sizeDelta;
+                rect.anchoredPosition = fillRect.anchoredPosition;
+                hitArea.GetComponent<Image>().color = Color.clear;
+                alarmValueTooltip = hitArea.GetComponent<ResourceTooltipTrigger>();
+            }
+            fillImage.raycastTarget = false;
+            alarmValueTooltip.Initialize(GameFoundation.Localization.GameText.Format("Тревога: {0}", currentAlarm.ToString("0.##")), fillImage.rectTransform);
         }
         RefreshThresholdSkulls();
     }
