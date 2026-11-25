@@ -16,7 +16,7 @@ namespace GameFoundation.MetaProgression
         private bool dragHadAssignment, dragDetached;
         private Transform dragOriginAnchor;
         public bool LightsActivated { get; private set; }
-        private bool ModalBlocksLightInput => GameFoundation.Quests.TutorialInputGate.BlocksWorldInput || PortalTowerProgression.IsChoosingUpgrade || PortalArsenalPopup.IsOpen || WorldEscapeController.ResultsActive || PortalCloudTransition.IsLoading;
+        private bool ModalBlocksLightInput => FieldWorkshopPopup.IsOpen || GameFoundation.Quests.TutorialInputGate.BlocksWorldInput || PortalTowerProgression.IsChoosingUpgrade || PortalArsenalPopup.IsOpen || WorldEscapeController.ResultsActive || PortalCloudTransition.IsLoading;
         public bool CanActivateLights => !ModalBlocksLightInput && !escaped && !LightsActivated && lights.Length > 0 &&
             (!FirstRunLightTutorial.BlocksInput || FirstRunLightTutorial.AllowsLightActivation);
         public bool IsDragging => draggedLight >= 0;
@@ -120,7 +120,11 @@ namespace GameFoundation.MetaProgression
             if (released)
             {
                 if (!FirstRunLightTutorial.BlocksInput && pointerStartedInWorld && !pointerMoved && !blocked)
-                    StartAtIlluminatedHex(point);
+                {
+                    var workshop = FieldWorkshop.At(point);
+                    if(workshop != null) FieldWorkshopPopup.Open(workshop);
+                    else StartAtIlluminatedHex(point);
+                }
                 pendingDragLight = -1;
                 pointerStartedInWorld = false;
             }

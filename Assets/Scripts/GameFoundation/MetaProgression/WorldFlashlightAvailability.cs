@@ -231,12 +231,13 @@ namespace GameFoundation.MetaProgression
             for (int i = 0; i < lights.Length; i++)
             {
                 var assignment = lights[i];
-                if ((!autoRepeat && !assignment.fogReopenPending) || assignment.military || !assignment.restartPending || assignment.occupied || i == draggedLight || i == pendingDragLight ||
+                if (assignment.military || assignment.occupied || i == draggedLight || i == pendingDragLight ||
                     !assignment.beam.MarkerVisible || Time.frameCount < assignment.restartAfterFrame ||
                     Time.unscaledTime < assignment.retryAt) continue;
                 // Content is sometimes spawned after the completion event; full storage can also clear later.
                 assignment.retryAt = Time.unscaledTime + .2f;
-                TryStartAtLight(i);
+                if ((assignment.restartPending && (autoRepeat || assignment.fogReopenPending)) ||
+                    FieldWorkshop.At(assignment.beam.MarkerPosition)?.Current != null) TryStartAtLight(i);
             }
         }
         private bool TryStartAtLight(int index)
@@ -426,6 +427,8 @@ namespace GameFoundation.MetaProgression
         public bool SelectAt(Vector2 point)
         {
             if (escaped || !LightsActivated || ModalBlocksLightInput || FirstRunLightTutorial.BlocksInput) return false;
+            var workshop=FieldWorkshop.At(point);
+            if(workshop!=null){FieldWorkshopPopup.Open(workshop);return FieldWorkshopPopup.IsOpen;}
             var target = GetHoverTarget(point);
             if (target.State == HoverState.None) return false;
             TargetClicked?.Invoke(target);

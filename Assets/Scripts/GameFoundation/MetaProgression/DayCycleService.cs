@@ -140,7 +140,7 @@ namespace GameFoundation.MetaProgression
             firstPortalRun = totalPortalEntries == 0;
             totalPortalEntries++;
             SelectedPortalLocationId = location.LocationId;
-            SelectedPortalDifficulty = location.Difficulty;
+            SelectedPortalDifficulty = FieldExpedition.Danger;
             ExpeditionContracts.Begin(location.LocationId);
             Save();
             Changed?.Invoke();

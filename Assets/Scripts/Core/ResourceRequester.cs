@@ -26,6 +26,26 @@ public class ResourceOutput {
 
 public class ResourceRequester : MonoBehaviour {
     private ResourceType guaranteedNextOutput;
+    private GameObject fieldDrop;
+    internal void PrepareFieldWorkshop()
+    {
+        fieldDrop = outputResources[0].prefab;
+        _crystalControlled=true;
+        enabled = false;
+        requirements.RemoveAll(r => r.resourceType == null || !r.resourceType.isHumanResource);
+        outputResources.Clear();
+    }
+    internal void ConfigureFieldRecipe(GameFoundation.Base.EntityBalanceSettings.Recipe recipe)
+    {
+        requirements.RemoveAll(r => !r.resourceType.isHumanResource);
+        requirements.Add(new ResourceRequirement { resourceType=recipe.input, requiredAmount=recipe.inputAmount });
+        if(recipe.secondaryInput!=null && recipe.secondaryAmount>0)
+            requirements.Add(new ResourceRequirement { resourceType=recipe.secondaryInput, requiredAmount=recipe.secondaryAmount });
+        outputResources.Clear();
+        outputResources.Add(new ResourceOutput {prefab=fieldDrop,resourceOverride=recipe.output,count=recipe.outputAmount});
+        fieldRecipe = recipe;
+    }
+    private GameFoundation.Base.EntityBalanceSettings.Recipe fieldRecipe;
     internal void GuaranteeNextOutput(ResourceType resource) => guaranteedNextOutput = resource;
     public virtual bool ProducesResource(ResourceType resource) => outputResources.Exists(output => output.prefab != null &&
         output.prefab.TryGetComponent<ResourceItem>(out var item) && ResourceCatalog.Matches(resource, output.resourceOverride ?? item.type));
@@ -379,7 +399,7 @@ public class ResourceRequester : MonoBehaviour {
     }
 
     public virtual void FinishProcessing() {
-        if (WorldHexFog.BlocksWork(WorkerPosition)) return;
+        if (WorldHexFog.BlocksWork(WorkerPosition) || fieldRecipe!=null && (!isActiveAndEnabled || !HasLogisticFlag())) return;
         if (humanSuccessor != null)
         {
             foreach (var req in requirements)
@@ -393,7 +413,14 @@ public class ResourceRequester : MonoBehaviour {
             }
             humanSuccessor.UpdateIndicator();
         }
-        SpawnAllResults();
+        bool success = fieldRecipe?.rollSuccess != true || Random.Range(0,100) < Mathf.Clamp(fieldRecipe.baseSuccessPercent +
+            GameFoundation.Base.EquipmentUpgrades.PercentPerLevel(fieldRecipe.successUpgrade) * GameFoundation.Base.EquipmentUpgrades.Level(fieldRecipe.successUpgrade),0,100);
+        if(success)
+        {
+            SpawnAllResults();
+            if(fieldRecipe!=null)GameFoundation.Quests.RequiredTutorialProgress.Record("crafted");
+        }
+        else GameFoundation.UI.GameNotifications.Post(GameFoundation.Localization.GameText.Get("Неудача"),GameFoundation.UI.NotificationKind.Negative);
         _isProcessing = false;
         _crystalCyclePaused = false;
         _carryingToUs = 0;
@@ -433,7 +460,7 @@ public class ResourceRequester : MonoBehaviour {
             return;
         }
 
-        if ((_isProcessing && !IsCyclePaused) || !gameObject.activeInHierarchy || IsStorageFull()) {
+        if (!isActiveAndEnabled || (_isProcessing && !IsCyclePaused) || !gameObject.activeInHierarchy || IsStorageFull()) {
             iconsContainer.gameObject.SetActive(false);
             return;
         }
@@ -581,13 +608,17 @@ public class ResourceRequester : MonoBehaviour {
                         GameFoundation.MetaProgression.ExpeditionTasks.SetDropType(item, output.resourceOverride);
                     GameFoundation.Audio.GameAudioController.PlayResourceGain(.3f);
                     ResourceProduced?.Invoke(this, item);
-                    if (animalSource != null &&
-                        GameFoundation.MetaProgression.ExpeditionTasks.RollBonusDrop(item, animalSource.Animal) is ResourceType bonus)
+                    bool scoutedHide = guaranteedNextOutput?.Id=="Hide" && item.type?.Id=="Meat" &&
+                        animalSource?.Animal==GameFoundation.MetaProgression.ExpeditionAnimalSource.Kind.Boar;
+                    var bonus=scoutedHide?guaranteedNextOutput:animalSource!=null?
+                        GameFoundation.MetaProgression.ExpeditionTasks.RollBonusDrop(item,animalSource.Animal):null;
+                    if (bonus!=null)
                     {
                         var extra = Instantiate(output.prefab, origin, Quaternion.identity);
                         if (extra.CompareTag("Untagged")) extra.tag = "Resource";
                         _spawnedResources.Add(extra);
                         var bonusItem = extra.GetComponent<ResourceItem>();
+                        if(scoutedHide){bonusItem.FromScoutedHex=true;guaranteedNextOutput=null;}
                         GameFoundation.MetaProgression.ExpeditionTasks.SetDropType(bonusItem, bonus);
                         var bonusTarget = dropHex != null ? GetResourceDropPosition(dropHex.transform.position, origin.z)
                             : spawnTarget + Vector3.right * .25f;
@@ -600,7 +631,7 @@ public class ResourceRequester : MonoBehaviour {
         }
     }
 
-    private HexMagnet GetDropHex() {
+    internal HexMagnet GetDropHex() {
         var parentHex = GetComponentInParent<HexMagnet>();
         if (parentHex != null) return parentHex;
         HexMagnet nearest = null;

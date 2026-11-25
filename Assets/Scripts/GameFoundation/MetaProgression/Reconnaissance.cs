@@ -12,7 +12,7 @@ namespace GameFoundation.MetaProgression
         private static ResourceType target;
         private static List<BuildingUpgradeCatalog.Level> Prices => EntityBalance.Find("reconnaissance")?.trainingPrices;
         internal static int Level => Mathf.Clamp(SaveSlotPrefs.GetInt(LevelKey), 0, Prices?.Count ?? 3);
-        internal static int MarkerCount => Mathf.Max(1, (Prices?.Count ?? 3) + 1 - Mathf.Max(1, Level));
+        internal static int MarkerCount => Mathf.Clamp(Level, 1, 3);
         internal static BuildingUpgradeCatalog.Level NextCost => Prices != null ? (Level < Prices.Count ? Prices[Level] : null) : Level >= 3 ? null : new BuildingUpgradeCatalog.Level
         {
             resourceA = ResourceCatalog.Find("Wood"), costA = Level == 0 ? 4 : 6 + 4 * Level,
@@ -24,9 +24,30 @@ namespace GameFoundation.MetaProgression
             () => SaveSlotPrefs.SetInt(LevelKey, Level + 1));
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        private static void Reset() => target = null;
+        private static void Reset() { target=null; buildingTarget=FieldSite.Empty; }
 
-        internal static void Prepare(ResourceType resource) => target = resource;
+        internal static FieldSite buildingTarget;
+        internal static bool SurveyBuildings => SaveSlotPrefs.GetInt("field.survey.buildings") != 0;
+        internal static void Prepare(ResourceType resource,FieldSite building=FieldSite.Empty)
+        {target=resource;buildingTarget=SurveyBuildings?building:FieldSite.Empty;}
+        internal static void MarkField(IEnumerable<HexBlocker[]> rings)
+        {
+            var item=target;var building=buildingTarget;Prepare(null);
+            if(Level==0 || item==null && building==FieldSite.Empty)return;
+            int needed=MarkerCount;
+            foreach(var ring in rings)
+            {
+                var candidates=ring.Where(h=>h!=null && (building!=FieldSite.Empty ? h.FieldSite==building :
+                    item.Id=="Cart"?h.HasAbandonedCart:!FieldExpedition.Workshops.Contains(h.FieldSite) && Produces(h.prefabToSpawn,item)))
+                    .OrderBy(_=>Random.value);
+                foreach(var hex in candidates)
+                {
+                    if(building==FieldSite.Empty && item.Id!="Cart")hex.ReconnaissanceResource=item;
+                    ReconnaissanceMarker.Add(hex,building==FieldSite.Empty?item.resourceIcon:FieldExpedition.Settings.BuildingSprite(building));
+                    if(--needed==0)return;
+                }
+            }
+        }
 
         internal static bool Produces(GameObject prefab, ResourceType resource) => prefab != null &&
             (prefab.GetComponentsInChildren<ResourceRequester>(true).Any(item => item.ProducesResource(resource)) ||

@@ -13,6 +13,7 @@ namespace GameFoundation.Base
     {
         private GameObject reconOverlay;
         private ResourceType reconTarget;
+        private FieldSite scoutBuilding;
         private bool reconBrowsingContracts;
         private static bool GuidedReconnaissance => GameFoundation.Quests.StartingExpeditionQuests.Active("first_reconnaissance") ||
             GameFoundation.Quests.RequiredTutorialProgress.TowerSortie;
@@ -21,9 +22,11 @@ namespace GameFoundation.Base
         {
             if (reconOverlay != null) return true;
             GameFoundation.Quests.RequiredTutorialLessons.Queue("recon");
-            var resources = Selected?.Resources.Where(hint => hint?.resource?.resourceIcon != null &&
-                hint.abundanceKey != "base.portal.abundance.absent").Select(hint => hint.resource).Distinct().ToArray();
-            if (resources == null || resources.Length == 0) return false;
+            var resources = FieldExpedition.ResourceIds.Select(ResourceCatalog.Find).Where(r=>r?.resourceIcon!=null)
+                .Select(r=>(resource:r,building:FieldSite.Empty)).ToList();
+            if(Reconnaissance.SurveyBuildings)foreach(var site in FieldExpedition.Workshops)
+                resources.Add((ResourceCatalog.Find(FieldExpedition.IconId(site)),site));
+            if (resources == null || resources.Count == 0) return false;
 
             var theme = Resources.Load<ButtonVisualTheme>("UI/ButtonVisualTheme");
             var overlay = ReconRect(transform, "Reconnaissance overlay", Vector2.zero, Vector2.zero);
@@ -32,18 +35,18 @@ namespace GameFoundation.Base
             overlay.anchorMax = Vector2.one;
             overlay.SetAsLastSibling();
             overlay.gameObject.AddComponent<Image>().color = new Color(0, 0, 0, .65f);
-            int rows = resources.Length == 1 ? 1 : 2;
-            int firstRowCount = (resources.Length + 1) / 2;
-            const float resourceRowStride = 120;
+            int rows = Mathf.CeilToInt(resources.Count/6f);
+            int firstRowCount = Mathf.CeilToInt(resources.Count/(float)rows);
+            const float resourceRowStride = 88;
             float height = 390 + rows * resourceRowStride;
-            var window = ReconRect(overlay, "Window", new Vector2(720, height), Vector2.zero);
+            var window = ReconRect(overlay, "Window", new Vector2(816, height), Vector2.zero);
             window.gameObject.AddComponent<CanvasWindowFit>();
             var frame = window.gameObject.AddComponent<Image>();
             frame.sprite = theme.popupPanelSprite;
             frame.type = Image.Type.Sliced;
             ReconLabel(window, Tr("base.recon.name", "Пост разведки"), new Vector2(650, 44),
                 new Vector2(0, height / 2 - 45), 32).color = title.color;
-            ReconLabel(window, Tr("base.recon.select", "Какой ресурс нужно найти?"), new Vector2(650, 48),
+            ReconLabel(window, GameText.Get("Что ищем?"), new Vector2(650, 48),
                 new Vector2(0, height / 2 - 97), 24);
 
             var okay = ReconButton(window, theme, "OK", new Vector2(210, 60), new Vector2(120, -height / 2 + 52));
@@ -56,13 +59,13 @@ namespace GameFoundation.Base
             cancel.onClick.AddListener(() => CloseReconnaissance(true));
             PopupChoiceRowStyle selected = null;
             var choices = new List<Button>();
-            for (int i = 0; i < resources.Length; i++)
+            for (int i = 0; i < resources.Count; i++)
             {
-                var resource = resources[i];
-                int row = i < firstRowCount ? 0 : 1;
-                int inRow = row == 0 ? firstRowCount : resources.Length - firstRowCount;
-                int column = row == 0 ? i : i - firstRowCount;
-                var cell = ReconRect(window, resource.Id, new Vector2(106, 86),
+                var (resource, building) = resources[i];
+                int row = i / firstRowCount;
+                int inRow = Mathf.Min(firstRowCount,resources.Count-row*firstRowCount);
+                int column = i % firstRowCount;
+                var cell = ReconRect(window, resource.Id, new Vector2(106, 72),
                     new Vector2((column - (inRow - 1) * .5f) * 120, height / 2 - 171 - row * resourceRowStride));
                 var surface = cell.gameObject.AddComponent<Image>();
                 var button = cell.gameObject.AddComponent<Button>();
@@ -73,18 +76,20 @@ namespace GameFoundation.Base
                     GameFoundation.Quests.QuestTutorialArrow.Attach(button, () => reconTarget?.Id != resource.Id &&
                         GuidedReconnaissance, pointFromLeft: column == 0);
                 choices.Add(button);
-                BaseDisabledButtonHint.Set(button, BaseDisabledButtonHint.Reason.Resources, actionDetail: resource.DisplayName);
+                BaseDisabledButtonHint.Set(button, BaseDisabledButtonHint.Reason.Resources, actionDetail: building==FieldSite.Empty ? resource.DisplayName : FieldExpedition.Name(building));
                 var style = new PopupChoiceRowStyle(button, surface);
                 style.SetSelected(false);
                 var icon = ReconRect(cell, "Resource icon", Vector2.zero, Vector2.zero).gameObject.AddComponent<Image>();
-                ResourceIconSizing.Apply(icon, resource.resourceIcon);
+                ResourceIconSizing.Apply(icon, building==FieldSite.Empty?resource.resourceIcon:FieldExpedition.Settings.BuildingSprite(building));
+                if(building!=FieldSite.Empty){icon.preserveAspect=true;icon.rectTransform.sizeDelta=new Vector2(56,56);}
                 icon.raycastTarget = false;
                 button.onClick.AddListener(() =>
                 {
                     selected?.SetSelected(false);
                     selected = style;
                     style.SetSelected(true);
-                    reconTarget = resource;
+                    scoutBuilding=building;
+                    reconTarget = building==FieldSite.Empty?resource:null;
                     okay.interactable = !GuidedReconnaissance || resource.Id == "MagicOre";
                 });
             }
@@ -155,6 +160,7 @@ namespace GameFoundation.Base
             Destroy(reconOverlay);
             reconOverlay = null;
             reconTarget = null;
+            scoutBuilding=FieldSite.Empty;
             reconBrowsingContracts = false;
             if (restoreFocus) EventSystem.current?.SetSelectedGameObject(travelButton.gameObject);
         }

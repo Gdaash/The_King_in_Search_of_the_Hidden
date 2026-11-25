@@ -1,0 +1,96 @@
+using System.Collections.Generic;
+using System.Linq;
+using GameFoundation.Base;
+using GameFoundation.MetaProgression;
+using TMPro;
+using UnityEngine;
+
+public sealed class FieldWorkshop : MonoBehaviour
+{
+    public FieldSite kind;
+    public ResourceRequester production;
+    public TimerController timer;
+    public List<EntityBalanceSettings.Recipe> millRecipes = new();
+    public IEnumerable<EntityBalanceSettings.Recipe> Recipes => kind==FieldSite.Mill ? millRecipes : EntityBalance.Find(FieldExpedition.WorkshopId(kind)).recipes;
+    public bool Ready => production != null && production.gameObject.activeInHierarchy;
+    internal EntityBalanceSettings.Recipe Current { get; private set; }
+    internal int Remaining { get; private set; }
+    private EntityBalanceSettings.Recipe next;
+    private int nextCount;
+    private HexMagnet tile;
+    private TextMeshPro marker;
+    internal bool CanReplaceUnstartedOrder => !production.IsProcessing && production.requirements.All(r=>
+        r.resourceType.isHumanResource || r.currentAmount==0 && r.reservedAmount==0);
+    internal bool HasQueuedOrder => next!=null;
+    private static readonly HashSet<FieldWorkshop> active = new();
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ResetRegistry() => active.Clear();
+    private void Awake()
+    {
+        production.PrepareFieldWorkshop();
+        tile=production.GetDropHex();
+        production.OnActionExecuted.AddListener(Finished);
+        marker = new GameObject("Recipe question").AddComponent<TextMeshPro>();
+        marker.transform.SetParent(transform,false);
+        marker.transform.localPosition=new Vector3(0,1,0);
+        marker.font=Resources.Load<TMP_FontAsset>("Fonts/Pixellari Reading UI");
+        marker.text="?";marker.fontSize=6;marker.color=new Color32(255,220,124,255);
+        marker.alignment=TextAlignmentOptions.Center;
+        marker.renderer.sortingLayerID=production.GetComponent<SpriteRenderer>().sortingLayerID;
+        marker.renderer.sortingOrder=100;
+    }
+    private void OnEnable()=>active.Add(this);
+    private void OnDisable()=>active.Remove(this);
+    private void Update()
+    {
+        bool visible=Ready && !WorldHexFog.BlocksWork(transform.position);
+        marker.enabled=visible && Current==null;
+        if(visible && Current==null && production.ResidentHumanCount>0 && Warehouse.Instance!=null)
+            production.SendHumansHome(ResourceCatalog.Find("Human"),Warehouse.Instance);
+    }
+    internal static FieldWorkshop At(Vector2 point)
+    {
+        foreach(var shop in active)
+            if(shop.Ready && (shop.tile!=null?shop.tile.IsPointOverMagnet(point):((Vector2)shop.transform.position-point).sqrMagnitude<1.6f) && !WorldHexFog.BlocksWork(shop.transform.position)) return shop;
+        return null;
+    }
+    public void Order(EntityBalanceSettings.Recipe recipe,int cycles)
+    {
+        if(!Ready || recipe?.input==null || recipe.output==null || !Recipes.Contains(recipe) || cycles==0 || cycles < -1)return;
+        if(Current!=null && !CanReplaceUnstartedOrder)
+        {
+            next=recipe;
+            nextCount=cycles;
+            Remaining=1;
+            return;
+        }
+        next=null;
+        Begin(recipe,cycles);
+    }
+    internal void StopAfterCycle()
+    {
+        next=null;
+        if(Current==null)return;
+        if(!CanReplaceUnstartedOrder){Remaining=1;return;}
+        Current=null;
+        Remaining=0;
+        production.enabled=false;
+        production.UpdateIndicator();
+    }
+    private void Begin(EntityBalanceSettings.Recipe recipe,int cycles)
+    {
+        Current=recipe;Remaining=cycles;
+        production.ConfigureFieldRecipe(recipe);
+        timer.SetRecipeDuration(recipe.seconds);
+        production.enabled=true;
+        OrderManager.Instance?.ForceUpdateOrders();
+    }
+    private void Finished()
+    {
+        if(Current==null)return;
+        if(Remaining>0)Remaining--;
+        if(Remaining!=0)return;
+        Current=null;production.enabled=false;
+        if(next!=null){var recipe=next;next=null;Begin(recipe,nextCount);}
+    }
+}

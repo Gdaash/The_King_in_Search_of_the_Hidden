@@ -56,6 +56,7 @@ public class TimerController : MonoBehaviour
     /// Системы, запускающие таймер, должны брать базовое время отсюда, а не подменять его
     /// собственной формулой.
     /// </summary>
+    internal void SetRecipeDuration(float seconds) => duration = Mathf.Max(.2f, seconds);
     public float ConfiguredDuration => CurrentDuration;
 
     /// <summary>Фактическая длительность текущего цикла с учётом улучшений.</summary>

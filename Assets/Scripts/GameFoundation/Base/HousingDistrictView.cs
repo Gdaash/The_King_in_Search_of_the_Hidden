@@ -20,7 +20,7 @@ namespace GameFoundation.Base
         private static readonly Color Sufficient = new(.55f, .85f, .47f);
         private static readonly Color Missing = new(1f, .35f, .36f);
         private readonly List<Card> cards = new();
-        private TMP_Text summary, foodSummary, hungerSummary;
+        private TMP_Text summary, foodSummary, hungerSummary, arrivalsLabel;
         private Card convertHen;
         private Image summaryIcon, foodSummaryIcon, hungerSummaryIcon;
         private Sprite frame, star;
@@ -51,7 +51,7 @@ namespace GameFoundation.Base
             var legacyStar = window.GetComponentInChildren<RisingLabelStars>(true)?.StarSprite;
             foreach (string path in new[] { "Description", "Residents Panel", "Construction Panel" })
                 if (window.Find(path) is Transform legacy) legacy.gameObject.SetActive(false);
-            window.sizeDelta = new Vector2(1500, 960);
+            window.sizeDelta = new Vector2(1500, 624);
             window.anchoredPosition = Vector2.zero;
             artwork.anchorMin = Vector2.zero;
             artwork.anchorMax = Vector2.one;
@@ -59,7 +59,7 @@ namespace GameFoundation.Base
             if (window.Find("Title") is RectTransform title)
             {
                 title.anchorMin = title.anchorMax = title.pivot = Vector2.one * .5f;
-                title.anchoredPosition = new Vector2(0, 437);
+                title.anchoredPosition = new Vector2(0, 269);
                 title.sizeDelta = new Vector2(title.sizeDelta.x, 72);
             }
             var view = popup.AddComponent<HousingDistrictView>();
@@ -74,17 +74,17 @@ namespace GameFoundation.Base
             star = particles;
             theme = Resources.Load<ButtonVisualTheme>("UI/ButtonVisualTheme");
             font = Resources.Load<TMP_FontAsset>("Fonts/Pixellari Reading UI");
-            var summaryBar = Rect(window, "District overview", 1130, 44, 0, 386);
+            var summaryBar = Rect(window, "District overview", 1130, 44, 0, 218);
             summary = Summary(summaryBar, "Capacity", -295, out summaryIcon);
             foodSummary = Summary(summaryBar, "Food", 96, out foodSummaryIcon);
             hungerSummary = Summary(summaryBar, "Starvation forecast", 376, out hungerSummaryIcon);
-            for (int i = 0; i < 12; i++)
+            for (int i = 0; i < HousingDistrict.HouseCount; i++)
             {
                 int index = i;
                 bool house = i < HousingDistrict.HouseCount;
                 float height = house ? 154 : 446;
                 var root = Rect(window, "District card " + (i + 1), CardWidth, height,
-                    -549 + i % 4 * 366, i < 4 ? 274 : i < 8 ? 102 : -216);
+                    -549 + i % 4 * 366, i < 4 ? 107 : -65);
                 if (house) Panel(root, frame, false);
                 else
                 {
@@ -133,6 +133,14 @@ namespace GameFoundation.Base
                     card.lockMessage.textWrappingMode = TextWrappingModes.Normal;
                 }
             }
+            var arrivals=FieldControls.Button(window,GameText.Get("Принять жителей"),0,-229,420,60,()=>{
+                var ui=FindFirstObjectByType<BaseUIController>();
+                if(ui==null)return;
+                ui.CloseHousing();
+                ui.OpenRefugees();
+            });
+            arrivals.name="Welcome residents";
+            arrivalsLabel=arrivals.GetComponentInChildren<TMP_Text>();
             Refresh();
         }
 
@@ -198,6 +206,7 @@ namespace GameFoundation.Base
 
         private void Refresh()
         {
+            if(arrivalsLabel!=null)arrivalsLabel.text=GameText.Get("Принять жителей");
             if (summary == null) return;
             dirty = false;
             var stock = GlobalResourceManager.Instance;

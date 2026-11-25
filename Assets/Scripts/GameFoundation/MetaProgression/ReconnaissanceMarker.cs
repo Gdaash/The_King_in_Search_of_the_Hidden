@@ -10,7 +10,12 @@ namespace GameFoundation.MetaProgression
 
         internal static void Add(HexBlocker hex, ResourceType resource)
         {
-            if (resource.resourceIcon == null) return;
+            Add(hex,resource.resourceIcon);
+        }
+
+        internal static void Add(HexBlocker hex, Sprite sprite)
+        {
+            if (sprite == null) return;
             var cover = hex.GetComponentInChildren<SpriteRenderer>(true);
             var root = new GameObject("Reconnaissance marker");
             root.transform.SetParent(hex.transform, false);
@@ -24,11 +29,11 @@ namespace GameFoundation.MetaProgression
                 shade.transform.localScale = root.transform.InverseTransformVector(cover.transform.TransformVector(Vector3.one));
                 shade.color = new Color(.035f, .025f, .055f, .45f);
             }
-            marker.icon = CreateSprite(root.transform, "Resource", resource.resourceIcon, cover != null ? cover.sortingLayerID : 0,
+            marker.icon = CreateSprite(root.transform, "Resource", sprite, cover != null ? cover.sortingLayerID : 0,
                 cover != null ? cover.sortingOrder + 3 : 3);
-            float scale = .85f / Mathf.Max(resource.resourceIcon.bounds.size.x, resource.resourceIcon.bounds.size.y);
+            float scale = .85f / Mathf.Max(sprite.bounds.size.x, sprite.bounds.size.y);
             marker.iconSize = Vector3.one * scale;
-            var halo = CreateSprite(root.transform, "Resource glow", resource.resourceIcon, marker.icon.sortingLayerID, marker.icon.sortingOrder - 1);
+            var halo = CreateSprite(root.transform, "Resource glow", sprite, marker.icon.sortingLayerID, marker.icon.sortingOrder - 1);
             halo.transform.localScale = marker.iconSize * 1.16f;
             halo.color = new Color(1f, .78f, .4f, .34f);
         }

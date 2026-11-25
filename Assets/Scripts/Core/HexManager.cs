@@ -60,6 +60,15 @@ public class HexManager : MonoBehaviour
     private void AssignHexContents()
     {
         int difficulty = GameFoundation.MetaProgression.DayCycleService.CurrentPortalDifficulty;
+        if (gameObject.scene.name == "World" && GameFoundation.MetaProgression.FieldExpedition.Settings is { } field)
+        {
+            var grid = FindAnyObjectByType<HexMapGenerator>();
+            foreach(Transform root in grid.transform)
+                if(root.name.StartsWith("Ring") && int.TryParse(root.name.Substring(4).Split('_')[0],out int ring) && ring>GameFoundation.MetaProgression.FieldExpedition.Rings)
+                    root.gameObject.SetActive(false);
+            field.Populate(grid, grid.GetComponentsInChildren<HexBlocker>(), GameFoundation.MetaProgression.FieldExpedition.Seed, difficulty);
+            return;
+        }
         bool forest = gameObject.scene.name == "World" &&
             GameFoundation.MetaProgression.DayCycleService.CurrentPortalLocationId == "forest";
         IReadOnlyList<HexGroupSettings> activeGroups = groups;

@@ -46,9 +46,9 @@ namespace GameFoundation.Base
         {
             if (buildings == null) Build();
             var p=HousingDistrict.Forecast();
-            cards[0].gameObject.SetActive(ExpeditionTasks.CoopBuilt);
-            cards[1].gameObject.SetActive(BuildingUpgradeService.IsBuilt(HousingDistrict.Fields));
-            cards[2].gameObject.SetActive(HousingDistrict.BakeryCapacity>0);
+            cards[0].gameObject.SetActive(false);
+            cards[1].gameObject.SetActive(false);
+            cards[2].gameObject.SetActive(false);
             headings[0].text=UnitDescriptionText.Get("base.district.coop_name","Курятник");
             headings[1].text=UnitDescriptionText.Get("base.district.fields_name","Огороды");
             headings[2].text=UnitDescriptionText.Get("base.bakery.name","Пекарня");

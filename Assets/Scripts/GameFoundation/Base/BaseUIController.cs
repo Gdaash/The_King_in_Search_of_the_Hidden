@@ -65,7 +65,7 @@ namespace GameFoundation.Base
                 (GameFoundation.Quests.RequiredTutorialProgress.MilitarySortie || GameFoundation.Quests.RequiredTutorialProgress.TowerSortie || GameFoundation.Quests.RequiredTutorialProgress.RingNeedsOre ||
                  GameFoundation.Quests.StartingExpeditionQuests.Active("first_expedition_supplies") ||
                  GameFoundation.Quests.StartingExpeditionQuests.Active("smithy_materials") ||
-                 (GameFoundation.Quests.StartingExpeditionQuests.Active("first_reconnaissance") && (Reconnaissance.Level > 0 || !Reconnaissance.CanBuildOrUpgrade)) ||
+                 GameFoundation.Quests.StartingExpeditionQuests.Active("first_reconnaissance") ||
                  GameFoundation.Quests.RequiredTutorialProgress.CraftPractice), pointFromLeft: true);
             Bind(laboratoryButton, OpenLaboratory);
             GameFoundation.Quests.QuestTutorialArrow.Attach(laboratoryButton, () => GameFoundation.Quests.RequiredTutorialProgress.LabPractice &&
@@ -82,7 +82,7 @@ namespace GameFoundation.Base
             Bind(warehouseButton, OpenWarehouse);
             Bind(housingButton, OpenHousing);
             Bind(refugeesButton, OpenRefugees);
-            Bind(blacksmithButton, OpenBlacksmith);
+            if(blacksmithButton!=null) blacksmithButton.gameObject.SetActive(false);
             GameFoundation.Quests.QuestTutorialArrow.Attach(blacksmithButton, () => GameFoundation.Quests.RequiredTutorialProgress.CraftPractice && !GameFoundation.UI.PopupMotion.AnyOpen, pointFromLeft:true);
             GameFoundation.Quests.QuestTutorialArrow.Attach(closeBlacksmithButton, () => GameFoundation.Quests.RequiredTutorialProgress.Done("crafted") && GameFoundation.Quests.StartingExpeditionQuests.Active("build_blacksmith"), pointFromLeft:true);
             Bind(libraryButton, OpenMagicLibrary);
@@ -298,7 +298,7 @@ namespace GameFoundation.Base
         }
         public void OpenHousing() { if (GameFoundation.Quests.RequiredTutorialProgress.Claimed("smithy_materials")) GameFoundation.Quests.RequiredTutorialLessons.Queue("food"); HousingDistrictView.Install(housing); Show(housing, true); }
         public void OpenRefugees() => Show(refugees, true);
-        public void OpenBlacksmith() => Show(blacksmith, true);
+        public void OpenBlacksmith() => OpenMap();
         public void OpenMagicLibrary()
         {
             if (!GameFoundation.Quests.StartingExpeditionQuests.TowerAvailable) return;

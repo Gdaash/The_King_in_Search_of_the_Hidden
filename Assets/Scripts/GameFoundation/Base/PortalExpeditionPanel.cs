@@ -176,6 +176,7 @@ namespace GameFoundation.Base
             Place(travel, 350, 60, travelX, footerY - 31);
             troopRestriction = Restriction(panel, "Troops restricted", ColumnWidth - 48, 310, 0, -105, out troopRestrictionLabel);
             weaponRestriction = Restriction(window, "Weapons restricted", 600, 174, -290, footerY + 8, out weaponRestrictionLabel);
+            view.InstallFieldPortal(leftPanel,detail,list,caption);
             window.GetComponent<GameFoundation.UI.CanvasWindowFit>()?.Fit();
         }
 

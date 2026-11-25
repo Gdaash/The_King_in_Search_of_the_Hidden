@@ -11,6 +11,7 @@ namespace GameFoundation.Base
 {
     public sealed partial class MilitaryBuildingsController
     {
+        private GameObject fieldContractWindow;
         private Action returnToRecon;
         private RectTransform contracts, contractCards;
         private Text contractsTitle, contractsLockText, takeContractLabel, claimContractLabel;
@@ -26,13 +27,37 @@ namespace GameFoundation.Base
 
         internal bool OpenReconContracts(Action onClosed)
         {
-            if (pages == null || !buildings[0].IsBuilt || Reconnaissance.Level == 0) return false;
-            selected = ReconTab;
-            inspectedContract = ExpeditionContracts.SelectedIndex;
-            returnToRecon = onClosed;
-            Open();
-            EventSystem.current?.SetSelectedGameObject((ExpeditionContracts.Locked && claimContract.gameObject.activeSelf
-                ? claimContract : contractButtons[Mathf.Max(0, inspectedContract)]).gameObject);
+            var portal=FindFirstObjectByType<PortalPopupView>();
+            if(pages==null || portal==null || Reconnaissance.Level==0 || fieldContractWindow!=null)return false;
+            if(district==null)CreateDistrict();
+            var overlay=FieldControls.Rect(portal.transform,"Scout contracts",0,0,0,0);
+            overlay.anchorMin=Vector2.zero;
+            overlay.anchorMax=Vector2.one;
+            var shade=overlay.gameObject.AddComponent<Image>();
+            shade.color=new Color(0,0,0,.65f);
+            var home=contracts.parent;
+            var original=contracts.anchoredPosition;
+            void CloseContracts()
+            {
+                PopupMotion.Hide(overlay.gameObject,()=>{
+                    contracts.SetParent(home,false);
+                    contracts.anchoredPosition=original;
+                    contracts.gameObject.SetActive(false);
+                    fieldContractWindow=null;
+                    Destroy(overlay.gameObject);
+                    onClosed?.Invoke();
+                });
+            }
+            var window=FieldControls.Dialog(overlay,GameText.Get("Пост разведки"),1136,718,CloseContracts);
+            contracts.SetParent(window,false);
+            contracts.anchoredPosition=new Vector2(0,-35);
+            fieldContractWindow=overlay.gameObject;
+            inspectedContract=ExpeditionContracts.SelectedIndex;
+            RefreshContracts();
+            var close=window.Find("Close").GetComponent<Button>();
+            PopupMotion.Show(overlay.gameObject,window,shade);
+            EventSystem.current?.SetSelectedGameObject((ExpeditionContracts.Locked?close:
+                contractButtons[Mathf.Max(0,inspectedContract)]).gameObject);
             return true;
         }
 
@@ -88,7 +113,7 @@ namespace GameFoundation.Base
 
         private void RefreshContracts()
         {
-            bool visible = selected == ReconTab && Reconnaissance.Level > 0;
+            bool visible = (fieldContractWindow!=null || selected == ReconTab) && Reconnaissance.Level > 0;
             contracts.gameObject.SetActive(visible);
             if (!visible) return;
             var offers = ExpeditionContracts.Offers;

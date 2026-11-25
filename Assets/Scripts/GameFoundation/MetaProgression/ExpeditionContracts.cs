@@ -51,7 +51,12 @@ namespace GameFoundation.MetaProgression
             public List<Offer> rewards = new();
         }
 
-        private static State Read() => JsonUtility.FromJson<State>(SaveSlotPrefs.GetString(Key, "{}")) ?? new State();
+        private static State Read()
+        {
+            var state=JsonUtility.FromJson<State>(SaveSlotPrefs.GetString(Key,"{}")) ?? new State();
+            foreach(var offer in state.offers)offer.location=null;
+            return state;
+        }
         private static void Write(State state)
         {
             SaveSlotPrefs.SetString(Key, JsonUtility.ToJson(state));
@@ -96,7 +101,6 @@ namespace GameFoundation.MetaProgression
         }
 
         internal static bool Compatible(Offer offer, string location) => offer != null &&
-            (string.IsNullOrEmpty(offer.location) || offer.location == location) &&
             !(ExpeditionLocationRules.NoCrystals(location) && (offer.kind is "dust" or "army")) &&
             !(ExpeditionLocationRules.NoTroops(location) && offer.kind == "army");
 
@@ -167,11 +171,9 @@ namespace GameFoundation.MetaProgression
         private static List<Offer> Generate(int day)
         {
             var random = new System.Random(unchecked(day * 397 ^ SaveSlotPrefs.SelectedSlot));
-            var locations = DayCycleService.GetPortalLocations().Where(PortalProgression.IsUnlocked)
-                .Where(location => !PortalProgression.DemoRestrictionsEnabled || location.LocationId == "forest").ToArray();
             var available = new List<(string kind, string resource, string location, int[] targets, int[] points)>();
             void Add(string kind, string resource, string location, int[] targets, int[] points) =>
-                available.Add((kind, resource, location, targets, points));
+                available.Add((kind, resource, null, targets, points));
 
             var settings = GameFoundation.Base.EntityBalance.Contracts;
             int[] Values(Vector3Int v) => new[] {v.x, v.y, v.z};
@@ -194,14 +196,9 @@ namespace GameFoundation.MetaProgression
             Add("deliver", "Berry", "forest", new[] { 6, 10, 16 }, new[] { 30, 45, 70 });
             Add("scout", "MagicOre", "forest", new[] { 1, 1, 1 }, new[] { 30, 30, 30 });
             }
-            foreach (var location in locations.Where(l => l.LocationId != "forest"))
-            foreach (var hint in location.Resources.Where(h => h?.resource != null && h.abundanceKey != "base.portal.abundance.absent"))
-            {
-                if (hint.resource.Id == "Cart")
-                    Add("cart", null, location.LocationId, Values(settings?.cartTargets ?? new Vector3Int(1,1,2)), Values(settings?.cartPoints ?? new Vector3Int(35,45,60)));
-                else if (hint.resource.Id is "Stone" or "SilkWeb" or "Wood")
-                    Add("deliver", hint.resource.Id, location.LocationId, Values(settings?.locationDeliveryTargets ?? new Vector3Int(2,4,6)), Values(settings?.locationDeliveryPoints ?? new Vector3Int(35,60,90)));
-            }
+            foreach(var id in new[]{"Stone","SilkWeb","Wood"})
+                Add("deliver",id,null,Values(settings?.locationDeliveryTargets ?? new Vector3Int(2,4,6)),Values(settings?.locationDeliveryPoints ?? new Vector3Int(35,60,90)));
+            Add("cart",null,null,Values(settings?.cartTargets ?? new Vector3Int(1,1,2)),Values(settings?.cartPoints ?? new Vector3Int(35,45,60)));
 
             var results = new List<Offer>();
             var used = new HashSet<string>();

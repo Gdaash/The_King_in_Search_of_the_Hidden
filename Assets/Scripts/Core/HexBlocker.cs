@@ -45,6 +45,7 @@ public class HexBlocker : MonoBehaviour
     [SerializeField] private float destroyDuration = 0.5f;
 
     [HideInInspector] public GameObject prefabToSpawn;
+    internal GameFoundation.MetaProgression.FieldSite FieldSite { get; set; }
     internal bool HasAbandonedCart { get; set; }
     [HideInInspector] public int assignedDangerLevel;
     [HideInInspector] public bool shouldAutoUnlock;
@@ -186,12 +187,17 @@ public class HexBlocker : MonoBehaviour
             {
                 foreach (var requester in spawned.GetComponentsInChildren<ResourceRequester>(true))
                 {
-                    if (!requester.ProducesResource(ReconnaissanceResource)) continue;
+                    bool boarHide=ReconnaissanceResource.Id=="Hide" && requester.GetComponent<GameFoundation.MetaProgression.ExpeditionAnimalSource>()?.Animal==GameFoundation.MetaProgression.ExpeditionAnimalSource.Kind.Boar;
+                    if (!boarHide && !requester.ProducesResource(ReconnaissanceResource)) continue;
                     requester.GuaranteeNextOutput(ReconnaissanceResource);
                     ReconnaissanceResource = null;
                     break;
                 }
             }
+            if(ReconnaissanceResource!=null)
+                foreach(var item in spawned.GetComponentsInChildren<ResourceItem>(true))
+                    if(ResourceCatalog.Matches(ReconnaissanceResource,item.type))
+                    {item.FromScoutedHex=true;ReconnaissanceResource=null;break;}
             BestiaryService.RegisterSpawn(prefabToSpawn, spawned);
             if (_alarmSystem != null) _alarmSystem.RegisterSpawnedEnemy(prefabToSpawn, spawned);
             

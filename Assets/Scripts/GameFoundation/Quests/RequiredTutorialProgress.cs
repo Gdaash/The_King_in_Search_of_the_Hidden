@@ -34,8 +34,7 @@ namespace GameFoundation.Quests
         internal static bool RingAssign => RingLesson && Done("ring_upgraded") && !Done("ring_assigned");
         internal static bool RingClose => RingLesson && Done("ring_assigned");
         internal static bool TowerSortie => Claimed("first_weapon_enhancement") && !Done("tower_returned");
-        internal static bool CraftPractice => BuildingUpgradeService.IsBuilt("blacksmith") &&
-            (StartingExpeditionQuests.Active("build_blacksmith") && !Done("crafted") || NeedsEquipment || NeedsCartRecovery);
+        internal static bool CraftPractice => StartingExpeditionQuests.Active("build_blacksmith") && !Done("crafted");
         internal static bool LabPractice => Claimed("build_blacksmith") && !Done("laboratory");
         internal static bool CoreFinished => Claimed("recruit_two_archers") && Claimed("first_weapon_enhancement") &&
             Done("tower_returned") && Done("laboratory");

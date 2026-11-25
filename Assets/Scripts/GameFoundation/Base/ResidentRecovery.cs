@@ -20,7 +20,7 @@ namespace GameFoundation.Base
         public static bool Pending => SaveSlotPrefs.GetInt(AmountKey, 0) > 0;
         public static bool IsRecovery(QuestDefinition quest) => Pending && quest != null && quest.id == Id;
         public static bool NeedsHelp(GlobalResourceManager resources) => resources != null &&
-            !FirstExpeditionRecovery.Pending && !Pending && !BuildingUpgradeService.IsBuilt("refugees") &&
+            !FirstExpeditionRecovery.Pending && !Pending && (!BuildingUpgradeService.IsBuilt("housing") || GameFoundation.MetaProgression.DayCycleService.Instance?.RefugeesAvailable==0) &&
             resources.GetResourceAmount(Resources.Load<ResourceType>("ResourceTypes/Human")) < 2;
         public static void Prepare(GlobalResourceManager resources)
         {

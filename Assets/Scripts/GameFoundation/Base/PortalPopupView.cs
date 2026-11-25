@@ -113,10 +113,13 @@ namespace GameFoundation.Base
         public void Refresh()
         {
             if (locations == null || locations.Length == 0) return;
+            if(expeditionLayout) Selected=locations.FirstOrDefault(row=>row?.location?.LocationId=="forest")?.location;
             if (Selected == null)
                 Selected = locations.FirstOrDefault(row => row != null && row.location != null && row.location.LocationId == DayCycleService.CurrentPortalLocationId)?.location
                     ?? locations.FirstOrDefault(row => row != null && row.location != null)?.location;
             if (Selected == null) return;
+            if(!expeditionLayout)
+            {
             foreach (var row in locations) if (row != null && row.location != null) row.Refresh(Selected);
             var destinations = DayCycleService.GetPortalLocations();
             portalLevel.text = string.Format(Tr("base.portal.destinations_open", "Открыто локаций: {0} / {1}"),
@@ -152,7 +155,8 @@ namespace GameFoundation.Base
                 row.abundance.text = Tr(resource.abundanceKey, resource.fallbackAbundance);
                 row.abundance.color = PortalResourceAbundance.ColorFor(resource.abundanceKey);
             }
-            bool unlocked = PortalProgression.IsUnlocked(Selected);
+            }
+            bool unlocked = expeditionLayout || PortalProgression.IsUnlocked(Selected);
             if (!unlocked) description.text = AccessRequirement(Selected);
             var service = DayCycleService.Instance;
             bool entered = service?.EnteredToday == true;
@@ -170,6 +174,7 @@ namespace GameFoundation.Base
                 lacksResidents ? ExpeditionResidentsRequiredText : Tr("base.portal.travel_once", "Путешествовать через портал можно только один раз в день.");
             status.color = travelButton.interactable ? readyColor : lockedColor;
             expedition?.Refresh();
+            RefreshFieldPortal();
         }
 
         private static bool IsMainResource(string id) => id is "Wood" or "Berry" or "Stone" or "IronOre" or "MagicOre" or "Cart";
@@ -205,7 +210,7 @@ namespace GameFoundation.Base
             var site = service.Portals.FirstOrDefault(s => s.locationId == Selected.LocationId);
             if (service.Enter(site))
             {
-                Reconnaissance.Prepare(resource);
+                Reconnaissance.Prepare(resource,scoutBuilding);
                 CloseReconnaissance(false);
                 router.EnterRun();
             }

@@ -13,7 +13,7 @@ namespace GameFoundation.MetaProgression
         private static int chickensBefore;
         private static bool active;
 
-        public static bool CoopBuilt => BuildingUpgradeService.IsBuilt(Coop);
+        public static bool CoopBuilt => false;
         public static int CoopCapacity => BuildingUpgradeService.Catalog?.Find(Coop) != null
             ? BuildingUpgradeService.Capacity(Coop) : 5;
 

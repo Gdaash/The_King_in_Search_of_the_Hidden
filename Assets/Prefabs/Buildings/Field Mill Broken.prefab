@@ -1,0 +1,127 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1001 &1511297226986935680
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 0}
+    m_Modifications:
+    - target: {fileID: 2494883518912988983, guid: 93a196c3cb336a34ca908367a860ca2a, type: 3}
+      propertyPath: m_Name
+      value: Field Mill Broken
+      objectReference: {fileID: 0}
+    - target: {fileID: 5439304538627922189, guid: 93a196c3cb336a34ca908367a860ca2a, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5439304538627922189, guid: 93a196c3cb336a34ca908367a860ca2a, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5439304538627922189, guid: 93a196c3cb336a34ca908367a860ca2a, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5439304538627922189, guid: 93a196c3cb336a34ca908367a860ca2a, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 5439304538627922189, guid: 93a196c3cb336a34ca908367a860ca2a, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5439304538627922189, guid: 93a196c3cb336a34ca908367a860ca2a, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5439304538627922189, guid: 93a196c3cb336a34ca908367a860ca2a, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5439304538627922189, guid: 93a196c3cb336a34ca908367a860ca2a, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5439304538627922189, guid: 93a196c3cb336a34ca908367a860ca2a, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5439304538627922189, guid: 93a196c3cb336a34ca908367a860ca2a, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 2494883518912988983, guid: 93a196c3cb336a34ca908367a860ca2a, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 2142662655186431476}
+  m_SourcePrefab: {fileID: 100100000, guid: 93a196c3cb336a34ca908367a860ca2a, type: 3}
+--- !u!114 &2219979204700753748 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 736276421976496852, guid: 93a196c3cb336a34ca908367a860ca2a, type: 3}
+  m_PrefabInstance: {fileID: 1511297226986935680}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 24cd3062633c6d54984e08858c579024, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::ResourceRequester
+--- !u!1 &3920013513860305591 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 2494883518912988983, guid: 93a196c3cb336a34ca908367a860ca2a, type: 3}
+  m_PrefabInstance: {fileID: 1511297226986935680}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &2142662655186431476
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3920013513860305591}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 622705bc571a63d4ca14d6962ddee2b6, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::FieldWorkshop
+  kind: 17
+  production: {fileID: 2219979204700753748}
+  timer: {fileID: 7651612342362246294}
+  millRecipes:
+  - id: Flour
+    input: {fileID: 11400000, guid: d077e4bdaefa0694fba374cd25179fba, type: 2}
+    inputAmount: 1
+    secondaryInput: {fileID: 0}
+    secondaryAmount: 0
+    output: {fileID: 11400000, guid: 36c3318daa4e40b489e2f12f10aa861d, type: 2}
+    outputAmount: 2
+    seconds: 20
+    rollSuccess: 0
+    baseSuccessPercent: 100
+    successUpgrade: 0
+  - id: Bread
+    input: {fileID: 11400000, guid: 36c3318daa4e40b489e2f12f10aa861d, type: 2}
+    inputAmount: 1
+    secondaryInput: {fileID: 0}
+    secondaryAmount: 0
+    output: {fileID: 11400000, guid: 15952d1d5afde4240a9b5c233ec3e02c, type: 2}
+    outputAmount: 2
+    seconds: 20
+    rollSuccess: 0
+    baseSuccessPercent: 100
+    successUpgrade: 0
+--- !u!114 &7651612342362246294 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 9139712605330987286, guid: 93a196c3cb336a34ca908367a860ca2a, type: 3}
+  m_PrefabInstance: {fileID: 1511297226986935680}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 234f14723d9da124d9b7345cc2cba8ee, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 

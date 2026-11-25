@@ -47,7 +47,7 @@ namespace GameFoundation.Base
         public ResourceType Stone => AuthoredCost != null ? AuthoredCost.resourceB : stone;
         public int WoodCost => AuthoredCost?.costA ?? woodCost;
         public int StoneCost => AuthoredCost?.costB ?? stoneCost;
-        public bool CanAffordConstruction => !built && ConstructionUnlocked && CanAfford();
+        public bool CanAffordConstruction => buildingId!="blacksmith" && !built && ConstructionUnlocked && CanAfford();
 
         private void Awake()
         {
@@ -59,8 +59,7 @@ namespace GameFoundation.Base
                     !RequiredTutorialProgress.RingNeedsOre &&
                     !GameFoundation.UI.PopupMotion.AnyOpen);
             if (buildingId == "barracks")
-                QuestTutorialArrow.Attach(buildingButton, () => ((RequiredTutorialProgress.NeedsRecruitment) ||
-                    (StartingExpeditionQuests.Active("first_reconnaissance") && Reconnaissance.Level == 0 && Reconnaissance.CanBuildOrUpgrade)) &&
+                QuestTutorialArrow.Attach(buildingButton, () => ((RequiredTutorialProgress.NeedsRecruitment)) &&
                     !GameFoundation.UI.PopupMotion.AnyOpen);
             built = IsBuilt;
             if (buildButton != null) buildButton.onClick.AddListener(RequestConstruction);
@@ -129,7 +128,7 @@ namespace GameFoundation.Base
             GameAudioController.PlayUI(GameAudioCue.BuildingComplete, 0.9f, 0.98f, 1.02f, 0.1f);
             SaveSlotPrefs.SetInt(SaveKey, 1);
             SaveSlotPrefs.SetInt("foundation.building." + buildingId + ".builtDay", GameFoundation.MetaProgression.DayCycleService.Instance != null ? GameFoundation.MetaProgression.DayCycleService.Instance.Day : 1);
-            if (buildingId == "refugees") GameFoundation.MetaProgression.DayCycleService.Instance?.EnsureFirstRefugees();
+            if (buildingId == "housing") GameFoundation.MetaProgression.DayCycleService.Instance?.EnsureFirstRefugees();
             SaveSlotPrefs.Save();
             BuildingUpgradeService.NotifyChanged();
             BuildingConstructionTooltip.Instance?.Hide();

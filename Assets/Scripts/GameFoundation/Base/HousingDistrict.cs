@@ -63,8 +63,7 @@ namespace GameFoundation.Base
         public static bool CanPurchaseHouse(int index) => BuildingUpgradeService.IsBuilt("housing") && !IsHouseLocked(index) &&
             BuildingUpgradeService.CanPurchaseDistrictCost(HouseCost(index));
 
-        public static bool CanPurchaseAnnex(string id) => BuildingUpgradeService.IsBuilt("housing") &&
-            (BuildingUpgradeService.IsBuilt(id) ? BuildingUpgradeService.CanUpgrade(id) : BuildingUpgradeService.CanBuildAnnex(id));
+        public static bool CanPurchaseAnnex(string id) => false;
 
         public static bool HasAvailableAction()
         {
@@ -109,18 +108,7 @@ namespace GameFoundation.Base
         public static int BakeryCapacity => BuildingUpgradeService.IsBuilt("bakery")
             ? (1 + BuildingUpgradeService.Level("bakery")) * (EntityBalance.Daily?.bakeryInputPerLevel ?? 1) : 0;
 
-        public static Production Forecast()
-        {
-            var stock = GlobalResourceManager.Instance;
-            int chickens = ExpeditionTasks.CoopBuilt ? stock?.GetResourceAmount(ResourceCatalog.Find("Chicken")) ?? 0 : 0;
-            int fieldFood = BuildingUpgradeService.IsBuilt(Fields)
-                ? BuildingUpgradeService.Catalog?.Find(Fields)?.constructionCapacity ?? 0 : 0;
-            return Calculate(chickens, ExpeditionTasks.CoopCapacity, fieldFood,
-                SaveSlotPrefs.GetInt(Prefix + "egg.first"), SaveSlotPrefs.GetInt(Prefix + "egg.second"),
-                SaveSlotPrefs.GetInt(Prefix + "egg.third"), SaveSlotPrefs.GetInt(Prefix + "restingPairs"),
-                Mathf.Min(BakeryCapacity, stock?.GetResourceAmount(ResourceCatalog.Find("Flour")) ?? 0,
-                    (int.MaxValue - (stock?.GetResourceAmount(ResourceCatalog.Find("Bread")) ?? 0)) / Mathf.Max(1, EntityBalance.Daily?.breadPerFlour ?? 2)));
-        }
+        public static Production Forecast() => default;
 
         // Age buckets preserve each hen's three-day laying cadence. New birds start at age zero.
         internal static Production Calculate(int chickens, int capacity, int fieldFood,

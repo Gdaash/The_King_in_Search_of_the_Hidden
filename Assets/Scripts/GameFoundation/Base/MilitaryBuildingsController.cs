@@ -111,7 +111,7 @@ namespace GameFoundation.Base
                 if (training.TryGetComponent<RangeTrainingTabs>(out var range) ? range.CanTrain : training.CanArmWarrior)
                     return true;
             }
-            return Reconnaissance.CanBuildOrUpgrade || BuildingUpgradeService.CanUpgrade(BuildingUpgradeService.Garrison);
+            return BuildingUpgradeService.CanUpgrade(BuildingUpgradeService.Garrison);
         }
 
         private void Open()
@@ -200,7 +200,7 @@ namespace GameFoundation.Base
             sidebarHeading = Label(sidebar, titleTemplate, "Buildings", new Vector2(332, 42), new Vector2(0, 407), 24, TextAnchor.MiddleLeft);
             var priceFont = Resources.Load<TMP_FontAsset>("Fonts/Pixellari Reading UI");
             const float rowHeight = 94f;
-            var buildingOrder = new[] { GarrisonTab, 0, ReconTab, 1, 2 };
+            var buildingOrder = new[] { GarrisonTab, 0, 1, 2, ReconTab };
             for (int rowIndex = 0; rowIndex < buildingOrder.Length; rowIndex++)
             {
                 int i = buildingOrder[rowIndex];
@@ -219,6 +219,7 @@ namespace GameFoundation.Base
                 }
                 if (i == ReconTab)
                 {
+                    row.gameObject.SetActive(false);
                     reconPriceWood = new PopupChoicePrice(row, priceFont, 12, 13);
                     reconPriceStone = new PopupChoicePrice(row, priceFont, 90, 13);
                     GameFoundation.Quests.QuestTutorialArrow.Attach(button, () => selected != ReconTab &&
@@ -417,7 +418,7 @@ namespace GameFoundation.Base
                 reconDescription.text = PortalPopupView.Tr("base.recon.description",
                     "Разведчики помечают гексы перед вылазкой. В одном из них есть выбранный ресурс.") +
                     "\n" + string.Format(PortalPopupView.Tr("base.recon.markers", "Отмечаемые гексы: {0}"), Reconnaissance.MarkerCount);
-                build.gameObject.SetActive(cost != null);
+                build.gameObject.SetActive(false);
                 build.interactable = Reconnaissance.CanBuildOrUpgrade;
                 buildLabel.text = reconLevel == 0 ? GameText.Get("Построить") : GameText.Get("Улучшить");
                 buildLabel.color = build.interactable ? new Color(.55f, .85f, .54f) : new Color(.64f, .59f, .68f);
