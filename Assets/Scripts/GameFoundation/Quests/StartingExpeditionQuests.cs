@@ -12,8 +12,7 @@ namespace GameFoundation.Quests
         private const string TowerKey = "foundation.tutorial.magic_tower_offered";
         internal static int RingCost => GameFoundation.Base.EntityBalance.Ring?.createPrice ?? 8;
         internal static bool TowerAvailable => PlaytestSettings.TutorialsAndQuestsDisabled ||
-            SaveSlotPrefs.GetInt(TowerKey) != 0 || RequiredTutorialProgress.MilitaryReturned && SaveSlotPrefs.GetInt(ReturnedKey) >= 2 &&
-            SaveSlotPrefs.GetInt("foundation.quest.first_weapon_enhancement.claimed") != 0;
+            SaveSlotPrefs.GetInt(TowerKey) != 0 || RequiredTutorialProgress.Claimed("first_weapon_enhancement");
 
         internal static bool OfferFirstRing()
         {
@@ -35,6 +34,7 @@ namespace GameFoundation.Quests
         {
             "housing" => !PlaytestSettings.TutorialsAndQuestsDisabled &&
                 SaveSlotPrefs.GetInt("foundation.quest.first_expedition_supplies.claimed") != 0,
+            "refugees" => !PlaytestSettings.TutorialsAndQuestsDisabled && Reconnaissance.Level > 0,
             "barracks" => Active("build_smithy_two_bows"),
             "blacksmith" => Active("build_blacksmith"),
             "laboratory" => RequiredTutorialProgress.LabPractice,

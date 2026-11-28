@@ -193,7 +193,7 @@ public class Porter : MonoBehaviour, IEnemyAI
             var cargo = ResourceCatalog.IsFoodGroup(_targetResourceType)
                 ? ResourceCatalog.FoodResources.Select(ResourceCatalog.Find).FirstOrDefault(type => stock.GetResourceAmount(type) > 0)
                 : _targetResourceType;
-            if (cargo != null && stock.TrySpendResource(cargo, 1))
+            if (cargo != null && (Warehouse.IsWellWater(cargo) || stock.TrySpendResource(cargo, 1)))
             {
                 _targetResourceType = cargo;
                 _hasResourceInHands = true;
@@ -280,6 +280,11 @@ public class Porter : MonoBehaviour, IEnemyAI
 
     private void Deliver() 
     {
+        if (_currentJob == null || !_currentJob.AcceptsCargo(_targetResourceType))
+        {
+            ResetTask();
+            return;
+        }
         if (_currentJob != null)
         {
             _currentJob.DeliverResource(_targetResourceType);

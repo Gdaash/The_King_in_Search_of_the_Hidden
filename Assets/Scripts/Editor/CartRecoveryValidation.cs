@@ -33,25 +33,17 @@ public static class CartRecoveryValidation
         var originalScene=UnityEngine.SceneManagement.SceneManager.GetActiveScene();
         try
         {
-            foreach(var p in Object.FindObjectsByType<Porter>(FindObjectsSortMode.None))p.gameObject.SetActive(false);
-            var manager=GlobalResourceManager.Instance;var cart=Resources.Load<ResourceType>("ResourceTypes/Cart");var wood=Resources.Load<ResourceType>("ResourceTypes/Wood");
-            Memory("foundation.building.blacksmith.built",0);Memory(RoyalTributeService.CartDebtKey,0);Memory(CartRecoveryService.RescuesKey,0);
-            manager.SetResourceAmount(cart,0);manager.SetResourceAmount(wood,0);
-            Check(CartRecoveryService.NeedsHelp(manager,cart,wood,10),"Zero carts and unavailable workshop must allow rescue");
-            var carrier=Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Units/Porter.prefab"));
-            Check(!CartRecoveryService.NeedsHelp(manager,cart,wood,10),"A deployed living carrier must prevent a false zero-cart rescue");carrier.SetActive(false);Object.Destroy(carrier);
-            var service=new GameObject("Cart recovery QA").AddComponent<CartRecoveryService>();service.enabled=false;Set(service,"cart",cart);Set(service,"wood",wood);Set(service,"cartCost",10);
-            var grant=typeof(CartRecoveryService).GetMethod("Grant",Private);
-            Write(()=>grant.Invoke(service,null));Check(manager.GetResourceAmount(cart)==0&&RoyalTributeService.CartDebt==0,"Rescue must not grant carts or add debt outside Base");
+            var manager=GlobalResourceManager.Instance;var cart=ResourceCatalog.Find("Cart");var human=ResourceCatalog.Find("Human");
+            var request=typeof(CartRecoveryService).GetMethod("Request",BindingFlags.Static|BindingFlags.NonPublic);
+            bool Ask(int people,int carts)=>(bool)request.Invoke(null,new object[]{people,carts,null});
+            Memory(RoyalTributeService.CartDebtKey,0);Memory(RoyalTributeService.ResidentDebtKey,0);
+            manager.SetResourceAmount(cart,0);manager.SetResourceAmount(human,0);
+            Write(()=>Check(!Ask(2,2),"No aid outside Base"));
             var baseScene=UnityEngine.SceneManagement.SceneManager.CreateScene("Base");UnityEngine.SceneManagement.SceneManager.SetActiveScene(baseScene);
-            Write(()=>grant.Invoke(service,null));Check(manager.GetResourceAmount(cart)==2&&RoyalTributeService.CartDebt==2,"First rescue must give two carts and add two ore");
-            Write(()=>grant.Invoke(service,null));Check(manager.GetResourceAmount(cart)==2&&RoyalTributeService.CartDebt==2,"Duplicate rescue confirmation must not grant or charge again");
-            manager.SetResourceAmount(cart,0);Write(()=>grant.Invoke(service,null));Check(manager.GetResourceAmount(cart)==2&&RoyalTributeService.CartDebt==4,"Repeated total loss must accumulate four ore");
-            manager.SetResourceAmount(cart,0);manager.SetResourceAmount(wood,10);Memory("foundation.building.blacksmith.built",1);
-            Check(!CartRecoveryService.NeedsHelp(manager,cart,wood,10),"Affordable cart in a built smithy must not trigger rescue");Memory("foundation.building.blacksmith.built",0);
-            Check(CartRecoveryService.NeedsHelp(manager,cart,wood,10),"Closed smithy must allow rescue even with enough wood");
-            manager.SetResourceAmount(cart,2);
             var day=new GameObject("Royal day QA").AddComponent<DayCycleService>();day.enabled=false;Set(day,"<Day>k__BackingField",10);
+            using(GameFoundation.UI.BaseResourceFeedback.At(null,true))
+                Write(()=>Check(Ask(2,2) && !Ask(2,2),"Only one confirmed request while the party is short"));
+            Check(manager.GetResourceAmount(cart)==2 && manager.GetResourceAmount(human)==2 && RoyalTributeService.CartDebt==2 && RoyalTributeService.ResidentDebt==2,"Aid delivers both resources and records each unit");
             var quest=Object.Instantiate(AssetDatabase.LoadAssetAtPath<QuestDefinition>(RoyalTributeSetup.QuestPath));
             var catalog=ScriptableObject.CreateInstance<QuestCatalog>();catalog.quests=new[]{quest};string prefix="foundation.quest."+quest.id+".";
             Memory(prefix+"accepted",1);Memory(prefix+"claimed",0);Memory(prefix+"completed",0);Memory(prefix+"failed",0);Memory(prefix+"deadline",40);
@@ -77,8 +69,8 @@ public static class CartRecoveryValidation
             Check(!dialogue.TryShowMessage("Стайк Пью",new[]{"QA"},()=>{}),"Recovery dialogue cannot overlap an existing conversation");
             if(dialogue.IsTyping)dialogue.Advance();Write(()=>dialogue.Advance());Check(closed,"Base dialogue must confirm its recovery callback");
             dialogueObject.SetActive(false);Object.Destroy(dialogueObject);
-            SessionState.SetString("CartRecoveryQA","PASS: zero/deployed carts, purchase eligibility, two rescues and duplicate guard, dynamic 34 ore quota, monthly collection, penalty, renewal, migration, RU/EN");
-            service.gameObject.SetActive(false);Object.Destroy(service.gameObject);
+            SessionState.SetString("CartRecoveryQA","PASS: manual aid, people and cart debt, duplicate guard, dynamic 34 ore quota, monthly collection, penalty, renewal, migration, RU/EN");
+
         }
         finally{UnityEngine.SceneManagement.SceneManager.SetActiveScene(originalScene);disabled.SetValue(null,previous);}
     }

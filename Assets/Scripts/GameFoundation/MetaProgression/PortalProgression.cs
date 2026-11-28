@@ -39,12 +39,7 @@ namespace GameFoundation.MetaProgression
             location == null ? 0 : Mathf.Clamp(SaveSlotPrefs.GetInt(HexKey(location)), 0, HexesRequired);
 
         public static bool IsUnlocked(PortalLocationDefinition location)
-        {
-            if (location == null) return false;
-            if (BalancePreviewAllLocations || location.LocationId == DemoLocationId) return true;
-            var previous = PreviousDestination(location);
-            return previous != null && OpenedHexes(previous) >= HexesRequired && IsUnlocked(previous);
-        }
+            => location != null && location.DangerSkulls <= FieldExpedition.UnlockedDanger;
 
         public static void RecordOpenedHex()
         {

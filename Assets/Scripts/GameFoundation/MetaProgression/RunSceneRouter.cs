@@ -26,7 +26,7 @@ namespace GameFoundation.MetaProgression
             GameFoundation.Quests.RequiredTutorialProgress.ReturnRun();
             ExpeditionTasks.Settle();
             ExpeditionContracts.Settle();
-            DayResourceLedger.EndRun(); DayCycleService.Instance?.CompleteProductionDay(); GameFoundation.Saves.SaveSlotPrefs.CompleteRunCheckpoint(); PortalCloudTransition.Load(baseScene);
+            DayResourceLedger.EndRun(battleDeaths: WorldCasualties.PeopleKilled); DayCycleService.Instance?.CompleteProductionDay(); GameFoundation.Saves.SaveSlotPrefs.CompleteRunCheckpoint(); PortalCloudTransition.Load(baseScene);
         }
     }
 }

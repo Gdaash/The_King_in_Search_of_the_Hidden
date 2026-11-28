@@ -110,8 +110,8 @@ namespace GameFoundation.Base
                 ActionType.MilitaryTraining => training != null && (training.TryGetComponent<RangeTrainingTabs>(out var range) ? range.CanTrain : training.CanArmWarrior),
                 ActionType.BuildingConstruction => construction != null && construction.CanAffordConstruction,
                 ActionType.LaboratoryUpgrade => HasAvailableLaboratoryUpgrade(),
-                ActionType.PortalTravel => DayCycleService.Instance != null && !DayCycleService.Instance.EnteredToday && DayCycleService.Instance.HasExpeditionResidents,
-                ActionType.RefugeeAdmission => DayCycleService.Instance != null && DayCycleService.Instance.RefugeesAvailable > 0 && BuildingUpgradeService.CanAdmitResident,
+                ActionType.PortalTravel => DayCycleService.Instance != null && !DayCycleService.Instance.EnteredToday && DayCycleService.Instance.HasExpeditionParty,
+                ActionType.RefugeeAdmission => DayCycleService.Instance?.CanAdmitRefugee == true,
                 ActionType.MagicTowerUnlock => arsenal != null && portalBalance.useSelectableArsenal &&
                     portalBalance.useEnergyLoadout && arsenal.HasAffordableBaseUnlock(portalBalance),
                 _ => HasAvailableDecree()

@@ -27,6 +27,25 @@ namespace GameFoundation.UI
         [Serializable] private sealed class Delivery { public string id, resource; public int amount, slot; }
         [Serializable] private sealed class Deliveries { public List<Delivery> items = new(); }
         private static Deliveries Read() => JsonUtility.FromJson<Deliveries>(SaveSlotPrefs.GetString(DeliveriesKey, "{}")) ?? new Deliveries();
+        internal static bool HasPendingPartyDelivery() => Read().items?.Exists(
+            item => item.resource == "Human" || item.resource == "Cart") == true;
+        internal static long PendingResidents => IncomingForNight.residents;
+        internal static (long residents, long food) IncomingForNight
+        {
+            get
+            {
+                long residents = 0, food = 0;
+                var items = Read().items;
+                if (items != null)
+                    foreach (var item in items)
+                    {
+                        if (item.resource == "Human") residents += item.amount;
+                        else if (item.resource == "Berry" || Array.IndexOf(ResourceCatalog.FoodResources, item.resource) >= 0)
+                            food += item.amount;
+                    }
+                return (residents, food);
+            }
+        }
         private static BaseResourceFeedback Prefab => Resources.Load<BaseResourceFeedback>("UI/Feedback/Resource Transfer");
         public static float FlightSeconds => Prefab != null ? Prefab.flightSeconds : .6f;
         public static float GainSeconds => Prefab != null ? Prefab.focusSeconds + Prefab.gainFlightSeconds : 1.3f;
@@ -83,11 +102,12 @@ namespace GameFoundation.UI
             if (paid.resource == "$dust") GameFoundation.MetaProgression.WeaponRingDiagram.AddDust(paid.amount);
             else GlobalResourceManager.Instance.AddResource(ResourceCatalog.Find(paid.resource == "Iron" ? "IronOre" : paid.resource), paid.amount);
         }
-        public static void RecoverDeliveries()
+        public static void RecoverDeliveries(string resourceId = null)
         {
             if (GameSaveService.WritesSuspended) return;
             var state = Read();
-            if (state.items != null) foreach (var item in state.items.ToArray()) Complete(item.id, item.slot);
+            if (state.items != null) foreach (var item in state.items.ToArray())
+                if (resourceId == null || item.resource == resourceId) Complete(item.id, item.slot);
         }
         public static bool Fly(ResourceType resource, int delta, RectTransform source, Action onArrival = null)
         {
@@ -104,8 +124,15 @@ namespace GameFoundation.UI
         }
         private static void Spawn(Sprite sprite, Image endpoint, RectTransform source, int delta, Action callback)
         {
-            if (Prefab == null || sprite == null) { callback?.Invoke(); return; }
             var layer = endpoint.GetComponentInParent<ResourceUI>().FlightLayer;
+            FlyBetween(sprite, delta, delta < 0 ? endpoint.rectTransform : source,
+                delta < 0 ? source : endpoint.rectTransform, endpoint, layer, callback);
+        }
+        // A signed debt flies into the tribute counter even though its label is negative.
+        internal static void FlyBetween(Sprite sprite, int delta, RectTransform from, RectTransform to,
+            Image styleReference, RectTransform layer, Action callback)
+        {
+            if (Prefab == null || sprite == null || from == null || to == null) { callback?.Invoke(); return; }
             var effect = Instantiate(Prefab, layer, false);
             var rt = (RectTransform)effect.transform;
             rt.anchorMin = Vector2.zero; rt.anchorMax = Vector2.one; rt.offsetMin = rt.offsetMax = Vector2.zero;
@@ -113,7 +140,7 @@ namespace GameFoundation.UI
             effect.arrived = callback;
             if (effect.amount != null)
             {
-                var counter = endpoint.transform.parent.GetComponentInChildren<TMPro.TMP_Text>(true);
+                var counter = styleReference.transform.parent.GetComponentInChildren<TMPro.TMP_Text>(true);
                 if (counter != null) { effect.amount.font = counter.font; effect.amount.fontSharedMaterial = counter.fontSharedMaterial; effect.amount.fontStyle = counter.fontStyle; }
                 effect.amount.fontStyle |= TMPro.FontStyles.Bold;
                 effect.amount.text = (delta > 0 ? "+" : "") + delta;
@@ -122,7 +149,7 @@ namespace GameFoundation.UI
                 effect.amount.rectTransform.sizeDelta = new Vector2(width, 40);
                 effect.amount.rectTransform.anchoredPosition = new Vector2(-(effect.icon.rectTransform.rect.width + width)*.5f - 8, 0);
             }
-            effect.StartCoroutine(effect.Travel(delta < 0 ? endpoint.rectTransform : source, delta < 0 ? source : endpoint.rectTransform, delta > 0));
+            effect.StartCoroutine(effect.Travel(from, to, delta > 0));
         }
         private Vector2 Point(RectTransform target)
         {

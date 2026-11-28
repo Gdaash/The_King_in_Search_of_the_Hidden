@@ -357,11 +357,14 @@ public partial class Health : MonoBehaviour
             Vector3 startScale = visual.localScale;
             Color startColor = targetSprite.color;
             float elapsed = 0f;
+            bool knockedBack = false;
             while (elapsed < deathDuration)
             {
                 elapsed += Time.deltaTime;
                 float t = deathDuration > 0f ? Mathf.Clamp01(elapsed / deathDuration) : 1f;
-                float eased = t * t * (3f - 2f * t);
+                // The same hit can start a shove after TakeDamage has already started this coroutine.
+                if (!knockedBack && TryGetComponent<UnitKnockback>(out var shove)) knockedBack = shove.enabled;
+                float eased = knockedBack ? t * t * t : t * t * (3f - 2f * t);
                 visual.localScale = Vector3.LerpUnclamped(startScale, startScale * 0.35f, eased);
                 Color color = Color.Lerp(startColor, new Color(0.72f, 0.72f, 0.72f, 0f), eased);
                 targetSprite.color = color;

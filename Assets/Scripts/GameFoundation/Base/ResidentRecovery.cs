@@ -52,7 +52,7 @@ namespace GameFoundation.Base
         public static void RecordClaim(QuestDefinition quest)
         {
             if (!IsRecovery(quest)) return;
-            SaveSlotPrefs.SetInt(RoyalTributeService.ResidentDebtKey, RoyalTributeService.ResidentDebt + SaveSlotPrefs.GetInt(AmountKey, 0));
+            RoyalTributeService.AddAidDebt(SaveSlotPrefs.GetInt(AmountKey, 0), 0, GameFoundation.UI.BaseResourceFeedback.Source);
             SaveSlotPrefs.SetInt(AmountKey, 0);
         }
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]

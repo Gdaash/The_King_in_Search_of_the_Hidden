@@ -104,6 +104,8 @@ namespace GameFoundation.Quests
             if (quest == null || resources == null || string.IsNullOrWhiteSpace(quest.id) ||
                 !IsAccepted(quest) || IsComplete(quest) || !quest.HasRequiredStock(resources.GetResourceAmount)) return false;
             if (IsFailed(quest) || quest.consumeRequirementsOnClaim) return false;
+            if ((quest.id is "first_reconnaissance" or "build_blacksmith") &&
+                UnityEngine.SceneManagement.SceneManager.GetActiveScene().name != "Base") return false;
             SaveSlotPrefs.SetInt(Key(quest), 1);
             GameFoundation.Audio.GameAudioController.PlayUI(GameFoundation.Audio.GameAudioCue.QuestComplete, .75f);
             if (quest.unlockRewardsOnCompletion)
@@ -149,12 +151,8 @@ namespace GameFoundation.Quests
                 if (quest != null && quest.id != "first_weapon_enhancement" && quest.opportunisticTutorial && quest.parallelQuest == parallel && IsAccepted(quest) && !IsClaimed(quest) && !IsFailed(quest)) return quest;
             foreach (var quest in catalog.quests)
             {
-                if (quest == null || RoyalTributeService.IsRoyal(quest) || quest.opportunisticTutorial || quest.parallelQuest != parallel || IsFailed(quest)) continue;
-                if (!IsClaimed(quest))
-                {
-                    if (parallel && !IsAccepted(quest)) continue;
-                    return IsAccepted(quest) ? quest : null;
-                }
+                if (quest == null || quest.id == "first_weapon_enhancement" || RoyalTributeService.IsRoyal(quest) || quest.opportunisticTutorial || quest.parallelQuest != parallel || IsFailed(quest)) continue;
+                if (IsAccepted(quest) && !IsClaimed(quest)) return quest;
             }
             return null;
         }

@@ -76,7 +76,16 @@ public static class StartingQuestChainValidation
         int people=manager.GetResourceAmount(archer);training.Disarm();Check(manager.GetResourceAmount(archer)==people-1 && manager.GetResourceAmount(bow)==1,"disarming returns bow and resident");
         yield return null;training.Arm();Check(manager.GetResourceAmount(archer)==people && manager.GetResourceAmount(bow)==0,"rearming does not duplicate people or weapons");
         var day=DayCycleService.Instance;day.NextDay();camp.ConfirmBuild();Check(camp.IsBuilt && day.RefugeesAvailable==2,"first camp arrival exactly two even after next day");
-        ui.AdmitRefugee();ui.AdmitRefugee();Check(day.RefugeesAvailable==0,"exactly two refugees can be admitted");day.EnsureFirstRefugees();Check(day.RefugeesAvailable==0,"first arrival cannot refill twice");
+        ui.OpenRefugees();
+        for (int resident = 0; resident < 2; resident++)
+        {
+            ui.AdmitRefugee();
+            var warning = UnityEngine.Object.FindFirstObjectByType<ResidentAdmissionWarning>();
+            Check(warning != null, "admission without housing asks for confirmation");
+            warning.transform.Find("Window/Yes").GetComponent<Button>().onClick.Invoke();
+        }
+        ui.CloseRefugees();
+        Check(day.RefugeesAvailable==0,"exactly two refugees can be admitted");day.EnsureFirstRefugees();Check(day.RefugeesAvailable==0,"first arrival cannot refill twice");
         Check(QuestProgress.Current(catalog)==null && QuestProgress.IsClaimed(first)&&QuestProgress.IsClaimed(craft)&&QuestProgress.IsClaimed(archers),"all three quests passed sequentially and claimed");
         Check(!QuestProgress.TryClaim(first,manager)&&!QuestProgress.TryClaim(craft,manager)&&!QuestProgress.TryClaim(archers,manager),"rewards cannot be claimed twice");
         yield return Wait(1.8f);

@@ -18,15 +18,12 @@ Apply these rules to all authored text: game UI, dialogue, localization, marketi
 - Keep source strings, fallback strings, localization tables, Google Sheets exports, and video captions consistent when changing typography.
 - Preserve valid escaping in C#, YAML, JSON, and HTML. Do not change syntax delimiters, apostrophes, or technical hyphens/minus signs.
 
-# Project handbook acceptance workflow
+# Manual handbook and site updates
 
-- Keep `Docs/ProjectManual/index.html` current with accepted project changes. Update the handbook's source chapters and generator data as needed, then regenerate the HTML rather than editing only the generated file.
-- Treat a sequence of fixes and iterations for one mechanic as one change cycle. Do not document experimental intermediate behavior as accepted behavior.
-- When the user explicitly accepts the changes and requests documentation, update the handbook to describe the final implementation and remove superseded information.
-- Before starting a different mechanic or unrelated change cycle, if the previous cycle has not yet been accepted for documentation, ask the user whether to add those previous changes to the handbook. Do not assume that switching topics is acceptance.
-- The default intention is to document all final changes that will be retained, but the user decides whether the current iteration is ready. If documentation is deferred, keep track of the pending cycle and revisit it at the next transition.
-- An explicit instruction to add accepted changes to the handbook is sufficient authorization; do not ask again for the same cycle.
-- After an accepted handbook update, also publish the updated HTML to the existing public Sites project `appgprj_6ae5d4922e1881918d3c3472efa86888` using `Docs/ProjectManual/hosting` and the Sites workflow. Preserve the public URL and audience. See `Docs/ProjectManual/HOSTING.txt` for deployment details. Do not create a new Site for each update.
+- Update the handbook and its public site only when the user explicitly requests adding or publishing material. Keep the scope and destinations specified by the user.
+- Do not ask about documentation or publication when a task is completed, a new mechanic starts, or an experiment ends. Acceptance of gameplay and deferred items do not trigger publication or reminders.
+- On request, update the relevant source chapters and generator data, remove superseded information, and regenerate `Docs/ProjectManual/index.html`. Include final behavior within the requested scope.
+- Publish requested updates to the existing Sites project `appgprj_6ae5d4922e1881918d3c3472efa86888` using `Docs/ProjectManual/hosting` and the Sites workflow. Preserve the public URL and audience. See `Docs/ProjectManual/HOSTING.txt`.
 
 # Pending gameplay validation reminders
 
@@ -42,6 +39,7 @@ Apply these rules to all authored text: game UI, dialogue, localization, marketi
 - Equal-level popup columns share width, background, padding and heading style. Alternate all resource rows by index.
 - Defensive construction uses the building circular progress prefab with the same geometry and lower-hex offset. Recolor the fill blue.
 - Every resource-spend button has one row: action on the left, ResourceType icons and amounts on the right, all inside the same animated visual. Prices scale together with the caption on hover.
+- On every resource-spend button, compare each resource's required amount with its available stock. Show the number in red when stock is short and green when stock covers the cost, including on disabled buttons. Keep icons in their original colors and update the numbers when stock or price changes.
 - Do not add thin separators below popup headings or yellow left/hover accent strips. Use the shared cornered 9-slice panel, consistent gaps and scrollable lists.
 - Regular popup text is at least 22 Canvas units; compact unit stat tables are the exception. Keep construction actions aligned in one column and validate all eight languages.
 

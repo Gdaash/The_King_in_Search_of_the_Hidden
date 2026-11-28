@@ -14,9 +14,22 @@ namespace GameFoundation.MetaProgression
             public string fallbackAbundance;
         }
 
+        [System.Serializable]
+        public sealed class WorkshopRule
+        {
+            public FieldSite site;
+            [Min(1)] public int firstRing = 4;
+            [Range(0, 1)] public float chance = 1;
+            [Range(0, 10)] public float mapPercent = 1;
+            [Min(1)] public int maximum = 10;
+        }
+        [SerializeField] private List<WorkshopRule> workshops = new();
+        public IReadOnlyList<WorkshopRule> Workshops => workshops;
+        [SerializeField] private Sprite mapIcon;
+        public Sprite MapIcon => mapIcon;
         [SerializeField] private string locationId;
-        [SerializeField, Range(1, DayCycleService.MaxPortals)] private int difficulty = 1;
-        [SerializeField, Range(1, 10)] private int dangerSkulls;
+        [SerializeField, Tooltip("Номер исходной таблицы гексов и волн этой локации."), Range(1, DayCycleService.MaxPortals)] private int difficulty = 1;
+        [SerializeField, Tooltip("Фиксированная опасность локации и ступень открытия."), Range(1, DayCycleService.MaxPortals)] private int dangerSkulls;
         [SerializeField, HideInInspector] private int activationCost; // Legacy map data; access is purchased through portal upgrades.
         [SerializeField, Min(0), Tooltip("Количество улучшений портала для доступа. 0 – доступно сразу.")]
         private int requiredPortalLevel;

@@ -5,6 +5,9 @@ namespace GameFoundation.MetaProgression
     internal sealed class ReconnaissanceMarker : MonoBehaviour
     {
         private HexBlocker hex;
+        private SpriteRenderer cover;
+        private Color originalCoverColor;
+        private bool coverTinted;
         private SpriteRenderer icon;
         private Vector3 iconSize;
 
@@ -16,18 +19,17 @@ namespace GameFoundation.MetaProgression
         internal static void Add(HexBlocker hex, Sprite sprite)
         {
             if (sprite == null) return;
-            var cover = hex.GetComponentInChildren<SpriteRenderer>(true);
+            var siblings = hex.GetComponentsInChildren<ReconnaissanceMarker>();
+            var cover = hex.GetComponent<SpriteRenderer>();
             var root = new GameObject("Reconnaissance marker");
             root.transform.SetParent(hex.transform, false);
             var marker = root.AddComponent<ReconnaissanceMarker>();
             marker.hex = hex;
-            if (cover != null && cover.sprite != null)
+            if (siblings.Length == 0) marker.cover = cover;
+            for (int i = 0; i <= siblings.Length; i++)
             {
-                var shade = CreateSprite(root.transform, "Hex shade", cover.sprite, cover.sortingLayerID, cover.sortingOrder + 1);
-                shade.transform.position = cover.transform.position;
-                shade.transform.rotation = cover.transform.rotation;
-                shade.transform.localScale = root.transform.InverseTransformVector(cover.transform.TransformVector(Vector3.one));
-                shade.color = new Color(.035f, .025f, .055f, .45f);
+                var current = i < siblings.Length ? siblings[i] : marker;
+                current.transform.localPosition = Vector3.right * ((i - siblings.Length * .5f) * .68f);
             }
             marker.icon = CreateSprite(root.transform, "Resource", sprite, cover != null ? cover.sortingLayerID : 0,
                 cover != null ? cover.sortingOrder + 3 : 3);
@@ -41,7 +43,22 @@ namespace GameFoundation.MetaProgression
         private void Update()
         {
             if (hex == null || hex.IsExplored) { Destroy(gameObject); return; }
+            if (!coverTinted && cover != null && !hex.IsBlocked)
+            {
+                originalCoverColor = cover.color;
+                cover.color = originalCoverColor * new Color(.57f, .56f, .58f, 1f);
+                coverTinted = true;
+            }
             icon.transform.localScale = iconSize * (1f + .075f * Mathf.Sin(Time.unscaledTime * 2.1f));
+        }
+
+        private void OnDisable()
+        {
+            if (!coverTinted || cover == null) return;
+            // The cover can already be fading as the hex opens.
+            originalCoverColor.a = cover.color.a;
+            cover.color = originalCoverColor;
+            coverTinted = false;
         }
 
         private static SpriteRenderer CreateSprite(Transform parent, string name, Sprite sprite, int layer, int order)

@@ -1,29 +1,46 @@
 using UnityEngine;
-using GameFoundation.Combat;
 
-/// <summary>A short physics displacement; normal AI movement resumes after the push.</summary>
+/// <summary>Overrides normal movement for the shove and the recovery immediately following it.</summary>
 [DefaultExecutionOrder(200)]
 public sealed class UnitKnockback : MonoBehaviour
 {
     public enum Weight { Medium = 0, Light = 1, Heavy = 2 }
     private Rigidbody2D body;
-    private Vector2 direction;
-    private float remaining, speed;
-    private const float Duration=.18f;
-    public static float DistanceFor(Weight weight) => weight==Weight.Light?.36f:weight==Weight.Heavy?.09f:.20f;
-    public static void Push(Health target, Vector2 away)
+    private Vector2 pushVelocity;
+    private float pushRemaining;
+    private float recoveryRemaining;
+
+    public static void Push(Rigidbody2D body, Vector2 direction, float distance, float duration, float recovery)
     {
-        if(target==null||target.IsDead||away.sqrMagnitude<.001f)return;
-        var rb=target.GetComponent<Rigidbody2D>();if(rb==null||rb.bodyType!=RigidbodyType2D.Dynamic)return;
-        var motion=target.GetComponent<UnitKnockback>()??target.gameObject.AddComponent<UnitKnockback>();
-        var combat=target.GetComponent<Combatant>();
-        motion.body=rb;motion.direction=away.normalized;motion.remaining=Duration;
-        motion.speed=DistanceFor(combat!=null?combat.knockbackWeight:Weight.Medium)/Duration;
+        if (!body.TryGetComponent<UnitKnockback>(out var motion))
+            motion = body.gameObject.AddComponent<UnitKnockback>();
+        motion.body = body;
+        motion.pushRemaining = Mathf.Max(.01f, duration);
+        motion.pushVelocity = direction * (distance / motion.pushRemaining);
+        motion.recoveryRemaining = recovery;
+        motion.enabled = true;
     }
+
     private void FixedUpdate()
     {
-        if(remaining<=0||body==null)return;
-        body.linearVelocity=direction*speed;remaining=Mathf.Max(0,remaining-Time.fixedDeltaTime);
+        if (pushRemaining > .00001f)
+        {
+            float step = Mathf.Min(Time.fixedDeltaTime, pushRemaining);
+            body.MovePosition(body.position + pushVelocity * step);
+            pushRemaining -= step;
+            return;
+        }
+
+        if (recoveryRemaining > .00001f)
+        {
+            body.linearVelocity = Vector2.zero;
+            recoveryRemaining -= Time.fixedDeltaTime;
+        }
+        if (recoveryRemaining <= .00001f) enabled = false;
     }
-    private void OnDisable(){remaining=0;if(body!=null)body.linearVelocity=Vector2.zero;}
+
+    private void OnDisable()
+    {
+        pushRemaining = recoveryRemaining = 0f;
+    }
 }

@@ -76,7 +76,8 @@ public static class BuildingUpgradeValidation
         Check(EditorApplication.isPlaying && SessionState.GetString(BackupKey, "") != "", "run Begin first");
         var manager = GlobalResourceManager.Instance;
         Check(manager != null, "resource manager exists");
-        Check(BuildingUpgradeService.Capacity("housing") == 3 && !BuildingUpgradeService.CanAdmitResident, "initial civilian limit");
+        Check(manager.GetResourceAmount(ResourceCatalog.Find("Human")) >= HousingDistrict.Capacity &&
+            GameFoundation.MetaProgression.DayCycleService.Instance.CanAdmitRefugee, "waiting refugees can join without vacant housing");
         foreach (var b in BuildingUpgradeService.Catalog.buildings.Where(b => b.effect == BuildingUpgradeCatalog.UpgradeEffect.Capacity && b.levels.Count > 0))
         {
             Check(!BuildingUpgradeService.TryUpgrade(b.id), "cannot upgrade before construction");

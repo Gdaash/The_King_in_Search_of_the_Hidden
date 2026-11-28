@@ -88,6 +88,11 @@ namespace GameFoundation.MetaProgression
                 return;
             }
             window.SetActive(false); continueHint.SetActive(false); nextButton.gameObject.SetActive(false);
+            if (PlaytestSettings.TutorialsAndQuestsDisabled)
+            {
+                enabled = false;
+                return;
+            }
             var hold = nextButton.GetComponent<DialogueHoldButton>();
             if (hold == null) hold = nextButton.gameObject.AddComponent<DialogueHoldButton>();
             hold.Configure(() => step is Step.Scout or Step.Workers or Step.Carriers or Step.Supplies or
@@ -122,12 +127,13 @@ namespace GameFoundation.MetaProgression
             if (step == Step.LegacyCrystalIntro) yield break;
             while (PortalTowerProgression.IsChoosingUpgrade) yield return null;
             if (PlaytestSettings.TutorialsAndQuestsDisabled) yield break;
+            if (!DayCycleService.IsFirstPortalRun && !WeaponTutorialComplete && energyTower != null && energyTower.UsesEnergyLoadout) weaponLessonPending = true;
             if (SaveSlotPrefs.GetInt(CompletedKey,0)!=0) { if (!RequiredTutorialProgress.Done("camera")) ShowCameraHint(); yield break; }
             if (!DayCycleService.IsFirstPortalRun) yield break;
             LockInput();
             previousAutoRepeat=lights.AutoRepeat;autoRepeatOverridden=true;lights.SetAutoRepeat(true);
             step=Step.Activate;
-            Show("Включи свет у башни портала. Посмотрим, что Тёмные земли приберегли для нас сегодня.");
+            Show(TutorialCatalog.Find("world.activate")?.Text ?? "Включи свет у башни портала. Посмотрим, что Тёмные земли приберегли для нас сегодня.");
             if(lights.LightsActivated)OnActivated();
         }
         public bool TryExplainLegacyCrystals(System.Action onComplete)
@@ -141,7 +147,7 @@ namespace GameFoundation.MetaProgression
                 Show(PortalArsenalPopup.T("tutorial", "Башня уже вооружена магическими снарядами. Нажми на неё, чтобы открыть арсенал: там можно изучить оружие и условия его открытия, а затем свободно переключаться между открытыми видами. Кристаллы по-прежнему повышают уровень башни и дают улучшения и рабочие лучи."));
                 ShowNext(); return true;
             }
-            Show("А теперь маленький секрет: башню можно вооружить. Я называю это Кристальной эгидой. Кристаллы встречаются на открытых участках Тёмных земель; носильщики привезут их к порталу, и башня станет сильнее. Для начала выбери ей оружие. Соседям с клыками такой поворот вряд ли понравится!");
+            Show(TutorialCatalog.Find("world.weapon.introduction")?.Text ?? "А теперь маленький секрет: башню можно вооружить. Я называю это Кристальной эгидой. Кристаллы встречаются на открытых участках Тёмных земель; носильщики привезут их к порталу, и башня станет сильнее. Для начала выбери ей оружие. Соседям с клыками такой поворот вряд ли понравится!");
             ShowNext();return true;
         }
 
@@ -156,7 +162,7 @@ namespace GameFoundation.MetaProgression
         {
             if (!ExpeditionLocationRules.CrystalsAllowed) return;
             if (alarm.WaveNumber == 1 && alarm.CurrentWaveStage == AlarmSystem.WaveStage.Attacking &&
-                !PlaytestSettings.TutorialsAndQuestsDisabled && RequiredTutorialProgress.MilitaryReturned && !energyTower.WeaponsAvailable)
+                !PlaytestSettings.TutorialsAndQuestsDisabled && !DayCycleService.IsFirstPortalRun && !WeaponTutorialComplete && !energyTower.WeaponsAvailable)
                 weaponLessonPending = true;
         }
 
@@ -257,10 +263,10 @@ namespace GameFoundation.MetaProgression
         }
         public bool TryExplainMilitary()
         {
-            if (!isActiveAndEnabled || BlocksInput || (PlaytestSettings.TutorialsAndQuestsDisabled && !PlaytestSettings.ForceMilitaryLightTutorial)) return false;
+            if (!isActiveAndEnabled || BlocksInput) return false;
             LockInput(); Pause(); step = Step.MilitaryIntro; AllowsMilitaryToggle = false;
             const string key = "world.military.intro";
-            string text = LocalizationService.Instance?.Get(key);
+            string text = TutorialCatalog.Find(key)?.Text ?? LocalizationService.Instance?.Get(key);
             Show(string.IsNullOrEmpty(text) || text == key ? "Открытый гекс в луче света можно перевести в военный режим. Его займут воины: пращники и другие бойцы дальнего боя встанут в центре, а бойцы ближнего боя прикроют их снаружи. Если военных гексов несколько, войска разделятся между ними. Повторное переключение вернёт гекс к добыче и сбору." : text);
             ShowNext();
             return true;
@@ -325,7 +331,9 @@ namespace GameFoundation.MetaProgression
         }
         private static string TutorialText(string key, string fallback)
         {
-            string text = LocalizationService.Instance?.Get(key);
+            var entry = TutorialCatalog.Find(key);
+            string text = entry != null && !string.IsNullOrEmpty(entry.hint) ? entry.Text :
+                LocalizationService.Instance?.Get(string.IsNullOrEmpty(entry?.localizationKey) ? key : entry.localizationKey);
             return string.IsNullOrEmpty(text) || text == key ? fallback : text;
         }
         public bool TryWarnAboutFood(bool lastWarning)
@@ -370,13 +378,17 @@ namespace GameFoundation.MetaProgression
             GameSpeedControls.SetSimulationSpeed(0);
         }
         private void ResumeTime(){if(!paused)return;paused=false;GameSpeedControls.SetSimulationSpeed(previousSpeed);}
+        private readonly TutorialHintBubble beamHint = new();
         private void UpdateBeamGuide()
         {
-            var frame = window.activeInHierarchy && !QuestTutorialArrow.TooltipShowing ?
+            if (step == Step.Drag) speechBubble.gameObject.SetActive(false);
+            else if (!speechBubble.gameObject.activeSelf) speechBubble.gameObject.SetActive(true);
+            var frame = !lights.IsDragging && window.activeInHierarchy && !QuestTutorialArrow.TooltipShowing ?
                 (step == Step.SilkDarkness && silkForest != null ? lights.TutorialFrameNear(silkForest.transform.position) :
                 lights.TutorialFrame(step is Step.Drag or Step.Military ? 0 : step == Step.SecondBeam ? 1 : -1)) : null;
             if (frame == null || !frame.enabled)
             {
+                beamHint.Hide();
                 if (beamGuide != null) beamGuide.enabled = false;
                 return;
             }
@@ -401,6 +413,16 @@ namespace GameFoundation.MetaProgression
             float frameLeft = bounds.center.x - Mathf.Min(bounds.extents.x, .55f);
             guideTransform.position = new Vector3(frameLeft - length * .5f - .08f + .04f * Mathf.Sin(Time.unscaledTime * 3),
                 bounds.center.y, bounds.center.z);
+            if (step == Step.Drag && Camera.main != null)
+            {
+                var canvas = instruction.canvas.rootCanvas;
+                var area = (RectTransform)canvas.transform;
+                var screen = Camera.main.WorldToScreenPoint(guideTransform.position);
+                RectTransformUtility.ScreenPointToLocalPointInRectangle(area, screen,
+                    canvas.renderMode == RenderMode.ScreenSpaceOverlay ? null : canvas.worldCamera, out var p);
+                beamHint.Show(area, TutorialCatalog.Find("world.drag")?.Text, p.x, p.y + 18, p.y - 18);
+            }
+            else beamHint.Hide();
         }
 
         internal void BeginRequiredRecallWait() { step = Step.RecallWaiting; ShowWaiting(); }
@@ -507,7 +529,7 @@ namespace GameFoundation.MetaProgression
             if (step != Step.AlarmSettling || lights.Escaped) yield break;
             step = Step.Workers;
             Pause();
-            Show("Люди трудятся только там, где светло. Хочешь добыть дерево, камень или еду – направь луч на нужный участок. В темноту я бы и сам без нужды не полез!");
+            Show(TutorialCatalog.Find("world.workers")?.Text ?? "Люди трудятся только там, где светло. Хочешь добыть дерево, камень или еду – направь луч на нужный участок. В темноту я бы и сам без нужды не полез!");
             ShowNext();
         }
         private void OnResourceDeposited(ResourceType type)
@@ -519,7 +541,7 @@ namespace GameFoundation.MetaProgression
         private void ShowDrag()
         {
             step=Step.Drag;AllowsLightDrag=true;Pause();
-            Show("Переведи луч на соседний гекс. Подхвати его <size=64><sprite=0></size> и укажи, куда двигаться дальше – пора разведать ещё немного земли.");
+            Show(TutorialCatalog.Find("world.move")?.Text ?? "Переведи луч на соседний гекс. Подхвати его <size=64><sprite=0></size> и укажи, куда двигаться дальше – пора разведать ещё немного земли.");
         }
         public static bool IsAllowedDragTarget(Vector2 position)
         {
@@ -635,7 +657,7 @@ namespace GameFoundation.MetaProgression
             {
                 step = Step.Military; AllowsMilitaryToggle = true;
                 const string key = "world.military.practice";
-                string text = LocalizationService.Instance?.Get(key);
+                string text = TutorialCatalog.Find(key)?.Text ?? LocalizationService.Instance?.Get(key);
                 Show(string.IsNullOrEmpty(text) || text == key ? "А теперь нажми <size=64><sprite=0></size> на отпущенный луч света на открытом гексе. Рамка станет синей, а воины займут позицию!" : text);
                 return;
             }
@@ -733,7 +755,7 @@ namespace GameFoundation.MetaProgression
                 {
                     previousLanguage = language;
                     previousScheme = scheme;
-                    const string key = "world.tutorial.camera_hint";string format = LocalizationService.Instance?.Get(key);
+                    const string key = "world.tutorial.camera_hint";string format = TutorialCatalog.Find(key)?.Text ?? LocalizationService.Instance?.Get(key);
                     GameFoundation.UI.InlineKeycaps.SetText(label, zoomLesson ? TutorialText("world.tutorial.camera_zoom", "Приблизь и отдали камеру колесом мыши.") : string.Format(string.IsNullOrEmpty(format) || format == key ? "Перемещать камеру: {0}" : format, "{key:W} {key:A} {key:S} {key:D}"));
                     if (GameFoundation.InputSupport.ControllerInput.Active) label.text = zoomLesson ? GameFoundation.InputSupport.ControllerGlyphs.Format(GameFoundation.InputSupport.ControllerPrompts.Zoom) : GameFoundation.InputSupport.ControllerGlyphs.Format(GameFoundation.InputSupport.ControllerPrompts.Camera);
                     rect.sizeDelta = new Vector2(Mathf.Ceil(label.GetPreferredValues(label.text).x) + 48, 56);
@@ -790,6 +812,7 @@ namespace GameFoundation.MetaProgression
             if (instruction != null) instruction.OnPreRenderText -= MirrorMilitaryMouseIcon;
             if (beamGuide != null) beamGuide.enabled = false;
             if(lights!=null){lights.LightsTurnedOn-=OnActivated;lights.LightHexOpened-=OnHexOpened;lights.LightDraggedToHex-=OnLightMoved;}
+            beamHint.Dispose();
             ResourceRequester.ResourceProduced-=OnResourceProduced;
             Warehouse.ResourceDeposited-=OnResourceDeposited;
             if (energyTower != null)

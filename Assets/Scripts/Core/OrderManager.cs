@@ -136,6 +136,7 @@ public class OrderManager : MonoBehaviour
 
     void Update()
     {
+        if (Time.timeScale <= 0f) return;
         SyncInspectorList();
         CleanCooldowns();
         if (Time.time < _nextUpdateTime) return;
@@ -201,75 +202,33 @@ public class OrderManager : MonoBehaviour
             {
                 if (!order.requester.NeedsAnyResource()) continue;
 
-                var neededTypes = order.requester.requirements
-                    .Where(req => (req.currentAmount + req.reservedAmount) < req.requiredAmount && !req.resourceType.isHumanResource)
-                    .Select(req => req.resourceType).ToList();
-
-                foreach (var neededType in neededTypes)
+                foreach (var requirement in order.requester.requirements)
                 {
-                    // Ищем ресурс на карте
-                    var bestResource = allResources.Where(res => ResourceCatalog.Matches(neededType, res.type))
-                        .OrderBy(res => Vector2.SqrMagnitude(res.transform.position - order.requester.transform.position))
-                        .FirstOrDefault();
-
-                    bool assigned = false;
-
-                    if (bestResource != null)
+                    if (requirement.resourceType.isHumanResource) continue;
+                    while (order.requester.NeedsDelivery(requirement))
                     {
-                        // === ПРИОРИТЕТ 1: Ресурс есть на карте ===
-                        var freePorter = freePorters.FirstOrDefault();
-                        if (freePorter != null)
+                        var destination = order.requester.transform.position;
+                        var type = requirement.resourceType;
+                        var ground = allResources.Where(item => ResourceCatalog.Matches(type, item.type))
+                            .OrderBy(item => (item.transform.position - destination).sqrMagnitude).FirstOrDefault();
+                        bool fromPortal = warehouse != null && (Warehouse.IsWellWater(type) || GlobalResourceManager.Instance.GetResourceAmount(type) > 0) &&
+                            (ground == null || (warehouse.transform.position - destination).sqrMagnitude <
+                                               (ground.transform.position - destination).sqrMagnitude);
+                        if (!fromPortal && ground == null) break;
+                        var porter = freePorters.FirstOrDefault();
+                        if (porter != null) freePorters.Remove(porter);
+                        else if (warehouse != null && warehouse.CanSpawnPorter()) porter = warehouse.SpawnPorter();
+                        if (porter == null) break;
+                        if (fromPortal) porter.AssignWarehouseTask(order.requester, type);
+                        else
                         {
-                            freePorter.AssignTask(order.requester, bestResource);
-                            bestResource.isReserved = true;
-                            allResources.Remove(bestResource);
-                            freePorters.Remove(freePorter);
-                            assigned = true;
+                            porter.AssignTask(order.requester, ground);
+                            if (porter.GetCurrentJob() != order.requester) break;
+                            ground.isReserved = true;
+                            allResources.Remove(ground);
                         }
-                        else if (Warehouse.Instance != null && Warehouse.Instance.CanSpawnPorter())
-                        {
-                            var spawnedPorter = Warehouse.Instance.SpawnPorter();
-                            if (spawnedPorter != null)
-                            {
-                                RegisterPorter(spawnedPorter);
-                                spawnedPorter.AssignTask(order.requester, bestResource);
-                                bestResource.isReserved = true;
-                                allResources.Remove(bestResource);
-                                assigned = true;
-                            }
-                        }
+                        if (porter.GetCurrentJob() != order.requester) break;
                     }
-                    else
-                    {
-                        // === ПРИОРИТЕТ 2: Ресурса на карте нет, но есть на складе ===
-                        if (GlobalResourceManager.Instance != null && 
-                            GlobalResourceManager.Instance.GetResourceAmount(neededType) > 0)
-                        {
-                            var freePorter = freePorters.FirstOrDefault();
-                            if (freePorter != null)
-                            {
-                                // Назначаем свободного носильщика идти на склад
-                                freePorter.AssignWarehouseTask(order.requester, neededType);
-                                freePorters.Remove(freePorter);
-                                assigned = true;
-                                Debug.Log($"[OrderManager] Свободный носильщик отправлен на склад за {neededType.resourceName} для {order.requester.gameObject.name}", this);
-                            }
-                            else if (Warehouse.Instance != null && Warehouse.Instance.CanSpawnPorter())
-                            {
-                                // Спауним нового носильщика для похода на склад
-                                var spawnedPorter = Warehouse.Instance.SpawnPorter();
-                                if (spawnedPorter != null)
-                                {
-                                    RegisterPorter(spawnedPorter);
-                                    spawnedPorter.AssignWarehouseTask(order.requester, neededType);
-                                    assigned = true;
-                                    Debug.Log($"[OrderManager] Заспаунен носильщик для похода на склад за {neededType.resourceName} для {order.requester.gameObject.name}", this);
-                                }
-                            }
-                        }
-                    }
-
-                    if (assigned) break;
                 }
             }
         }
@@ -336,7 +295,7 @@ public class OrderManager : MonoBehaviour
             {
                 foreach (var req in order.requester.requirements)
                 {
-                    if ((req.currentAmount + req.reservedAmount) < req.requiredAmount && !req.resourceType.isHumanResource)
+                    if (order.requester.NeedsDelivery(req) && !req.resourceType.isHumanResource)
                         neededByBuildings.Add(req.resourceType);
                 }
             }

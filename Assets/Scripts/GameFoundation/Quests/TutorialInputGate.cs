@@ -28,6 +28,8 @@ namespace GameFoundation.Quests
         internal static bool Waiting { get; set; }
         internal static bool MenuOpen => GameFoundation.Settings.GameMenuController.IsOpen;
         internal static bool Locked => instance != null && !PlaytestSettings.TutorialsAndQuestsDisabled && !MenuOpen &&
+            !GameFoundation.Base.ResidentAdmissionWarning.IsOpen &&
+            !GameFoundation.Base.NextDayEconomyView.ChoosingRelief(Current) &&
             (Current != null || CameraLesson || Waiting);
         internal static bool BlocksWorldInput => Locked && !CameraLesson;
         private TutorialInputShield shield;
@@ -40,14 +42,14 @@ namespace GameFoundation.Quests
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void Install()
         {
-            if (instance != null) return;
+            if (instance != null || PlaytestSettings.TutorialsAndQuestsDisabled) return;
             var root = new GameObject("Required tutorial input");
             DontDestroyOnLoad(root);
             instance = root.AddComponent<TutorialInputGate>();
         }
         internal static void Bind(Button button, Func<bool> required, string id, int priority = 50)
         {
-            if (button == null) return;
+            if (button == null || PlaytestSettings.TutorialsAndQuestsDisabled) return;
             var target = targets.Find(t => t.button == button);
             if (target == null) { target = new Target { button = button }; targets.Add(target); }
             target.required = required; target.id = id; target.priority = priority;
@@ -84,24 +86,29 @@ namespace GameFoundation.Quests
             if (migratedSlot != SaveSlotPrefs.SelectedSlot && SceneManager.GetActiveScene().name is "Base" or "World") { migratedSlot = SaveSlotPrefs.SelectedSlot; RequiredTutorialLessons.SceneChanged(); RequiredTutorialProgress.Migrate(); }
             targets.RemoveAll(t => t.button == null);
             Target chosen = null;
+            // The player can gather ore and use any tower weapon to meet the ruins requirement.
+            bool preparing = SceneManager.GetActiveScene().name == "Base" && RequiredTutorialProgress.PreparingForRuins;
             if (!MenuOpen && !PlaytestSettings.TutorialsAndQuestsDisabled && SceneManager.GetActiveScene().name is "Base" or "World")
                 foreach (var target in targets)
-                    if (target.button.isActiveAndEnabled && target.required?.Invoke() == true &&
+                    if ((!preparing || target.priority >= 1000) && target.button.isActiveAndEnabled && target.required?.Invoke() == true &&
                         (chosen == null || target.priority > chosen.priority)) chosen = target;
-            if (chosen == null && !PortalCloudTransition.IsLoading && RequiredTutorialProgress.StoryActive && SceneManager.GetActiveScene().name == "Base" && GameFoundation.UI.PopupMotion.AnyOpen && !MenuOpen)
+            bool confirmingResident = GameFoundation.Base.ResidentAdmissionWarning.IsOpen;
+            bool choosingResidents = confirmingResident || GameFoundation.Base.PortalPopupView.AidChoiceActive;
+            if (confirmingResident || (choosingResidents && chosen?.priority < 1000)) chosen = null;
+            if (!preparing && !choosingResidents && chosen == null && !PortalCloudTransition.IsLoading && RequiredTutorialProgress.StoryActive && SceneManager.GetActiveScene().name == "Base" && GameFoundation.UI.PopupMotion.AnyOpen && !GameFoundation.Base.PortalPopupView.ChoosingTargets && !MenuOpen)
             {
                 foreach (var close in UnityEngine.Object.FindObjectsByType<Button>(FindObjectsSortMode.None))
                     if (close.IsInteractable() && (close.GetComponent<GameFoundation.UI.PopupClosePlacement>() != null || close.name == "Close"))
                     {
-                        QuestTutorialArrow.Attach(close, () => close.isActiveAndEnabled && GameFoundation.UI.PopupMotion.AnyOpen, pointFromLeft:true);
-                        Bind(close, () => close.isActiveAndEnabled && GameFoundation.UI.PopupMotion.AnyOpen, "popup.close", 1);
+                        QuestTutorialArrow.Attach(close, () => close.isActiveAndEnabled && GameFoundation.UI.PopupMotion.AnyOpen && !GameFoundation.Base.PortalPopupView.ChoosingTargets, pointFromLeft:true);
+                        Bind(close, () => close.isActiveAndEnabled && GameFoundation.UI.PopupMotion.AnyOpen && !GameFoundation.Base.PortalPopupView.ChoosingTargets, "popup.close", 1);
                         chosen = targets.Find(t => t.button == close); break;
                     }
             }
             Current = chosen?.button;
             StepId = Waiting ? "waiting" : CameraLesson ? "camera" : chosen?.id;
             if (chosen != null && !MenuOpen) RequiredTutorialLessons.TryExplain(chosen.id);
-            if (!Waiting && (chosen == null || chosen.priority < 1000) && !MenuOpen && !FirstRunLightTutorial.BlocksInput) RequiredTutorialLessons.Tick();
+            if (!choosingResidents && !Waiting && (chosen == null || chosen.priority < 1000) && !MenuOpen && !FirstRunLightTutorial.BlocksInput) RequiredTutorialLessons.Tick();
             if (chosen?.id == "Portal" && RequiredTutorialProgress.MilitarySortie) RequiredTutorialLessons.TryExplain("soldiers");
             if (chosen?.id == "Portal" && RequiredTutorialProgress.TowerSortie) RequiredTutorialLessons.TryExplain("safety");
             if (StepId != previousStep)

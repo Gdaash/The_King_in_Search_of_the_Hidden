@@ -9,6 +9,14 @@ namespace GameFoundation.MetaProgression
     {
         private const string Prefix = PortalArsenalProgress.Prefix + "enhancement.";
         private static PortalWeaponChallengeTable table;
+        private static readonly Weapon[] weaponTypes = (Weapon[])System.Enum.GetValues(typeof(Weapon));
+        internal static int TotalPermanentUpgrades()
+        {
+            int total = 0;
+            foreach (var weapon in weaponTypes)
+                if (weapon != Weapon.None) total += Rank(weapon) + WeaponRingDiagram.SectorUpgradeCount(weapon);
+            return total;
+        }
         internal static PortalWeaponChallengeTable Table => table != null ? table : table = Resources.Load<PortalWeaponChallengeTable>("World/Weapon Challenges");
         internal static int Kills(string id) => SaveSlotPrefs.GetInt(PortalArsenalProgress.Prefix + "kills." + id);
         internal static int Rank(Weapon weapon)

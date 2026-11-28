@@ -165,10 +165,12 @@ namespace GameFoundation.Quests
                 };
                 activeLines = expanded.ToArray();
             }
-            if (RoyalTributeService.IsRoyal(definition.quest) && RoyalTributeService.CartDebt > 0)
+            if (RoyalTributeService.IsRoyal(definition.quest) && (RoyalTributeService.CartDebt > 0 || RoyalTributeService.ResidentDebt > 0))
             {
                 var expanded = new System.Collections.Generic.List<string>(activeLines);
-                expanded.Add(RoyalTributeService.DebtLineTemplate); activeLines = expanded.ToArray();
+                if (RoyalTributeService.CartDebt > 0) expanded.Add(RoyalTributeService.DebtLineTemplate);
+                if (RoyalTributeService.ResidentDebt > 0) expanded.Add(RoyalTributeService.ResidentDebtTemplate);
+                activeLines = expanded.ToArray();
             }
             line = 0; transform.SetAsLastSibling(); window.SetActive(true); window.transform.SetAsLastSibling();
             GameAudioController.PlayUI(GameAudioCue.DialogueOpen, .65f); ShowLine();
@@ -179,7 +181,6 @@ namespace GameFoundation.Quests
             !GameFoundation.Base.DayReportPopup.BlocksQuestDialogues &&
             (d.minimumReturnedExpeditions == 0 ||
                 GameFoundation.Saves.SaveSlotPrefs.GetInt(StartingExpeditionQuests.ReturnedKey) >= d.minimumReturnedExpeditions) &&
-            (d.quest?.id != "first_weapon_enhancement" || RequiredTutorialProgress.MilitaryReturned) &&
             (!RoyalTributeService.IsRoyal(d.quest) || RequiredTutorialProgress.CoreFinished) &&
             d.RequiredBuildingBuilt && d.BuildingNightPassed && d.PrerequisiteNightPassed && d.ChallengeAvailable &&
             d.lines != null && d.lines.Length > 0 &&
@@ -241,6 +242,7 @@ namespace GameFoundation.Quests
             displayedLanguage = GameFoundation.Localization.LocalizationService.Instance?.Language;
             speaker.text = GameFoundation.Localization.GameText.Get(current.speakerName);
             GameFoundation.UI.InlineKeycaps.SetText(dialogue, activeLines[line] == RoyalTributeService.DebtLineTemplate ? RoyalTributeService.DebtLine :
+                activeLines[line] == RoyalTributeService.ResidentDebtTemplate ? GameFoundation.Localization.GameText.Format(RoyalTributeService.ResidentDebtTemplate, RoyalTributeService.ResidentDebt) :
                 GameFoundation.Localization.GameText.Get(GameFoundation.Localization.GameText.Source(activeLines[line])));
             StopTyping();
             dialogue.ForceMeshUpdate();

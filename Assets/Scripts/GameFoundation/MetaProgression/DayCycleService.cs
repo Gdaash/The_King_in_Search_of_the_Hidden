@@ -34,11 +34,18 @@ namespace GameFoundation.MetaProgression
             public readonly int Residents;
             public readonly int Berries;
             public readonly int Crowns;
+            public readonly int BattleDeaths, Homeless;
             public int Food => Berries;
             public int Starving => Mathf.Max(0, Residents - Food);
-            public int CrownDelta => Starving > 0 ? -Mathf.Min(Crowns, GameFoundation.Base.EntityBalance.Daily?.crownsLostForStarvation ?? 1) : GameFoundation.Base.EntityBalance.Daily?.crownsForFedDay ?? 1;
+            public int BattleScore => Score(BattleDeaths == 0);
+            public int FoodScore => Score(Starving == 0);
+            public int HousingScore => Score(Homeless == 0);
+            public int CrownDelta => BattleScore + FoodScore + HousingScore;
+            private static int Score(bool met) => met ? GameFoundation.Base.EntityBalance.Daily?.crownsPerMetCondition ?? 1
+                : -(GameFoundation.Base.EntityBalance.Daily?.crownsPerMissedCondition ?? 1);
 
-            public FoodForecast(int humans, int swordsmen, int archers, int berries, int crowns, int spearmen = 0, int slingers = 0, int otherWarriors = 0)
+            public FoodForecast(int humans, int swordsmen, int archers, int berries, int crowns, int spearmen = 0, int slingers = 0, int otherWarriors = 0,
+                int battleDeaths = 0, int homeless = 0)
             {
                 Humans = humans;
                 Swordsmen = swordsmen;
@@ -48,6 +55,8 @@ namespace GameFoundation.MetaProgression
                 Residents = humans + swordsmen + archers + spearmen + slingers + otherWarriors;
                 Berries = berries;
                 Crowns = crowns;
+                BattleDeaths = battleDeaths;
+                Homeless = homeless;
             }
         }
         public static DayCycleService Instance { get; private set; }
@@ -57,6 +66,31 @@ namespace GameFoundation.MetaProgression
         public int SelectedPortalDifficulty { get; private set; } = 1;
         public string SelectedPortalLocationId { get; private set; } = "forest";
         public int RefugeesAvailable { get; private set; } = 2;
+        public int SharedBeds { get; private set; }
+        private bool arrangingBeds;
+        private static int BedPrice(int places) => places == 0 ? 0 : 1 + places / 2;
+        public int SharingPrice(int homeless) => BedPrice(SharedBeds + homeless) - BedPrice(SharedBeds);
+
+        public bool TryShareHousing()
+        {
+            if (arrangingBeds || GameFoundation.Base.ForestForagingService.IsPending) return false;
+            var forecast = GetFoodForecast();
+            if (forecast.Homeless == 0) return false;
+            int price = SharingPrice(forecast.Homeless);
+            if (forecast.Crowns < price) return false;
+            using var save = PlayerPrefs.Batch();
+            arrangingBeds = true;
+            try
+            {
+                if (price > 0 && !GlobalResourceManager.Instance.TrySpendResource(Find("Crown"), price)) return false;
+                SharedBeds += forecast.Homeless;
+                Save();
+                Changed?.Invoke();
+                return true;
+            }
+            finally { arrangingBeds = false; }
+        }
+        public bool CanAdmitRefugee => RefugeesAvailable > 0 && GlobalResourceManager.Instance != null;
         public List<PortalSite> Portals { get; private set; } = new(); public event Action Changed;
         public const int MaxPortals = 6;
         private const string Key="foundation.daycycle";
@@ -77,7 +111,7 @@ namespace GameFoundation.MetaProgression
         {
             if (Instance != this) return;
             // This persistent service survives the menu; an empty slot has no saved fields to overwrite it.
-            Day = 1; SearchedToday = EnteredToday = false;
+            Day = 1; SharedBeds = 0; SearchedToday = EnteredToday = false;
             totalPortalEntries = 0; firstPortalRun = false;
             RefugeesAvailable = GameFoundation.Base.EntityBalance.Arrivals?.firstArrival ?? 2; SelectedPortalDifficulty = 1; SelectedPortalLocationId = "forest";
             Portals = new List<PortalSite>();
@@ -105,7 +139,7 @@ namespace GameFoundation.MetaProgression
         public static IReadOnlyList<PortalLocationDefinition> GetPortalLocations() =>
             (ProjectReferences.Instance != null ? ProjectReferences.Instance.portalLocations : Array.Empty<PortalLocationDefinition>())
                 .Where(item => item != null && !string.IsNullOrWhiteSpace(item.LocationId))
-                .OrderBy(item => item.RequiredPortalLevel)
+                .OrderBy(item => item.DangerSkulls)
                 .ToArray();
 
         public static PortalLocationDefinition GetPortalLocation(string locationId) =>
@@ -125,13 +159,17 @@ namespace GameFoundation.MetaProgression
         }
 
         public const int MinimumExpeditionResidents = 2;
-        public bool HasExpeditionResidents =>
-            GameFoundation.Base.CraftProduction.FreeResidents(ResourceCatalog.Find("Human")) >= MinimumExpeditionResidents;
+        public static int MissingExpeditionResidents => Mathf.Max(0, MinimumExpeditionResidents -
+            GameFoundation.Base.CraftProduction.FreeResidents(ResourceCatalog.Find("Human")));
+        public static int MissingExpeditionCarts => Mathf.Max(0, 1 -
+            (GlobalResourceManager.Instance?.GetResourceAmount(ResourceCatalog.Find("Cart")) ?? 0));
+        public bool HasExpeditionResidents => MissingExpeditionResidents == 0;
+        public bool HasExpeditionParty => HasExpeditionResidents && MissingExpeditionCarts == 0;
 
         public bool Enter(PortalSite site)
         {
             if (GameFoundation.Base.ForestForagingService.IsPending) return false;
-            if (site == null || !Portals.Contains(site) || EnteredToday || !HasExpeditionResidents) return false;
+            if (site == null || !Portals.Contains(site) || EnteredToday || !HasExpeditionParty) return false;
             PortalLocationDefinition location = GetPortalLocation(site.locationId);
             if (!PortalProgression.IsUnlocked(location)) return false;
             PlayerPrefs.BeginRunCheckpoint();
@@ -140,7 +178,7 @@ namespace GameFoundation.MetaProgression
             firstPortalRun = totalPortalEntries == 0;
             totalPortalEntries++;
             SelectedPortalLocationId = location.LocationId;
-            SelectedPortalDifficulty = FieldExpedition.Danger;
+            SelectedPortalDifficulty = location.DangerSkulls;
             ExpeditionContracts.Begin(location.LocationId);
             Save();
             Changed?.Invoke();
@@ -169,14 +207,19 @@ namespace GameFoundation.MetaProgression
             if (GameFoundation.Base.ForestForagingService.IsPending) return;
             using var save = GameFoundation.Saves.SaveSlotPrefs.Batch();
             DayResourceLedger.EnterShelter();
+            // A resident already accepted at the camp belongs to this night's population, even mid-flight.
+            GameFoundation.UI.BaseResourceFeedback.RecoverDeliveries();
+            using var quiet = GameFoundation.UI.BaseResourceFeedback.At(null, true);
             GameFoundation.Base.HousingDistrict.Produce();
-            int starved = ConsumeFood();
+            var night = GetFoodForecast(false);
+            ConsumeFood(night);
             ApplyColdDeaths();
             GameFoundation.Base.CraftProduction.ReconcileWorkers();
             MilitaryExperienceService.HealAll();
-            UpdateCrowns(starved);
+            UpdateCrowns(night.CrownDelta);
             DayResourceLedger.FinishDay(Day);
             Day++;
+            SharedBeds = 0;
             SearchedToday = false;
             EnteredToday = false;
             firstPortalRun = false;
@@ -202,7 +245,18 @@ namespace GameFoundation.MetaProgression
             PlayerPrefs.Save();
         }
         internal bool ResolvingProduction { get; private set; }
-        public bool AdmitRefugee(){if(RefugeesAvailable<=0 || !GameFoundation.Base.BuildingUpgradeService.CanAdmitResident)return false;RefugeesAvailable--;Save();Changed?.Invoke();return true;}
+        public bool AdmitRefugee()
+        {
+            if (!CanAdmitRefugee || Find("Human") is not ResourceType human) return false;
+            using var save = PlayerPrefs.Batch();
+            // The initial group may already be in camp before the first house is built.
+            PlayerPrefs.SetInt("foundation.refugees.firstArrival", 1);
+            RefugeesAvailable--;
+            GlobalResourceManager.Instance.AddResource(human, 1);
+            Save();
+            Changed?.Invoke();
+            return true;
+        }
         public void EnsureFirstRefugees()
         {
             if (PlayerPrefs.GetInt("foundation.refugees.firstArrival", 0) != 0) return;
@@ -220,24 +274,28 @@ namespace GameFoundation.MetaProgression
             var archers = Find("Archer");
             var berries = Find("Berry");
             var crowns = Find("Crown");
+            var incoming = GameFoundation.UI.BaseResourceFeedback.IncomingForNight;
+            int residents = humans == null ? 0 : (int)Math.Min(int.MaxValue, resources.GetResourceAmount(humans) + incoming.residents);
             return new FoodForecast(
-                humans == null ? 0 : resources.GetResourceAmount(humans),
+                residents,
                 swordsmen == null ? 0 : resources.GetResourceAmount(swordsmen),
                 archers == null ? 0 : resources.GetResourceAmount(archers),
-                (berries == null ? 0 : resources.GetResourceAmount(berries)) +
-                    (includeProduction ? GameFoundation.Base.HousingDistrict.Forecast().Food : 0),
+                (int)Math.Min(int.MaxValue, incoming.food + (berries == null ? 0 : resources.GetResourceAmount(berries)) +
+                    (includeProduction ? GameFoundation.Base.HousingDistrict.Forecast().Food : 0)),
                 crowns == null ? 0 : resources.GetResourceAmount(crowns),
                 Find("Spearman") is ResourceType spearmen ? resources.GetResourceAmount(spearmen) : 0,
                 Find("Slinger") is ResourceType slingers ? resources.GetResourceAmount(slingers) : 0,
-                ResourceCatalog.All.Where(r => r.isMilitaryUnit && r.Id != "Swordsman" && r.Id != "Archer" && r.Id != "Spearman" && r.Id != "Slinger").Sum(resources.GetResourceAmount));
+                ResourceCatalog.All.Where(r => r.isMilitaryUnit && r.Id != "Swordsman" && r.Id != "Archer" && r.Id != "Spearman" && r.Id != "Slinger").Sum(resources.GetResourceAmount),
+                DayResourceLedger.BattleDeathsToday(Day), Unhoused(residents));
         }
 
-        private int ConsumeFood()
+        private int Unhoused(int civilians) => Mathf.Max(0, civilians - GameFoundation.Base.HousingDistrict.Capacity - SharedBeds);
+
+        private int ConsumeFood(FoodForecast forecast)
         {
             var resources = GlobalResourceManager.Instance;
             var humans = Find("Human");
             if (resources == null || humans == null) return 0;
-            var forecast = GetFoodForecast(false);
             var need = forecast.Residents;
             var food = Find("Berry");
             int take = Mathf.Min(need, forecast.Food);
@@ -256,7 +314,7 @@ namespace GameFoundation.MetaProgression
             var resources = GlobalResourceManager.Instance;
             var humans = Find("Human");
             if (resources == null || humans == null) return;
-            int homeless = Mathf.Max(0, resources.GetResourceAmount(humans) - GameFoundation.Base.BuildingUpgradeService.Capacity("housing"));
+            int homeless = Unhoused(resources.GetResourceAmount(humans));
             int deaths = 0;
             for (int i = 0; i < homeless; i++)
                 if (UnityEngine.Random.value < (GameFoundation.Base.EntityBalance.Daily?.homelessDeathChance ?? .5f)) deaths++;
@@ -265,15 +323,13 @@ namespace GameFoundation.MetaProgression
             DayResourceLedger.RecordColdDeaths(deaths);
         }
 
-        private static void UpdateCrowns(int starvationDeaths)
+        private static void UpdateCrowns(int delta)
         {
             GlobalResourceManager resources = GlobalResourceManager.Instance;
             ResourceType crowns = Find("Crown");
             if (resources == null || crowns == null) return;
-            if (starvationDeaths > 0)
-                resources.TrySpendResource(crowns, Mathf.Min(resources.GetResourceAmount(crowns), GameFoundation.Base.EntityBalance.Daily?.crownsLostForStarvation ?? 1));
-            else
-                resources.AddResource(crowns, GameFoundation.Base.EntityBalance.Daily?.crownsForFedDay ?? 1);
+            if (delta < 0) resources.TrySpendResource(crowns, Mathf.Min(resources.GetResourceAmount(crowns), -delta));
+            else if (delta > 0) resources.AddResource(crowns, delta);
         }
 
         private static int KillRandomResidents(GlobalResourceManager resources, FoodForecast forecast, int requestedDeaths)
@@ -334,9 +390,9 @@ namespace GameFoundation.MetaProgression
             SearchedToday = true;
         }
 
-        private void Save(){PlayerPrefs.SetString(Key,JsonUtility.ToJson(new Data{totalPortalEntries=totalPortalEntries,firstPortalRun=firstPortalRun,day=Day,searched=SearchedToday,entered=EnteredToday,refugees=RefugeesAvailable,selectedDifficulty=SelectedPortalDifficulty,selectedLocationId=SelectedPortalLocationId,portals=Portals}));PlayerPrefs.Save();}
-        private void Load(){if(!PlayerPrefs.HasKey(Key))return;var json=PlayerPrefs.GetString(Key);var d=JsonUtility.FromJson<Data>(json);if(d==null)return;totalPortalEntries=json.Contains("\"totalPortalEntries\"")?d.totalPortalEntries:(d.day>1||d.entered?1:0);firstPortalRun=d.firstPortalRun;Day=Mathf.Max(1,d.day);SearchedToday=d.searched;EnteredToday=d.entered;RefugeesAvailable=json.Contains("\"refugees\"")?d.refugees:2;SelectedPortalDifficulty=Mathf.Clamp(d.selectedDifficulty<=0?1:d.selectedDifficulty,1,MaxPortals);SelectedPortalLocationId=string.IsNullOrEmpty(d.selectedLocationId)?"forest":d.selectedLocationId;Portals=d.portals??new();}
-        [Serializable] private class Data{public int totalPortalEntries;public bool firstPortalRun;public int day=1;public bool searched,entered;public int refugees=2;public int selectedDifficulty=1;public string selectedLocationId="forest";public List<PortalSite> portals;}
+        private void Save(){PlayerPrefs.SetString(Key,JsonUtility.ToJson(new Data{sharedBeds=SharedBeds,totalPortalEntries=totalPortalEntries,firstPortalRun=firstPortalRun,day=Day,searched=SearchedToday,entered=EnteredToday,refugees=RefugeesAvailable,selectedDifficulty=SelectedPortalDifficulty,selectedLocationId=SelectedPortalLocationId,portals=Portals}));PlayerPrefs.Save();}
+        private void Load(){if(!PlayerPrefs.HasKey(Key))return;var json=PlayerPrefs.GetString(Key);var d=JsonUtility.FromJson<Data>(json);if(d==null)return;SharedBeds=Mathf.Max(0,d.sharedBeds);totalPortalEntries=json.Contains("\"totalPortalEntries\"")?d.totalPortalEntries:(d.day>1||d.entered?1:0);firstPortalRun=d.firstPortalRun;Day=Mathf.Max(1,d.day);SearchedToday=d.searched;EnteredToday=d.entered;RefugeesAvailable=json.Contains("\"refugees\"")?d.refugees:2;SelectedPortalDifficulty=Mathf.Clamp(d.selectedDifficulty<=0?1:d.selectedDifficulty,1,FieldExpedition.MaxDanger);SelectedPortalLocationId=string.IsNullOrEmpty(d.selectedLocationId)?"forest":d.selectedLocationId;Portals=d.portals??new();}
+        [Serializable] private class Data{public int sharedBeds;public int totalPortalEntries;public bool firstPortalRun;public int day=1;public bool searched,entered;public int refugees=2;public int selectedDifficulty=1;public string selectedLocationId="forest";public List<PortalSite> portals;}
     }
 }
 

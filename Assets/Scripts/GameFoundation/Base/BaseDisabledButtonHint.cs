@@ -20,13 +20,15 @@ namespace GameFoundation.Base
         private TMPro.TMP_SpriteAsset inlineIcons;
         private string reasonText;
         private float bottomPadding;
+        private bool aboveTarget;
         private static BaseDisabledButtonHint owner;
 
-        public static void Set(Button button, Reason reason, string actionDetail = null, string reasonText = null, TMPro.TMP_SpriteAsset inlineIcons = null, float extraBottomPadding = 0)
+        public static void Set(Button button, Reason reason, string actionDetail = null, string reasonText = null, TMPro.TMP_SpriteAsset inlineIcons = null, float extraBottomPadding = 0, bool aboveTarget = false)
         {
             if (button == null) return;
             var hint = button.GetComponent<BaseDisabledButtonHint>() ?? button.gameObject.AddComponent<BaseDisabledButtonHint>();
             hint.button = button; hint.reason = reason; hint.actionDetail = actionDetail; hint.reasonText = reasonText; hint.inlineIcons = inlineIcons; hint.bottomPadding = extraBottomPadding;
+            hint.aboveTarget = aboveTarget;
         }
         private static readonly System.Collections.Generic.Dictionary<string, TMPro.TMP_SpriteAsset> resourceIcons = new();
 
@@ -66,7 +68,7 @@ namespace GameFoundation.Base
         private void Update() { if (hovering) Refresh(); }
         private void Refresh()
         {
-            if (GameFoundation.UI.CraftButtonProgress.IsBusy(button)) { Hide(); return; }
+            if (GameFoundation.UI.CraftButtonProgress.IsBusy(button) || GameFoundation.Quests.QuestTutorialArrow.HasRequiredHint(button)) { Hide(); return; }
             if (button == null || !button.gameObject.activeInHierarchy) { Hide(); return; }
             var language = LocalizationService.Instance;
             string key = Key(reason), text = reasonText ?? language?.Get(key);
@@ -77,7 +79,7 @@ namespace GameFoundation.Base
             if (TooltipManager.Instance == null) return;
             if (shown == text && owner == this) return;
             BuildingConstructionTooltip.Instance?.Hide();
-            TooltipManager.Instance.Show(text, (RectTransform)transform, true, aboveTargetCanvas: true, inlineIcons: inlineIcons, extraBottomPadding: bottomPadding);
+            TooltipManager.Instance.Show(text, (RectTransform)transform, alwaysBelow: !aboveTarget, aboveTargetCanvas: true, inlineIcons: inlineIcons, extraBottomPadding: bottomPadding, alwaysAbove: aboveTarget);
             owner = this; shown = text;
         }
         private void Hide()

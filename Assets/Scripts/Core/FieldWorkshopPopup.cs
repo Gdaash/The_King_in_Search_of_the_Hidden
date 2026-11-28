@@ -100,21 +100,33 @@ internal static class FieldControls
                 selectOnUp = Next(Vector2.up), selectOnDown = Next(Vector2.down) };
         }
     }
-    internal static void Amount(Transform parent, ResourceType resource, int count,float x,float y)
+    internal static TMP_Text Amount(Transform parent, ResourceType resource, int count,float x,float y)
     {
-        if(resource==null)return;
+        if(resource==null)return null;
         var icon = Rect(parent,resource.Id,x,y,48,48).gameObject.AddComponent<Image>();
         ResourceIconSizing.Apply(icon,resource.resourceIcon);
         icon.raycastTarget=false;
-        Label(parent,count.ToString(),x+42,y,40,44);
+        return Label(parent,count.ToString(),x+42,y,40,44);
     }
 }
 
 public sealed class FieldWorkshopPopup : MonoBehaviour
 {
     static FieldWorkshopPopup open;
+    private Action refreshPrices;
+    private bool lessonPause;
+    private float previousSpeed;
+    private void ResumeLesson()
+    {
+        if (!lessonPause) return;
+        lessonPause = false;
+        GameSpeedControls.SetSimulationSpeed(previousSpeed);
+    }
+    private void OnEnable() => GlobalResourceManager.OnResourceChanged += OnResourceChanged;
+    private void OnDisable() => GlobalResourceManager.OnResourceChanged -= OnResourceChanged;
+    private void OnResourceChanged(ResourceType _, int __) => refreshPrices?.Invoke();
     public static bool IsOpen => open!=null;
-    private void OnDestroy(){if(open==this)open=null;}
+    private void OnDestroy(){ResumeLesson();if(open==this)open=null;}
     internal static void Open(FieldWorkshop workshop)
     {
         if(IsOpen || !workshop.Ready)return;
@@ -125,6 +137,12 @@ public sealed class FieldWorkshopPopup : MonoBehaviour
         overlay.anchorMin=Vector2.zero;overlay.anchorMax=Vector2.one;
         overlay.gameObject.AddComponent<Image>().color=new Color(0,0,0,.67f);
         open=overlay.gameObject.AddComponent<FieldWorkshopPopup>();
+        if (workshop.Teaching && workshop.kind == FieldSite.Armory && workshop.Current == null)
+        {
+            open.previousSpeed = GameSpeedControls.SimulationSpeed;
+            open.lessonPause = true;
+            GameSpeedControls.SetSimulationSpeed(0);
+        }
         open.Build(overlay,workshop);
         GameFoundation.Quests.RequiredTutorialProgress.Record("field_workshop");
     }
@@ -133,6 +151,10 @@ public sealed class FieldWorkshopPopup : MonoBehaviour
         var recipes=shop.Recipes.ToArray();
         if(recipes.Length==0){Close();return;}
         var selected=shop.Current??recipes[0];
+        bool guided = shop.Teaching && shop.Current == null;
+        string lessonRecipe = shop.kind == FieldSite.Armory ? "Spear" : "Board";
+        int lessonCycles = shop.kind == FieldSite.Armory ? GameFoundation.Quests.RequiredTutorialProgress.SpearsStillNeeded : 1;
+        bool picked = recipes.Length == 1;
         int cycles=shop.Current==null?1:shop.Remaining;
         float height=486+(recipes.Length-1)*72;
         var window=FieldControls.Dialog(overlay,FieldExpedition.Name(shop.kind),760,height,Close);
@@ -152,6 +174,24 @@ public sealed class FieldWorkshopPopup : MonoBehaviour
         var orders=controls.Find("Count").GetComponent<TMP_Text>();
         var buttons=new Button[recipes.Length];
         var styles=new PopupChoiceRowStyle[recipes.Length];
+        var materialPrices = new List<(TMP_Text label, ResourceType resource, int cost)>();
+        void AddMaterial(Transform row, ResourceType resource, int cost, float x)
+        {
+            var label = FieldControls.Amount(row, resource, cost, x, 0);
+            if (label != null) materialPrices.Add((label, resource, cost));
+        }
+        void RefreshPrices()
+        {
+            foreach (var price in materialPrices)
+                price.label.color = Warehouse.IsWellWater(price.resource) ? ButtonVisualTheme.PriceColor(price.cost, price.cost) : ButtonVisualTheme.PriceColor(price.resource, price.cost);
+            var kind = Improvement();
+            var info = EntityBalance.Improvement(kind);
+            if (info == null) return;
+            improve.interactable = EquipmentUpgrades.CanBuy(kind, info.resource);
+            int cost = EquipmentUpgrades.Cost(kind);
+            priceAmount.text = cost.ToString();
+            priceAmount.color = ButtonVisualTheme.PriceColor(info.resource, cost);
+        }
         void Refresh()
         {
             selection.text=GameText.Get("Циклы")+" · "+selected.output.DisplayName;
@@ -170,12 +210,12 @@ public sealed class FieldWorkshopPopup : MonoBehaviour
             {
                 int current=EquipmentUpgrades.Level(kind);
                 upgradeLabel.text=GameText.Get("Улучшить производство")+"  "+current+"/"+EquipmentUpgrades.Maximum(kind);
-                improve.interactable=EquipmentUpgrades.CanBuy(kind,info.resource);
                 bool hasPrice=current<EquipmentUpgrades.Maximum(kind);
                 priceIcon.enabled=hasPrice;priceAmount.gameObject.SetActive(hasPrice);
-                if(hasPrice){ResourceIconSizing.Apply(priceIcon,info.resource.resourceIcon);priceAmount.text=EquipmentUpgrades.Cost(kind).ToString();}
+                if(hasPrice)ResourceIconSizing.Apply(priceIcon,info.resource.resourceIcon);
             }
             if(selected.rollSuccess)selection.text+=" · "+EquipmentUpgrades.LeatherSuccessPercent+"%";
+            RefreshPrices();
             orders.text=cycles<0?"∞":cycles.ToString();
             for(int i=0;i<buttons.Length;i++)if(buttons[i]!=null)
                 styles[i].SetSelected(recipes[i]==selected);
@@ -189,24 +229,37 @@ public sealed class FieldWorkshopPopup : MonoBehaviour
         for(int i=0;i<recipes.Length;i++)
         {
             var recipe=recipes[i];
-            var button=FieldControls.Button(window,"",0,0,680,61,()=>{selected=recipe;Refresh();});
+            var button=FieldControls.Button(window,"",0,0,680,61,()=>{selected=recipe;picked=true;Refresh();});
             button.name=recipe.id;
+            button.interactable = recipes.Length > 1;
+            if (recipe.id == lessonRecipe)
+                GameFoundation.Quests.QuestTutorialArrow.Attach(button, () => guided && !picked, true,
+                    shop.kind == FieldSite.Armory ? "workshop.spear" : "workshop.board");
             buttons[i]=button;
             styles[i]=new PopupChoiceRowStyle(button, button.image);
             FieldControls.Amount(button.transform,recipe.output,recipe.outputAmount,-293,0);
             FieldControls.Label(button.transform,recipe.output.DisplayName,-68,0,294,54).alignment=TextAlignmentOptions.MidlineLeft;
-            FieldControls.Amount(button.transform,recipe.input,recipe.inputAmount,134,0);
-            FieldControls.Amount(button.transform,recipe.secondaryInput,recipe.secondaryAmount,245,0);
+            AddMaterial(button.transform, recipe.input, recipe.inputAmount, 134);
+            AddMaterial(button.transform, recipe.secondaryInput, recipe.secondaryAmount, 245);
         }
         FieldControls.Bind(controls,"Decrease",()=>{cycles=Math.Max(1,cycles-1);Refresh();});
-        FieldControls.Bind(controls,"Increase",()=>{cycles=Math.Min(999,Math.Max(0,cycles)+1);Refresh();});
+        var increase = FieldControls.Bind(controls,"Increase",()=>{cycles=Math.Min(999,Math.Max(0,cycles)+1);Refresh();});
         FieldControls.Bind(controls,"Repeat",()=>{cycles=-1;Refresh();});
-        FieldControls.Bind(controls,"Order",()=>{shop.Order(selected,cycles);Close();},"Произвести");
+        var order = FieldControls.Bind(controls,"Order",()=>{
+            if (guided && (!picked || selected.id != lessonRecipe || cycles != lessonCycles)) return;
+            guided = false;
+            shop.Order(selected,cycles);
+            ResumeLesson();
+            Close();
+        },"Произвести");
+        GameFoundation.Quests.QuestTutorialArrow.Attach(increase, () => guided && picked && cycles < lessonCycles, true,"workshop.count");
+        GameFoundation.Quests.QuestTutorialArrow.Attach(order, () => guided && picked && cycles == lessonCycles, true,"workshop.order");
         var stop=FieldControls.Bind(controls,"Stop",()=>{shop.StopAfterCycle();Close();},"Завершить цикл");
         stop.interactable=shop.Current!=null;
+        refreshPrices = RefreshPrices;
         Refresh();
         PopupMotion.Show(gameObject,window,overlay.GetComponent<Image>());
-        EventSystem.current?.SetSelectedGameObject(buttons[0].gameObject);
+        EventSystem.current?.SetSelectedGameObject(recipes.Length == 1 ? order.gameObject : buttons[0].gameObject);
     }
     private void Close(){PopupMotion.Hide(gameObject,()=>Destroy(gameObject));}
 }

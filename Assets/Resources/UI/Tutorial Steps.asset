@@ -1,0 +1,159 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ddfe5fc14f2e49c1a4218697626bf0c5, type: 3}
+  m_Name: Tutorial Steps
+  m_EditorClassIdentifier: Assembly-CSharp::GameFoundation.Quests.TutorialCatalog
+  steps:
+  - id: survey.build
+    hint: "Построй пост разведки за четыре бревна."
+  - id: survey.target
+    hint: "Укажи разведчикам цель."
+  - id: survey.ore
+    hint: "Выбери магическую руду."
+  - id: survey.sawmill
+    hint: "Выбери лесопилку."
+  - id: survey.armory
+    hint: "Выбери оружейную мастерскую."
+  - id: survey.confirm
+    hint: "Подтверди цель разведки."
+  - id: workshop.board
+    hint: "Выбери доски. Одно бревно даст две доски."
+  - id: workshop.spear
+    hint: "Доски готовы. Выбери копьё."
+  - id: workshop.count
+    hint: "Добавь второй цикл."
+  - id: workshop.order
+    hint: "Отправь заказ в мастерскую."
+  - id: ring.upgrade
+    hint: "Улучши дальность магических снарядов три раза."
+  - id: world.drag
+    hint: "Перетащи рамку луча на соседний гекс."
+  - id: lesson.ring.create
+    hint: "Здесь оружие растёт надолго. Создай кольцо справа. Открытые ячейки пропускают зелёные бонусы и красные штрафы; закрытые не действуют."
+  - id: lesson.ring.rotate
+    hint: "Теперь поверни кольцо кнопкой снизу слева. Те же отверстия откроют другие значения. Поворот бесплатный – иногда одного шага хватает для хорошего результата!"
+  - id: lesson.ring.stats
+    hint: "Посмотрим на результат. Нажми \"Характеристики\" справа: там видно, что кольцо добавило к исходным значениям."
+  - id: lesson.ring.upgrade
+    hint: "Трижды улучши дальность. Четырёх кусков руды хватит, и башня сможет прикрыть людей дальше от портала."
+  - id: lesson.ring.assign
+    hint: "Назначь магические снаряды во вторую ячейку снизу. Так мы возьмём улучшенное оружие в вылазку. Первая ячейка выключает стрельбу."
+  - id: lesson.craft
+    hint: "Видишь вопрос над мастерской? Выбери рецепт и число циклов. Держи гекс в луче: люди принесут материалы, а носильщики заберут готовый груз."
+  - id: lesson.laboratory
+    hint: "Загляни в лабораторию. Здесь изучают постоянные улучшения поселения и лучей. Покупать всё сразу не нужно: сначала выбери то, что поможет в следующей вылазке."
+  - id: lesson.ring.edit
+    hint: "С кольцом можно рисковать: открыть случайную ячейку, закрыть отрицательную или открыть положительную. У каждой кнопки свой растущий риск. Качество снижает риск и сохраняется за оружием. Новое кольцо заменяет отверстия, а сброс улучшений возвращает руду и может закрыть следующее оружие."
+  - id: lesson.soldiers
+    hint: "Наши воины получают опыт за секунды участия в бою, а не за убийства. Без видимой цели стоят, после урона ищут нападавшего. Улучшение здания повышает уровень будущих новобранцев, улучшение снаряжения усиливает его тип. Ветераны растут дальше. В итогах отмечены погибшие и не вернувшиеся."
+  - id: lesson.food
+    hint: "Здесь слышно каждый стук. За едой идём через портал: в лесу есть яблоки, у дичи – мясо. Найдёшь мельницу – смели пшеницу в муку, а потом испеки хлеб."
+  - id: lesson.recon
+    hint: "Выбери цель. Метка покажет ближайшую находку. К руде веди луч от гекса к гексу."
+  - id: lesson.leather
+    hint: "Из одной шкуры можно получить две кожи, но сначала успех лишь 30%. Пять улучшений за паутину доведут его до 80%. Неудача тратит шкуру. Кожа нужна пращам и броне, шелковая паутина – лукам и арбалетам. Паутину собирают на свету, а восстанавливается она в темноте."
+  - id: lesson.safety
+    hint: "Не бросай людей и телеги. Брошенную телегу подбирает свободный рабочий и ведёт в портал. Черепа у края экрана указывают на вихрь врагов; при врагах 6× недоступна. По возвращении каждые десять оставшихся единиц энергии дают одну пыль. Временные усиления исчезнут, постоянные останутся."
+  - id: lesson.quest.hire
+    hint: "Найми двух копейщиков, отправься с ними в Лес, переведи луч в военный режим и вернись после боя."
+  - id: lesson.quest.craft
+    hint: "Найди мастерскую в вылазке и изготовь в ней предмет."
+  - id: lesson.quest.return
+    hint: "Вернись из боя с отрядом"
+  - id: lesson.quest.produce
+    hint: "Изготовь предмет в мастерской"
+  - id: lesson.quest.ring
+    hint: "Создай кольцо, поверни его, улучши сектор и назначь оружие."
+  - id: world.tutorial.alarm_intro
+    localizationKey: world.tutorial.alarm_intro
+  - id: world.tutorial.camera_zoom
+    localizationKey: world.tutorial.camera_zoom
+  - id: world.tutorial.carriers
+    localizationKey: world.tutorial.carriers
+  - id: world.tutorial.crystal_choice
+    localizationKey: world.tutorial.crystal_choice
+  - id: world.tutorial.energy_crystal
+    localizationKey: world.tutorial.energy_crystal
+  - id: world.tutorial.energy_depleted
+    localizationKey: world.tutorial.energy_depleted
+  - id: world.tutorial.incoming_wave
+    localizationKey: world.tutorial.incoming_wave
+  - id: world.tutorial.return_options
+    localizationKey: world.tutorial.return_options
+  - id: world.tutorial.scouting
+    localizationKey: world.tutorial.scouting
+  - id: world.tutorial.second_beam
+    localizationKey: world.tutorial.second_beam
+  - id: world.tutorial.second_beam_lost
+    localizationKey: world.tutorial.second_beam_lost
+  - id: world.tutorial.silk_darkness
+    localizationKey: world.tutorial.silk_darkness
+  - id: world.tutorial.silk_move_light
+    localizationKey: world.tutorial.silk_move_light
+  - id: world.tutorial.supplies
+    localizationKey: world.tutorial.supplies
+  - id: world.tutorial.wait
+    localizationKey: world.tutorial.wait
+  - id: world.tutorial.weapon_defense
+    localizationKey: world.tutorial.weapon_defense
+  - id: world.tutorial.weapon_energy
+    localizationKey: world.tutorial.weapon_energy
+  - id: world.tutorial.weapon_select
+    localizationKey: world.tutorial.weapon_select
+  - id: survey.camp
+    hint: "Вернись на базу и разбей лагерь беженцев."
+  - id: craft
+  - id: craft.carts
+  - id: day.report
+  - id: laboratory
+  - id: ring.assign
+  - id: ring.create
+  - id: ring.rotate
+  - id: ring.stats
+  - id: world.losses
+  - id: world.results
+  - id: world.activate
+    hint: "Включи свет у башни портала. Посмотрим, что Тёмные земли приберегли для нас сегодня."
+  - id: world.weapon.introduction
+    hint: "А теперь маленький секрет: башню можно вооружить. Я называю это Кристальной эгидой. Кристаллы встречаются на открытых участках Тёмных земель; носильщики привезут их к порталу, и башня станет сильнее. Для начала выбери ей оружие. Соседям с клыками такой поворот вряд ли понравится!"
+  - id: world.workers
+    hint: "Люди трудятся только там, где светло. Хочешь добыть дерево, камень или еду – направь луч на нужный участок. В темноту я бы и сам без нужды не полез!"
+  - id: world.move
+    hint: "Переведи луч на соседний гекс. Подхвати его <size=64><sprite=0></size> и укажи, куда двигаться дальше – пора разведать ещё немного земли."
+  - id: Build Button
+  - id: Confirm
+  - id: Portal
+  - id: Travel
+  - id: Next Day
+  - id: Magic Library
+  - id: Barracks Button
+  - id: Slot 2
+  - id: Close
+  - id: EscapeButton
+  - id: dialogue
+  - id: popup.close
+  - id: Quest Presentation OK
+  - id: Claim Return Reward
+  - id: Arm
+  - id: Next
+  - id: world.military.intro
+    localizationKey: world.military.intro
+  - id: world.military.practice
+    localizationKey: world.military.practice
+  - id: world.tutorial.camera_hint
+    localizationKey: world.tutorial.camera_hint
+  - id: camp.residents
+    hint: "В лагере ждут люди. Загляни туда, чтобы пополнить отряд рабочих."
+    priority: 65
+  - id: camp.admit
+    hint: "Прими беженца. Он сможет работать или стать воином."
+    priority: 65

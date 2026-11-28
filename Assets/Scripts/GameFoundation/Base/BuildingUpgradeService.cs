@@ -82,15 +82,6 @@ namespace GameFoundation.Base
             return facility != null && IsBuilt(facility) ? Capacity(Garrison) : 0;
         }
 
-        public static bool CanAdmitResident
-        {
-            get
-            {
-                var human = Catalog?.Find("housing")?.capacityResource;
-                return human != null && GlobalResourceManager.Instance != null &&
-                    GlobalResourceManager.Instance.GetResourceAmount(human) < Capacity("housing");
-            }
-        }
         public static BuildingUpgradeCatalog.Level Next(string id)
         {
             var b = Catalog?.Find(id);

@@ -12,9 +12,10 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 304fe9402af9ee14091ec42faa34b433, type: 3}
   m_Name: 05 magic_mountains
   m_EditorClassIdentifier: Assembly-CSharp::GameFoundation.MetaProgression.PortalLocationDefinition
+  mapIcon: {fileID: 21300000, guid: 4834e5906e72450aac5fc4a451a8c2f0, type: 3}
   locationId: magic_mountains
   difficulty: 5
-  dangerSkulls: 10
+  dangerSkulls: 6
   activationCost: 25
   requiredPortalLevel: 5
   nameKey: base.portal.location.magic_mountains.name
@@ -36,3 +37,9 @@ MonoBehaviour:
   - resource: {fileID: 11400000, guid: 00729f737e2bce943a4aa09befa44ec8, type: 2}
     abundanceKey: base.portal.abundance.many
     fallbackAbundance: "\u041c\u043d\u043e\u0433\u043e"
+  workshops:
+  - site: 21
+    firstRing: 7
+    chance: 0.15
+    mapPercent: 0.3
+    maximum: 1

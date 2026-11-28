@@ -64,7 +64,8 @@ namespace GameFoundation.Base
         {
             [Min(1)] public int extraHouseCapacity = 5;
             [Min(1)] public int bakeryInputPerLevel = 1, breadPerFlour = 2;
-            [Min(0)] public int crownsForFedDay = 1, crownsLostForStarvation = 1;
+            [UnityEngine.Serialization.FormerlySerializedAs("crownsForFedDay"), Min(0)] public int crownsPerMetCondition = 1;
+            [UnityEngine.Serialization.FormerlySerializedAs("crownsLostForStarvation"), Min(0)] public int crownsPerMissedCondition = 1;
             [Range(0, 1)] public float homelessDeathChance = .5f;
         }
         [Serializable] public sealed class ArrivalSettings

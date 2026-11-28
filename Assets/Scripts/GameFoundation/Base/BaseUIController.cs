@@ -37,7 +37,7 @@ namespace GameFoundation.Base
         [SerializeField] private GameObject globalMap, laboratory, settings, warehouse, housing, refugees, blacksmith, magicLibrary;
         [SerializeField] private WarehouseCartPurchaseView cartWorkshop;
         [SerializeField] private GameObject nextDayConfirmation;
-        [SerializeField] private FoodForecastView nextDayForecast, housingForecast;
+        [SerializeField] private FoodForecastView housingForecast;
         [SerializeField] private Button[] portalButtons;
         [SerializeField] private Text statusText, dayText;
         [SerializeField] private Text portalTravelNotice;
@@ -45,6 +45,14 @@ namespace GameFoundation.Base
         [SerializeField] private ResourceType human;
         [SerializeField] private ResourceType magicOre;
         [SerializeField] private DayReportPopup dayReportPopup;
+        private GameFoundation.Quests.QuestDialogueView questDialogue;
+        private bool NeedsCampResident => GameFoundation.Quests.RequiredTutorialProgress.StoryActive &&
+            Reconnaissance.Level > 0 && BuildingUpgradeService.IsBuilt("refugees") &&
+            !GameFoundation.Quests.RequiredTutorialProgress.Hired &&
+            DayCycleService.Instance?.CanAdmitRefugee == true &&
+            GlobalResourceManager.Instance != null && GlobalResourceManager.Instance.GetResourceAmount(human) < 3 &&
+            GlobalResourceManager.Instance.GetResourceAmount(ResourceCatalog.Find("Spearman")) == 0;
+        private bool RewardPending => questDialogue != null && questDialogue.HasPendingReward;
         private bool CanAdvanceDay => PlaytestSettings.TutorialsAndQuestsDisabled || BuildingUpgradeService.IsBuilt("housing");
         private bool NextDayReady => CanAdvanceDay &&
             (nextDayButton == null || !nextDayButton.TryGetComponent<NextDayReminder>(out var reminder) || !reminder.BlocksActivation);
@@ -58,10 +66,11 @@ namespace GameFoundation.Base
         private void Awake()
         {
             if (statusText != null) statusText.gameObject.SetActive(false);
+            questDialogue = FindAnyObjectByType<GameFoundation.Quests.QuestDialogueView>(FindObjectsInactive.Include);
             Bind(portalButton, OpenMap);
             GameFoundation.Quests.QuestTutorialArrow.Attach(portalButton, () =>
-                !GameFoundation.UI.PopupMotion.AnyOpen && DayCycleService.Instance?.EnteredToday == false &&
-                !ResidentRecovery.Pending && !ResidentRecovery.NeedsHelp(GlobalResourceManager.Instance) &&
+                !GameFoundation.UI.PopupMotion.AnyOpen && (DayCycleService.Instance?.EnteredToday == false || GameFoundation.Quests.RequiredTutorialProgress.ScoutConstruction) &&
+                !GameFoundation.Quests.RequiredTutorialProgress.CampConstruction && !ResidentRecovery.Pending &&
                 (GameFoundation.Quests.RequiredTutorialProgress.MilitarySortie || GameFoundation.Quests.RequiredTutorialProgress.TowerSortie || GameFoundation.Quests.RequiredTutorialProgress.RingNeedsOre ||
                  GameFoundation.Quests.StartingExpeditionQuests.Active("first_expedition_supplies") ||
                  GameFoundation.Quests.StartingExpeditionQuests.Active("smithy_materials") ||
@@ -74,14 +83,18 @@ namespace GameFoundation.Base
             Bind(nextDayButton, NextDay);
             Bind(confirmDayButton, ConfirmNextDay);
             GameFoundation.Quests.QuestTutorialArrow.Attach(nextDayButton,
-                () => (FirstHousingNightPending || GameFoundation.Quests.RequiredTutorialProgress.StoryActive && DayCycleService.Instance?.EnteredToday == true) && !GameFoundation.UI.PopupMotion.AnyOpen && nextDayButton.IsInteractable());
+                () => !RewardPending && !GameFoundation.Quests.RequiredTutorialProgress.ScoutConstruction && !GameFoundation.Quests.RequiredTutorialProgress.CampConstruction && (FirstHousingNightPending || GameFoundation.Quests.RequiredTutorialProgress.StoryActive && DayCycleService.Instance?.EnteredToday == true) && !GameFoundation.UI.PopupMotion.AnyOpen && nextDayButton.IsInteractable());
             GameFoundation.Quests.QuestTutorialArrow.Attach(confirmDayButton,
-                () => (FirstHousingNightPending || GameFoundation.Quests.RequiredTutorialProgress.StoryActive && DayCycleService.Instance?.EnteredToday == true) && confirmDayButton.IsInteractable(), pointFromLeft: true);
+                () => !RewardPending && !GameFoundation.Quests.RequiredTutorialProgress.ScoutConstruction && !GameFoundation.Quests.RequiredTutorialProgress.CampConstruction && (FirstHousingNightPending || GameFoundation.Quests.RequiredTutorialProgress.StoryActive && DayCycleService.Instance?.EnteredToday == true) && confirmDayButton.IsInteractable(), pointFromLeft: true);
             Bind(cancelDayButton, CancelNextDay);
             Bind(closeDayButton, CancelNextDay);
             Bind(warehouseButton, OpenWarehouse);
             Bind(housingButton, OpenHousing);
             Bind(refugeesButton, OpenRefugees);
+            GameFoundation.Quests.QuestTutorialArrow.Attach(refugeesButton, () => NeedsCampResident &&
+                !GameFoundation.UI.PopupMotion.AnyOpen, true, "camp.residents");
+            GameFoundation.Quests.QuestTutorialArrow.Attach(admitRefugeeButton, () => NeedsCampResident &&
+                admitRefugeeButton.IsInteractable(), true, "camp.admit");
             if(blacksmithButton!=null) blacksmithButton.gameObject.SetActive(false);
             GameFoundation.Quests.QuestTutorialArrow.Attach(blacksmithButton, () => GameFoundation.Quests.RequiredTutorialProgress.CraftPractice && !GameFoundation.UI.PopupMotion.AnyOpen, pointFromLeft:true);
             GameFoundation.Quests.QuestTutorialArrow.Attach(closeBlacksmithButton, () => GameFoundation.Quests.RequiredTutorialProgress.Done("crafted") && GameFoundation.Quests.StartingExpeditionQuests.Active("build_blacksmith"), pointFromLeft:true);
@@ -175,8 +188,8 @@ namespace GameFoundation.Base
             if (available) available.text = Tr("base.waiting", GameFoundation.Localization.GameText.Get("Ожидают:")) + " " + (day?.RefugeesAvailable ?? 0);
             RefreshRefugeePresentation(day?.RefugeesAvailable ?? 0);
             var admit = admitRefugeeButton;
-            if (admit) admit.interactable = day != null && day.RefugeesAvailable > 0 && BuildingUpgradeService.CanAdmitResident;
-            BaseDisabledButtonHint.Set(admit, day != null && day.RefugeesAvailable > 0 ? BaseDisabledButtonHint.Reason.Housing : BaseDisabledButtonHint.Reason.Refugees);
+            if (admit) admit.interactable = day?.CanAdmitRefugee == true;
+            BaseDisabledButtonHint.Set(admit, BaseDisabledButtonHint.Reason.Refugees);
             for (var i = 0; portalButtons != null && i < portalButtons.Length; i++)
             {
                 var button = portalButtons[i];
@@ -247,7 +260,6 @@ namespace GameFoundation.Base
             var day = DayCycleService.Instance;
             if (day == null) return;
             var forecast = day.GetFoodForecast();
-            nextDayForecast?.SetData(forecast, true);
             housingForecast?.SetData(forecast);
             NextDayEconomyView.Refresh(nextDayConfirmation);
         }
@@ -258,9 +270,9 @@ namespace GameFoundation.Base
             if (!PortalProgression.IsUnlocked(DayCycleService.GetPortalLocation(site.locationId))) { Message(GameFoundation.Localization.GameText.Get("Улучшите портал для доступа к этой локации"), GameFoundation.UI.NotificationKind.Negative); return; }
             var router = FindAnyObjectByType<RunSceneRouter>();
             if (router == null || !router.CanEnterRun) return;
-            if (!day.EnteredToday && !day.HasExpeditionResidents)
+            if (!day.EnteredToday && !day.HasExpeditionParty)
             {
-                Message(PortalPopupView.ExpeditionResidentsRequiredText, GameFoundation.UI.NotificationKind.Negative);
+                Message(PortalPopupView.PartyRequirementText, GameFoundation.UI.NotificationKind.Negative);
                 return;
             }
             // Capture the shelter before Enter marks this day as already used.
@@ -334,7 +346,7 @@ namespace GameFoundation.Base
         public void CloseBlacksmith() => Show(blacksmith, false);
         public void CloseMagicLibrary() { baseArsenal?.Close(); Show(magicLibrary, false); }
         private void OnDestroy() { if (baseArsenal != null) Destroy(baseArsenal.gameObject); }
-        public void NextDay() { if (PortalCloudTransition.IsLoading || !NextDayReady || DayCycleService.Instance == null) return; RefreshForecasts(); Show(nextDayConfirmation, true); }
+        public void NextDay() { if (RewardPending || PortalCloudTransition.IsLoading || !NextDayReady || DayCycleService.Instance == null) return; RefreshForecasts(); Show(nextDayConfirmation, true); }
         private static bool FirstHousingNightPending => !PlaytestSettings.TutorialsAndQuestsDisabled &&
             BuildingUpgradeService.IsBuilt("housing") && DayCycleService.Instance is { } day &&
             day.Day <= SaveSlotPrefs.GetInt("foundation.building.housing.builtDay", 1) &&
@@ -342,7 +354,7 @@ namespace GameFoundation.Base
         public void CancelNextDay() { if (!ForestForagingService.IsPending) Show(nextDayConfirmation, false); }
         public void ConfirmNextDay()
         {
-            if (PortalCloudTransition.IsLoading || !NextDayReady || ForestForagingService.IsPending || DayCycleService.Instance == null) return;
+            if (RewardPending || PortalCloudTransition.IsLoading || !NextDayReady || ForestForagingService.IsPending || DayCycleService.Instance == null) return;
             if (PortalCloudTransition.Cover(AdvanceDayUnderClouds)) Show(nextDayConfirmation, false);
         }
         private void AdvanceDayUnderClouds()
@@ -361,6 +373,19 @@ namespace GameFoundation.Base
             var purchase = cartWorkshop;
             if (purchase == null || !purchase.TryBuy()) { Message(GameFoundation.Localization.GameText.Get("Недостаточно дерева для телеги"), GameFoundation.UI.NotificationKind.Negative); return; }
         }
-        public void AdmitRefugee() { using var notification = GameFoundation.UI.GameNotifications.BeginAction(); if (GlobalResourceManager.Instance && human && DayCycleService.Instance?.AdmitRefugee() == true) { GlobalResourceManager.Instance.AddResource(human, 1); Message(GameFoundation.Localization.GameText.Get("Новый житель принят"), GameFoundation.UI.NotificationKind.Positive); GameFoundation.Audio.GameAudioController.PlayUI(GameFoundation.Audio.GameAudioCue.RefugeeAdmit, .65f); } }
+        public void AdmitRefugee()
+        {
+            if (DayCycleService.Instance?.CanAdmitRefugee != true) return;
+            ResidentAdmissionWarning.BeforeAccept(1, refugees.transform, admitRefugeeButton, AcceptRefugee);
+        }
+
+        private void AcceptRefugee()
+        {
+            using var source = GameFoundation.UI.BaseResourceFeedback.At((RectTransform)admitRefugeeButton.transform);
+            using var notification = GameFoundation.UI.GameNotifications.BeginAction();
+            if (DayCycleService.Instance?.AdmitRefugee() != true) return;
+            Message(GameFoundation.Localization.GameText.Get("Новый житель принят"), GameFoundation.UI.NotificationKind.Positive);
+            GameFoundation.Audio.GameAudioController.PlayUI(GameFoundation.Audio.GameAudioCue.RefugeeAdmit, .65f);
+        }
     }
 }

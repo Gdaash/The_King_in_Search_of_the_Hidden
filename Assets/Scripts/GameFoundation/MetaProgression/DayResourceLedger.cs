@@ -35,6 +35,7 @@ namespace GameFoundation.MetaProgression
         [Serializable]
         private sealed class State
         {
+            public int battleDeaths;
             public int frozen;
             public int day;
             public int starved;
@@ -48,6 +49,12 @@ namespace GameFoundation.MetaProgression
         private static State _state;
         private static float _runStartedAt;
         public static Report LastReport { get; private set; }
+
+        internal static int BattleDeathsToday(int day)
+        {
+            EnsureDay(day);
+            return _state.battleDeaths;
+        }
 
         public static void ResetForSlot()
         {
@@ -115,7 +122,7 @@ namespace GameFoundation.MetaProgression
             EndRun();
         }
 
-        public static void EndRun(int durationSeconds = -1)
+        public static void EndRun(int durationSeconds = -1, int battleDeaths = 0)
         {
             if (_state == null || !_state.runActive) return;
             var end = Snapshot();
@@ -134,6 +141,7 @@ namespace GameFoundation.MetaProgression
             _state.runDurationSeconds += durationSeconds >= 0 ? durationSeconds
                 : _runStartedAt > 0f ? Mathf.Max(0, Mathf.FloorToInt(Time.realtimeSinceStartup - _runStartedAt)) : 0;
             _state.runActive = false;
+            _state.battleDeaths += battleDeaths;
             _state.runStart.Clear();
             Save();
         }

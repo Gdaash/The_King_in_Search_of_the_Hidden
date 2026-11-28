@@ -42,7 +42,7 @@ namespace GameFoundation.Base
             title.color = unlocked ? new Color(.94f, .91f, .82f) : new Color(.68f, .63f, .72f);
             (status.text, status.color) = PopupChoiceRowStyle.PurchaseStatus(unlocked, true, false, portal: true);
             if (!unlocked)
-                status.text = $"{PortalProgression.OpenedHexes(PortalProgression.PreviousDestination(location))} / {PortalProgression.HexesRequired}";
+                status.text = GameFoundation.Localization.GameText.Get("Заблокировано");
             if (lockIcon != null) lockIcon.enabled = !unlocked;
             PopupChoiceRowStyle.PlaceCaptions(title, status, 64, 18, 18);
             BaseDisabledButtonHint.Set(button, BaseDisabledButtonHint.Reason.PortalLevel,

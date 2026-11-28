@@ -42,8 +42,7 @@ namespace GameFoundation.UI
             if (!visible) return;
             ResourceIconSizing.Apply(icon, resource.resourceIcon);
             amount.text = cost.ToString();
-            amount.color = GlobalResourceManager.Instance != null && GlobalResourceManager.Instance.GetResourceAmount(resource) >= cost
-                ? new Color(.55f, .85f, .48f) : new Color(.99f, .49f, .50f);
+            amount.color = ButtonVisualTheme.PriceColor(resource, cost);
         }
     }
 }

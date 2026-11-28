@@ -80,9 +80,11 @@ namespace GameFoundation.Combat
             if (portal != null ? !portal.IsAtBoundary(transform.position) : Vector2.Distance(transform.position, contact) > MeleeHitRadius) return;
             var spear=GetComponent<SpearmanTactics>();
             float before=target.CurrentHealth;
+            float shieldBefore = target.ShieldHealth;
             target.TakeDamage(Damage,weapon.damageType,transform);
             if (target.CurrentHealth < before) CombatImpactBurst.Spawn(target.HitEffectPosition, DamagePalette.For(weapon.damageType));
-            if(spear!=null && target.CurrentHealth<before)spear.OnHit(target);
+            if (spear != null && (target.CurrentHealth < before || target.ShieldHealth < shieldBefore))
+                spear.OnHit(target);
         }
     }
 }

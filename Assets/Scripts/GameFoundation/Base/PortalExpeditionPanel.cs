@@ -91,7 +91,6 @@ namespace GameFoundation.Base
                 dangerLabel.fontSize = view.resourceRows[0].abundance.fontSize;
                 Place(dangerLabel.rectTransform, 140, 44, -148, 69);
             }
-            ConfigureDanger(view, detail);
             if (detail.Find("Resources Caption") is RectTransform resourceHeading)
                 Place(resourceHeading, ColumnWidth - 48, 32, 0, 19);
             const float resourceGap = 12f;
@@ -130,6 +129,7 @@ namespace GameFoundation.Base
                 party.Add((type, row.name, row.count));
             }
 
+            view.InstallCrownAid(panel);
             troopTitle = Label(panel, "Troops title", ColumnWidth - 48, 36, 0, 67, titleSize);
             troopTitle.alignment = TextAlignmentOptions.MidlineLeft;
             troopTitle.color = titleColor;
@@ -212,11 +212,17 @@ namespace GameFoundation.Base
                 entry.name.text = name;
                 entry.count.text = value.ToString();
             }
-            RefreshTroops();
+            bool shortage = view.RefreshCrownAidEntry();
+            float height = shortage ? TroopViewportHeight - 52 : TroopViewportHeight;
+            troopTitle.rectTransform.anchoredPosition = new Vector2(0, shortage ? 15 : 67);
+            var listRect = (RectTransform)troopScroll.transform;
+            listRect.sizeDelta = new Vector2(listRect.sizeDelta.x, height);
+            listRect.anchoredPosition = new Vector2(0, shortage ? -132 : -106);
+            RefreshTroops(height);
             troopRestriction.SetActive(noTroops && troopTypes.Count > 0);
         }
 
-        private void RefreshTroops()
+        private void RefreshTroops(float height)
         {
             troopTypes.Clear();
             var resources = GlobalResourceManager.Instance;
@@ -234,7 +240,7 @@ namespace GameFoundation.Base
             troopTitle.text = PortalPopupView.Tr("base.military_overview.title", "Войска").ToUpperInvariant();
             troopTitle.gameObject.SetActive(count > 0);
             troopScroll.gameObject.SetActive(count > 0);
-            bool overflow = count * PartyRowHeight > TroopViewportHeight;
+            bool overflow = count * PartyRowHeight > height;
             troopScroll.viewport.offsetMax = new Vector2(overflow ? -16 : 0, 0);
             troopScroll.content.sizeDelta = new Vector2(0, count * PartyRowHeight);
             for (int i = 0; i < count; i++)
@@ -322,23 +328,6 @@ namespace GameFoundation.Base
             image.type = Image.Type.Sliced;
             image.color = Color.white;
             image.raycastTarget = false;
-        }
-
-        private static void ConfigureDanger(PortalPopupView view, RectTransform detail)
-        {
-            var active = view.dangerSkulls[0].sprite;
-            foreach (var skull in view.dangerSkulls) if (skull != null) skull.gameObject.SetActive(false);
-            var inactive = Resources.Load<Sprite>("Expedition/Skull Inactive");
-            view.dangerSkulls = new Image[10];
-            for (int i = 0; i < 10; i++)
-            {
-                var rect = Rect("Danger skull " + (i + 1), detail, 0, 0, -50 + i * 28, 69);
-                var image = rect.gameObject.AddComponent<Image>();
-                image.raycastTarget = false;
-                ResourceIconSizing.Apply(image, active);
-                view.dangerSkulls[i] = image;
-            }
-            view.SetExpeditionSkulls(active, inactive);
         }
 
         private static void Compress(RectTransform rect, float scale)

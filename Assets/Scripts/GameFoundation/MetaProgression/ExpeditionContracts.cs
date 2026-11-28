@@ -85,7 +85,7 @@ namespace GameFoundation.MetaProgression
         public static bool Select(int index)
         {
             var state = Today();
-            if (Locked || Reconnaissance.Level == 0 || index < 0 || index >= state.offers.Count) return false;
+            if (Locked || !Reconnaissance.ContractsUnlocked || index < 0 || index >= state.offers.Count) return false;
             state.selected = index;
             Write(state);
             return true;

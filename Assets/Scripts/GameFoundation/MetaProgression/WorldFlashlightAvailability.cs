@@ -240,6 +240,15 @@ namespace GameFoundation.MetaProgression
                     FieldWorkshop.At(assignment.beam.MarkerPosition)?.Current != null) TryStartAtLight(i);
             }
         }
+        internal void StartWorkshopUnderLight(FieldWorkshop workshop)
+        {
+            if (!LightsActivated || escaped || workshop == null) return;
+            for (int index = 0; index < lights.Length; index++)
+            {
+                var beam = lights[index].beam;
+                if (beam.MarkerVisible && FieldWorkshop.At(beam.MarkerPosition) == workshop && TryStartAtLight(index)) return;
+            }
+        }
         private bool TryStartAtLight(int index)
         {
             if (escaped || !LightsActivated ||
@@ -489,7 +498,15 @@ namespace GameFoundation.MetaProgression
             foreach (var timer in timers) CollectAlarmSources(assignment, timer.OnTimerEnd);
             if (!resuming) ReserveAlarm(assignment);
             foreach (var source in assignment.alarmSources.Keys) pausedAlarmSources.Remove(source);
-            assignment.completed = () => Release(index, true);
+            var workshop = requester.GetComponentInParent<FieldWorkshop>();
+            assignment.completed = () => {
+                if (workshop != null && workshop.Current != null && !escaped)
+                {
+                    assignment.working = false;
+                    StartCoroutine(ContinueWorkshop(index, requester));
+                }
+                else Release(index, true);
+            };
             foreach (var timer in assignment.timers)
             { timer.BindCrystalOwner(requester); timer.CrystalCycleStarted += assignment.started; }
             requester.OnActionExecuted.AddListener(assignment.completed);
@@ -511,6 +528,15 @@ namespace GameFoundation.MetaProgression
             SetAlarmPaused(assignment, false);
             GameFoundation.UI.GameNotifications.Post(GameFoundation.Localization.GameText.Get("Здание начало работу"));
             assignment.beam.Show(assignment.position, assignment.requester, true);
+        }
+        private System.Collections.IEnumerator ContinueWorkshop(int index, ResourceRequester requester)
+        {
+            yield return null;
+            var assignment = lights[index];
+            if (!assignment.occupied || assignment.requester != requester || escaped) yield break;
+            ReserveAlarm(assignment);
+            assignment.beam.Show(assignment.position, requester, true);
+            requester.TryStartCrystalCycle();
         }
         private static void CollectAlarmSources(LightAssignment assignment, UnityEvent action)
         {
@@ -540,7 +566,7 @@ namespace GameFoundation.MetaProgression
             bool repeat = completed && assignment.occupied && autoRepeat && !escaped;
             if (completed && assignment.occupied && assignment.hex != null)
             {
-                if (HasTroops)
+                if (MilitaryTutorialEnabled && HasTroops)
                 {
                     militaryTutorialPending = true;
                     militaryTutorialHexPosition = assignment.position;

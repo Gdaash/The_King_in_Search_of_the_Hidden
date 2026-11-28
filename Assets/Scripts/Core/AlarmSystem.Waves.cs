@@ -163,6 +163,11 @@ public partial class AlarmSystem
 
     private AlarmWaveComposition SelectComposition(AlarmThreshold threshold)
     {
+        if (usesForestWaves)
+        {
+            int alarmTier = thresholds.IndexOf(threshold) + 1;
+            return difficultyTable.forestWaves.CreateWave(alarmTier, expeditionDifficulty);
+        }
         compositionIndices.TryGetValue(threshold, out int index);
         compositionIndices[threshold] = index + 1;
         if (threshold.waves != null && threshold.waves.Count > 0)

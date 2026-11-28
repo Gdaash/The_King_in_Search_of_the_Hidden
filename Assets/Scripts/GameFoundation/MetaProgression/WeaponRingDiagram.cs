@@ -10,6 +10,8 @@ namespace GameFoundation.MetaProgression
         private const int RingCount = 5;
         private const float Inner = 42, Step = 64;
         private static readonly Color Gold = new Color32(225, 195, 124, 255);
+        private static Color ModifierColor(string key, bool positive) => positive != LowerIsBetter(key)
+            ? new Color32(153, 215, 129, 255) : new Color32(242, 142, 148, 255);
         private int sectors;
         private int populated;
         private readonly HashSet<int> holes = new();
@@ -190,7 +192,7 @@ namespace GameFoundation.MetaProgression
             else if (edit == HoleEdit.CloseNegative) holes.Remove(selected);
             else holes.Add(selected);
             SaveMask();
-            UpdateMask();
+            UpdateMask(refreshHeadings: true);
         }
 
         internal IEnumerable<TMP_Text> RevealedModifiers()
@@ -227,7 +229,7 @@ namespace GameFoundation.MetaProgression
                     }
                 }
             }
-            UpdateMask();
+            UpdateMask(refreshHeadings: true);
             SaveMask();
         }
 
@@ -261,7 +263,7 @@ namespace GameFoundation.MetaProgression
             rotation = (rotation + direction + sectors) % sectors;
             visualRotation = rotation;
             rotationAnimation = null;
-            UpdateMask();
+            UpdateMask(refreshHeadings: true);
             SaveMask();
         }
 
@@ -292,7 +294,7 @@ namespace GameFoundation.MetaProgression
             UpdateMask();
         }
 
-        private void UpdateMask()
+        private void UpdateMask(bool refreshHeadings = false)
         {
             foreach (var pair in numbers)
             {
@@ -303,13 +305,16 @@ namespace GameFoundation.MetaProgression
                 pair.Value.enabled = true;
                 pair.Value.alpha = revealed ? 1f : pointerOverWheel ? .17f : 0f;
             }
+            if (refreshHeadings)
+                for (int sector = 0; sector < populated; sector++) LayoutHeading(sector);
             SetVerticesDirty();
             MaskChanged?.Invoke();
         }
 
-        internal float TotalOffset(int sector)
+        internal float TotalOffset(int sector) => AddOpenCells(sector, SectorUpgrade(keys[sector], sectorStats[sector].amount));
+
+        private float AddOpenCells(int sector, float sum)
         {
-            float sum = SectorUpgrade(keys[sector], sectorStats[sector].amount);
             if (!equipped) return sum;
             for (int ring = 2; ring <= RingCount; ring++)
                 for (int cell = 0; cell < ring; cell++)
@@ -338,6 +343,8 @@ namespace GameFoundation.MetaProgression
         internal static int SectorUpgradeCount(PortalTowerBalance.Weapon weapon) =>
             GameFoundation.Saves.SaveSlotPrefs.GetInt(MaskKeyFor(weapon) + ".upgrade.count");
 
+        internal static event System.Action SectorUpgradesChanged;
+
         internal int UpgradePrice
         {
             get
@@ -358,13 +365,15 @@ namespace GameFoundation.MetaProgression
             return sector < populated ? sector : -1;
         }
 
-        internal int TutorialDamageSector => Mathf.Max(0, keys.IndexOf("damage"));
+        internal int TutorialRangeSector => keys.IndexOf("range");
         internal string SectorLabel(int sector) => sectorStats[sector].label;
         internal Vector2 UpgradePosition(int sector) => At(sector + .5f, 215);
 
         internal void Upgrade(int sector)
         {
             if (sector < 0 || sector >= populated || rotationAnimation != null) return;
+            bool lesson = Weapon == PortalTowerBalance.Weapon.Bolts && GameFoundation.Quests.RequiredTutorialProgress.RingUpgrade;
+            if (lesson && sector != TutorialRangeSector) return;
             int price = UpgradePrice;
             int paid = GameFoundation.Saves.SaveSlotPrefs.GetInt(UpgradeKey + "paid");
             if (price > int.MaxValue - paid || GlobalResourceManager.Instance == null) return;
@@ -375,7 +384,7 @@ namespace GameFoundation.MetaProgression
             GameFoundation.Saves.SaveSlotPrefs.SetInt(UpgradeKey + "paid", paid + price);
             GameFoundation.Saves.SaveSlotPrefs.SetInt(UpgradeKey + "count", GameFoundation.Saves.SaveSlotPrefs.GetInt(UpgradeKey + "count") + 1);
             RefreshUpgrades();
-            if (Weapon == PortalTowerBalance.Weapon.Bolts && GameFoundation.Quests.RequiredTutorialProgress.RingUpgrade)
+            if (lesson && GameFoundation.Saves.SaveSlotPrefs.GetInt(key) >= 3)
                 GameFoundation.Quests.RequiredTutorialProgress.Record("ring_upgraded");
         }
 
@@ -407,14 +416,9 @@ namespace GameFoundation.MetaProgression
                         numbers[id].color = color;
                         offsets[id] = delta;
                     }
-            for (int sector = 0; sector < populated; sector++)
-            {
-                var stat = sectorStats[sector];
-                var (caption, icon, level) = headings[sector];
-                LayoutHeading(sector, caption, icon, level, stat.label, stat.key, getStatIcon(stat.key));
-            }
             SaveMask();
-            UpdateMask();
+            UpdateMask(refreshHeadings: true);
+            SectorUpgradesChanged?.Invoke();
         }
 
         private int SectorRank(string key) => GameFoundation.Saves.SaveSlotPrefs.GetInt(UpgradeKey + key);
@@ -443,7 +447,7 @@ namespace GameFoundation.MetaProgression
                 ? (float)(decimal.Ceiling((decimal)protectedValue * 10m) / 10m) : rounded;
         }
 
-        private readonly List<(TMP_Text caption, Image icon, TMP_Text level)> headings = new();
+        private readonly List<(TMP_Text caption, Image icon, TMP_Text level, TMP_Text contribution)> headings = new();
         private List<(string key, string label, string value, float amount)> sectorStats;
         private System.Func<string, Sprite> getStatIcon;
         private string OrderKey => MaskKey + ".order";
@@ -473,8 +477,6 @@ namespace GameFoundation.MetaProgression
             {
                 var stat = sectorStats[sector];
                 keys.Add(stat.key);
-                var (caption, icon, level) = headings[sector];
-                LayoutHeading(sector, caption, icon, level, stat.label, stat.key, getStatIcon(stat.key));
                 for (int ring = 1; ring <= RingCount; ring++)
                     for (int cell = 0; cell < ring; cell++)
                     {
@@ -487,7 +489,7 @@ namespace GameFoundation.MetaProgression
             }
             GameFoundation.Saves.SaveSlotPrefs.SetString(OrderKey, string.Join(",", keys));
             SaveMask();
-            UpdateMask();
+            UpdateMask(refreshHeadings: true);
         }
 
         internal static float RoundCellValue(float value)
@@ -502,23 +504,23 @@ namespace GameFoundation.MetaProgression
         private static string FormatCellNumber(float value) =>
             RoundCellValue(value).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture);
 
+        private static string CellUnit(string value) => value.EndsWith("%") ? "%" : value.EndsWith("°") ? "°" : "";
+
         private (string value, Color color, float delta) Cell(
             (string key, string label, string value, float amount) stat, int sector, int ring, int cell)
         {
-            string unit = stat.value.EndsWith("%") ? "%" : stat.value.EndsWith("°") ? "°" : "";
+            string unit = CellUnit(stat.value);
             if (ring == 1)
             {
                 float upgradedBase = RoundedBaseValue(stat.key, stat.amount, SectorRank(stat.key));
                 return (FormatCellNumber(upgradedBase) + unit, Gold, 0);
             }
             bool positive = PositiveCell(sector, ring, cell);
-            bool lower = LowerIsBetter(stat.key);
             float delta = RoundCellValue(Magnitudes(stat.key, stat.amount, sector)[ring * (ring - 1) / 2 + cell - 1] *
                 (1f + SectorRank(stat.key) * (GameFoundation.Base.EntityBalance.Ring?.cellGrowthPercent ?? 100) * .01f));
             string value = delta <= .0001f ? "–" :
                 (positive ? "+" : "−") + FormatCellNumber(delta) + unit;
-            Color color = positive != lower ? new Color32(153, 215, 129, 255) : new Color32(242, 142, 148, 255);
-            return (value, color, positive ? delta : -delta);
+            return (value, ModifierColor(stat.key, positive), positive ? delta : -delta);
         }
 
         private static bool PositiveCell(int sector, int ring, int cell) =>
@@ -607,8 +609,11 @@ namespace GameFoundation.MetaProgression
                 marker.transform.SetParent(transform, false);
                 marker.raycastTarget = false;
                 var level = Label("", Vector2.zero, 20, 158, 32, new Color32(244, 206, 137, 255), font);
-                LayoutHeading(sector, caption, marker, level, stat.label, stat.key, statIcon(stat.key));
-                headings.Add((caption, marker, level));
+                var contribution = Label("", Vector2.zero, 22, 100, 32, Gold, font);
+                contribution.name = "Cell contribution";
+                contribution.rectTransform.SetParent(caption.rectTransform, false);
+                contribution.textWrappingMode = TextWrappingModes.NoWrap;
+                headings.Add((caption, marker, level, contribution));
                 for (int ring = 1; ring <= RingCount; ring++)
                 {
                     for (int cell = 0; cell < ring; cell++)
@@ -633,7 +638,7 @@ namespace GameFoundation.MetaProgression
                 visualRotation = rotation;
             }
             SaveMask();
-            UpdateMask();
+            UpdateMask(refreshHeadings: true);
 
         }
 
@@ -683,9 +688,27 @@ namespace GameFoundation.MetaProgression
             return label;
         }
 
-        private void LayoutHeading(int sector, TMP_Text caption, Image icon, TMP_Text level, string label, string key, Sprite sprite)
+        private void LayoutHeading(int sector)
         {
-            const float panelHalfWidth = 545, maxWidth = 158, captionHeight = 48, gap = 6;
+            const float maxWidth = 158, captionHeight = 48, gap = 6;
+            var (caption, icon, level, contribution) = headings[sector];
+            var stat = sectorStats[sector];
+            string label = stat.label, key = stat.key;
+            var sprite = getStatIcon(key);
+            // Each individual cell is already quantized to tenths. Preserve that precision in the sum.
+            float delta = Mathf.Round(AddOpenCells(sector, 0) * 10f) / 10f;
+            contribution.enabled = delta != 0;
+            float contributionSpace = 0;
+            if (contribution.enabled)
+            {
+                string amount = Mathf.Abs(delta).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture);
+                contribution.text = $"({(delta > 0 ? "+" : "−")}{amount}{CellUnit(stat.value)})";
+                contribution.color = ModifierColor(key, delta > 0);
+                contribution.ForceMeshUpdate(true);
+                contributionSpace = gap + contribution.textBounds.size.x;
+            }
+            else contribution.text = "";
+            float panelHalfWidth = rectTransform.rect.width * .5f;
             var axis = At(sector + .5f, 1);
             bool vertical = Mathf.Abs(axis.x) < .01f;
             float radius = Inner + RingCount * Step;
@@ -699,14 +722,20 @@ namespace GameFoundation.MetaProgression
             float closestY = Mathf.Max(0, Mathf.Abs(y) - halfHeight);
             float edge = Mathf.Sqrt(Mathf.Max(0, radius * radius - closestY * closestY)) + 10;
             float headingWidth = vertical ? 290 : maxWidth;
-            float available = vertical ? headingWidth : panelHalfWidth - edge - iconWidth - gap;
+            float available = vertical ? headingWidth : panelHalfWidth - edge - iconWidth - gap - contributionSpace;
             float width = Mathf.Min(headingWidth, Mathf.Max(1, available), caption.GetPreferredValues(label, Mathf.Infinity, Mathf.Infinity).x + 4);
-            float groupWidth = iconWidth + gap + width;
+            float groupWidth = iconWidth + gap + width + contributionSpace;
             float x = vertical ? -groupWidth * .5f : axis.x > 0 ? edge : -edge - groupWidth;
             caption.rectTransform.sizeDelta = new Vector2(width, captionHeight);
             caption.rectTransform.anchoredPosition = new Vector2(x + iconWidth + gap + width * .5f, y + 8);
             caption.ForceMeshUpdate(true);
             var bounds = caption.textBounds;
+            if (contribution.enabled)
+            {
+                var numberBounds = contribution.textBounds;
+                contribution.rectTransform.anchoredPosition = new Vector2(bounds.max.x + gap - numberBounds.min.x,
+                    bounds.center.y - numberBounds.center.y);
+            }
             if (vertical)
             {
                 // Mirror the actual caption/icon group around the wheel, independently of

@@ -10,11 +10,13 @@ public sealed class FieldWorkshop : MonoBehaviour
     public FieldSite kind;
     public ResourceRequester production;
     public TimerController timer;
-    public List<EntityBalanceSettings.Recipe> millRecipes = new();
-    public IEnumerable<EntityBalanceSettings.Recipe> Recipes => kind==FieldSite.Mill ? millRecipes : EntityBalance.Find(FieldExpedition.WorkshopId(kind)).recipes;
+    [SerializeField] private FieldWorkshop recipeSource;
+    [SerializeField] private List<EntityBalanceSettings.Recipe> recipes = new();
+    public IEnumerable<EntityBalanceSettings.Recipe> Recipes => recipeSource != null ? recipeSource.recipes : recipes;
     public bool Ready => production != null && production.gameObject.activeInHierarchy;
     internal EntityBalanceSettings.Recipe Current { get; private set; }
     internal int Remaining { get; private set; }
+    internal bool Teaching => (kind == FieldSite.Armory || kind == FieldSite.Sawmill) && GameFoundation.Quests.RequiredTutorialProgress.CraftPractice;
     private EntityBalanceSettings.Recipe next;
     private int nextCount;
     private HexMagnet tile;
@@ -65,6 +67,7 @@ public sealed class FieldWorkshop : MonoBehaviour
             next=recipe;
             nextCount=cycles;
             Remaining=1;
+            production.SetOrderCycles(Remaining);
             return;
         }
         next=null;
@@ -74,9 +77,11 @@ public sealed class FieldWorkshop : MonoBehaviour
     {
         next=null;
         if(Current==null)return;
-        if(!CanReplaceUnstartedOrder){Remaining=1;return;}
+        if(!CanReplaceUnstartedOrder){Remaining=1;
+            production.SetOrderCycles(Remaining);return;}
         Current=null;
         Remaining=0;
+        production.SetOrderCycles(0);
         production.enabled=false;
         production.UpdateIndicator();
     }
@@ -84,16 +89,23 @@ public sealed class FieldWorkshop : MonoBehaviour
     {
         Current=recipe;Remaining=cycles;
         production.ConfigureFieldRecipe(recipe);
+        production.SetOrderCycles(cycles);
         timer.SetRecipeDuration(recipe.seconds);
         production.enabled=true;
+        FindAnyObjectByType<WorldFlashlightAvailability>()?.StartWorkshopUnderLight(this);
         OrderManager.Instance?.ForceUpdateOrders();
     }
     private void Finished()
     {
         if(Current==null)return;
+        if (Teaching && Current.id == "Spear")
+            GameFoundation.Quests.RequiredTutorialProgress.RecordFieldSpear();
         if(Remaining>0)Remaining--;
+        production.SetOrderCycles(Remaining);
         if(Remaining!=0)return;
+        production.ReleaseWorkshopInputs();
         Current=null;production.enabled=false;
         if(next!=null){var recipe=next;next=null;Begin(recipe,nextCount);}
+
     }
 }

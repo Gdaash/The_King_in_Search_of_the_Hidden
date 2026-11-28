@@ -15,6 +15,7 @@ public sealed class AlarmDifficultyTable : ScriptableObject
         public List<AlarmThreshold> thresholds = new();
     }
 
+    public ForestWaveBudget forestWaves = new();
     public List<Difficulty> difficulties = new();
     public float GetMinimumWaveSpawnDistance(int level) =>
         difficulties.FirstOrDefault(item => item.level == level)?.minimumWaveSpawnDistance ?? 0;

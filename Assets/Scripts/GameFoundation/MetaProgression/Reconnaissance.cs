@@ -9,44 +9,84 @@ namespace GameFoundation.MetaProgression
     public static class Reconnaissance
     {
         private const string LevelKey = "foundation.reconnaissance.level";
-        private static ResourceType target;
+        internal readonly struct Target
+        {
+            public readonly ResourceType Resource;
+            public readonly FieldSite Building;
+            public Target(ResourceType resource, FieldSite building) { Resource = resource; Building = building; }
+            public bool IsBuilding => Building != FieldSite.Empty;
+            public Sprite Icon => IsBuilding ? FieldExpedition.Settings.BuildingSprite(Building) : Resource.resourceIcon;
+        }
+        private static readonly List<Target> pending = new();
+        internal const int Maximum = 3;
+        private const string ContractsKey = "field.survey.contracts";
+        internal static bool ContractsUnlocked => Level > 0 && SaveSlotPrefs.GetInt(ContractsKey) != 0;
+        internal static void BuyContracts()
+        {
+            if (Level > 0 && !ContractsUnlocked)
+                BuildingUpgradeService.TryPurchaseDistrictCost(FieldExpedition.Settings.contractsPrice, () => SaveSlotPrefs.SetInt(ContractsKey, 1));
+        }
+        private const string SlotsKey = "field.survey.extraTargets";
+        internal static int TargetLimit => 1 + Mathf.Clamp(SaveSlotPrefs.GetInt(SlotsKey), 0, Maximum - 1);
+        internal static BuildingUpgradeCatalog.Level TargetPrice => TargetLimit >= Maximum ? null : FieldExpedition.Settings.extraTargetPrices?.ElementAtOrDefault(TargetLimit - 1);
+        internal static void BuyTargetSlot()
+        {
+            if (Level > 0 && TargetLimit < Maximum && TargetPrice != null)
+                BuildingUpgradeService.TryPurchaseDistrictCost(TargetPrice, () => SaveSlotPrefs.SetInt(SlotsKey, TargetLimit));
+        }
         private static List<BuildingUpgradeCatalog.Level> Prices => EntityBalance.Find("reconnaissance")?.trainingPrices;
-        internal static int Level => Mathf.Clamp(SaveSlotPrefs.GetInt(LevelKey), 0, Prices?.Count ?? 3);
-        internal static int MarkerCount => Mathf.Clamp(Level, 1, 3);
-        internal static BuildingUpgradeCatalog.Level NextCost => Prices != null ? (Level < Prices.Count ? Prices[Level] : null) : Level >= 3 ? null : new BuildingUpgradeCatalog.Level
+        internal static int Level => Mathf.Clamp(SaveSlotPrefs.GetInt(LevelKey), 0, Maximum);
+        internal static int MarkerCount => Mathf.Clamp(Level, 1, Maximum);
+        internal static BuildingUpgradeCatalog.Level NextCost => Level >= Maximum ? null : Prices != null ? (Level < Prices.Count ? Prices[Level] : null) : new BuildingUpgradeCatalog.Level
         {
             resourceA = ResourceCatalog.Find("Wood"), costA = Level == 0 ? 4 : 6 + 4 * Level,
             resourceB = ResourceCatalog.Find("Stone"), costB = Level == 0 ? 0 : 2 + 3 * Level
         };
 
-        internal static bool CanBuildOrUpgrade => BuildingUpgradeService.CanPurchaseDistrictCost(NextCost);
-        internal static void BuildOrUpgrade() => BuildingUpgradeService.TryPurchaseDistrictCost(NextCost,
-            () => SaveSlotPrefs.SetInt(LevelKey, Level + 1));
+        private static bool PostAvailable => Level > 0 || PlaytestSettings.TutorialsAndQuestsDisabled ||
+            SaveSlotPrefs.GetInt(GameFoundation.Quests.StartingExpeditionQuests.ReturnedKey) >= 2;
+        internal static bool CanBuildOrUpgrade => PostAvailable && BuildingUpgradeService.CanPurchaseDistrictCost(NextCost);
+        internal static void BuildOrUpgrade()
+        {
+            if (!CanBuildOrUpgrade) return;
+            BuildingUpgradeService.TryPurchaseDistrictCost(NextCost,
+            () => {
+                SaveSlotPrefs.SetInt(LevelKey, Level + 1);
+                GameFoundation.Quests.ContentUnlocks.NotifyChanged();
+            });
+        }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        private static void Reset() { target=null; buildingTarget=FieldSite.Empty; }
+        private static void Reset() => pending.Clear();
+        internal static void Prepare(IEnumerable<Target> targets)
+        {
+            pending.Clear();
+            if (Level == 0) return;
+            pending.AddRange(targets.Where(t => t.IsBuilding ? FieldExpedition.SurveyBuildings.Contains(t.Building) :
+                t.Resource != null).Distinct().Take(TargetLimit));
+        }
 
-        internal static FieldSite buildingTarget;
-        internal static bool SurveyBuildings => SaveSlotPrefs.GetInt("field.survey.buildings") != 0;
-        internal static void Prepare(ResourceType resource,FieldSite building=FieldSite.Empty)
-        {target=resource;buildingTarget=SurveyBuildings?building:FieldSite.Empty;}
         internal static void MarkField(IEnumerable<HexBlocker[]> rings)
         {
-            var item=target;var building=buildingTarget;Prepare(null);
-            if(Level==0 || item==null && building==FieldSite.Empty)return;
-            int needed=MarkerCount;
-            foreach(var ring in rings)
+            foreach (var target in pending)
             {
-                var candidates=ring.Where(h=>h!=null && (building!=FieldSite.Empty ? h.FieldSite==building :
-                    item.Id=="Cart"?h.HasAbandonedCart:!FieldExpedition.Workshops.Contains(h.FieldSite) && Produces(h.prefabToSpawn,item)))
-                    .OrderBy(_=>Random.value);
-                foreach(var hex in candidates)
+                int needed = MarkerCount;
+                foreach (var ring in rings)
                 {
-                    if(building==FieldSite.Empty && item.Id!="Cart")hex.ReconnaissanceResource=item;
-                    ReconnaissanceMarker.Add(hex,building==FieldSite.Empty?item.resourceIcon:FieldExpedition.Settings.BuildingSprite(building));
-                    if(--needed==0)return;
+                    var candidates = ring.Where(h => h != null && (target.IsBuilding ? h.FieldSite == target.Building :
+                        target.Resource.Id == "Cart" ? h.HasAbandonedCart :
+                        !FieldExpedition.Workshops.Contains(h.FieldSite) && Produces(h.prefabToSpawn, target.Resource)))
+                        .OrderBy(h => h.GetComponentInChildren<ReconnaissanceMarker>() != null).ThenBy(_ => Random.value);
+                    foreach (var hex in candidates)
+                    {
+                        if (!target.IsBuilding && target.Resource.Id != "Cart") hex.AddSurveyResource(target.Resource);
+                        ReconnaissanceMarker.Add(hex, target.Icon);
+                        if (--needed == 0) break;
+                    }
+                    if (needed == 0) break;
                 }
             }
+            pending.Clear();
         }
 
         internal static bool Produces(GameObject prefab, ResourceType resource) => prefab != null &&
@@ -57,8 +97,8 @@ namespace GameFoundation.MetaProgression
 
         internal static void Mark(HexBlocker[] hexes, IReadOnlyList<HexManager.HexGroupSettings> groups)
         {
-            ResourceType resource = target;
-            target = null;
+            ResourceType resource = pending.FirstOrDefault(t => !t.IsBuilding).Resource;
+            pending.Clear();
             if (resource == null || Level == 0) return;
 
             var generator = Object.FindAnyObjectByType<HexMapGenerator>();
@@ -115,7 +155,7 @@ namespace GameFoundation.MetaProgression
         {
             if (!(resource.Id == "Cart" && actual.HasAbandonedCart) &&
                 (actual.prefabToSpawn == null || !actual.prefabToSpawn.GetComponentsInChildren<ResourceItem>(true).Any(item => ResourceCatalog.Matches(resource, item.type))))
-                actual.ReconnaissanceResource = resource;
+                actual.AddSurveyResource(resource);
             foreach (var marker in markers) ReconnaissanceMarker.Add(marker, resource);
         }
 

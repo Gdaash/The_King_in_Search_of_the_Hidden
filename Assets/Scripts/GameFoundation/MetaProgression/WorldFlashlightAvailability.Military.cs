@@ -152,13 +152,14 @@ namespace GameFoundation.MetaProgression
             rightPointerStartedInWorld = false;
         }
         private bool firstOpeningPrepared;
+        private bool MilitaryTutorialEnabled => !PlaytestSettings.TutorialsAndQuestsDisabled &&
+            (PlaytestSettings.ForceMilitaryLightTutorial || !MilitaryHintKnown);
         private void PrepareMilitaryTutorialFirstHex(HexBlocker hex)
         {
             if (hex == null || firstOpeningPrepared) return;
             firstOpeningPrepared = true;
-            bool eligible = PlaytestSettings.ForceMilitaryLightTutorial || (!MilitaryHintKnown && !PlaytestSettings.TutorialsAndQuestsDisabled);
             // The basic gathering tutorial owns its guaranteed forest. This rule belongs to the later military lesson.
-            if (!eligible || !HasTroops || FirstRunLightTutorial.BlocksInput) return;
+            if (!MilitaryTutorialEnabled || !HasTroops || FirstRunLightTutorial.BlocksInput) return;
             hex.AssignContent(null, 0, false);
         }
         private bool militaryTutorialShown, militaryTutorialPending;
@@ -166,7 +167,7 @@ namespace GameFoundation.MetaProgression
         private float militaryTutorialReadyAt;
         private void UpdateMilitaryTutorial()
         {
-            if (!militaryTutorialPending || militaryTutorialShown || ((!PlaytestSettings.ForceMilitaryLightTutorial) && (MilitaryHintKnown || PlaytestSettings.TutorialsAndQuestsDisabled)) || !HasTroops || !HasVisibleLight ||
+            if (!militaryTutorialPending || militaryTutorialShown || !MilitaryTutorialEnabled || !HasTroops || !HasVisibleLight ||
                 FirstRunLightTutorial.BlocksInput || PortalTowerProgression.IsChoosingUpgrade || IsDragging) return;
             // Completion fires before the closing cover finishes its dissolve animation.
             foreach (var cover in HexBlocker.ActiveInstances)

@@ -163,7 +163,7 @@ namespace GameFoundation.Quests
                 effect.particles.Add(new Particle { image = image, target = destination, origin = origin + centerOffset, delay = .6f + i * .09f, arrived = arrived });
             }
         }
-        public static void PlayChanges(Canvas canvas, List<QuestDefinition.ResourceReward> changes, System.Action completed)
+        public static void PlayChanges(Canvas canvas, List<QuestDefinition.ResourceReward> changes, System.Action completed, bool paidTribute = false)
         {
             if (canvas == null || changes == null || changes.Count == 0) { completed?.Invoke(); return; }
             QuestRewardFlight effect = null;
@@ -172,6 +172,11 @@ namespace GameFoundation.Quests
             for (int i = 0; i < changes.Count; i++)
             {
                 var change = changes[i]; Image destination = null;
+                if (paidTribute && change.amount < 0 && DayTributeHud.FindCounter(change.resource) is Image tributeCounter)
+                {
+                    BaseResourceFeedback.Fly(change.resource, change.amount, tributeCounter.rectTransform, Arrive);
+                    continue;
+                }
                 foreach (var panel in Object.FindObjectsByType<ResourceUI>(FindObjectsSortMode.None))
                     if (panel.DisplaysGlobalResources && change.resource != null) destination = panel.GetResourceIcon(change.resource) ?? destination;
                 if (destination == null || change.amount == 0) { Arrive(); continue; }

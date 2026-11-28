@@ -8,6 +8,7 @@ namespace GameFoundation.Quests
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void Reset() => Changed = null;
         public static bool IsUnlocked(ContentUnlockDefinition definition) => definition == null ||
+            definition.id == "building.refugees" && GameFoundation.MetaProgression.Reconnaissance.Level > 0 ||
             (!string.IsNullOrWhiteSpace(definition.id) && SaveSlotPrefs.GetInt("foundation.unlock." + definition.id, 0) == 1);
         internal static void RestoreClaimedRewards(QuestCatalog catalog)
         {

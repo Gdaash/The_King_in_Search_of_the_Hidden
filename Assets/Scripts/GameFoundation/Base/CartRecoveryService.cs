@@ -1,5 +1,4 @@
-﻿using System.Linq;
-using GameFoundation.Quests;
+﻿using GameFoundation.Quests;
 using GameFoundation.Localization;
 using GameFoundation.MetaProgression;
 using GameFoundation.Saves;
@@ -8,31 +7,19 @@ using UnityEngine.SceneManagement;
 
 namespace GameFoundation.Base
 {
-    /// <summary>Rescues a save only when no cart remains, including deployed carriers.</summary>
+    /// <summary>Delivers previously promised aid and presents the royal settlement.</summary>
     public sealed class CartRecoveryService : MonoBehaviour
     {
         private const string PendingCartsKey = "foundation.royal.pendingCartAid";
-        public const string RescuesKey = "foundation.royal.cartRescues";
         public const string RescueText = "Рыцарь, да как же ты умудрился остаться без последней телеги? Даже колёса не сберёг! Ладно, не вешай нос. Я раздобыл у королевского писаря парочку телег. Только он и доброту в ведомость заносит: за каждую телегу придётся отдать ещё единицу магической руды к ближайшей королевской подати.";
-        private ResourceType cart, wood;
-        private int cartCost;
+        private ResourceType cart;
         private float nextCheck;
         private bool showing;
         private void OnEnable() => SceneManager.sceneLoaded += SceneLoaded;
         private void OnDisable() => SceneManager.sceneLoaded -= SceneLoaded;
         private void SceneLoaded(Scene scene, LoadSceneMode mode) { showing = false; nextCheck = 0; }
-        private void Start()
-        {
-            cart = Resources.Load<ResourceType>("ResourceTypes/Cart"); wood = Resources.Load<ResourceType>("ResourceTypes/Wood");
-            cartCost = WarehouseCartPurchaseView.DefaultWoodCost;
-            var workshop = Object.FindAnyObjectByType<WarehouseCartPurchaseView>(FindObjectsInactive.Include);
-            if (workshop != null) { cartCost = workshop.WoodCost; wood = workshop.InputResource; }
-        }
-        public static bool HasLivingCarrier() => Object.FindObjectsByType<Porter>(FindObjectsSortMode.None)
-            .Any(p => !p.TryGetComponent<Health>(out var health) || health.CurrentHealth > 0);
-        public static bool NeedsHelp(GlobalResourceManager resources, ResourceType cart, ResourceType wood, int price) =>
-            !FirstExpeditionRecovery.Pending && resources != null && cart != null && wood != null && resources.GetResourceAmount(cart) == 0 &&
-            (!BuildingUpgradeService.IsBuilt("blacksmith") || (EntityBalance.Recipe("Cart") != null ? !EntityBalance.CanCraft("Cart") : resources.GetResourceAmount(wood) < price)) && !HasLivingCarrier();
+        private void Start() => cart = ResourceCatalog.Find("Cart");
+
         private void Update()
         {
             if (showing || Time.unscaledTime < nextCheck || PlaytestSettings.TutorialsAndQuestsDisabled) return;
@@ -54,7 +41,6 @@ namespace GameFoundation.Base
                 return;
             }
             if (SaveSlotPrefs.GetInt(PendingCartsKey, 0) > 0) { BeginAidFlight(false); return; }
-            ResidentRecovery.Prepare(GlobalResourceManager.Instance);
             if (ResidentRecovery.Pending)
             {
                 if (view == null) return;
@@ -70,16 +56,12 @@ namespace GameFoundation.Base
                     GameText.Format("К сроку вы не собрали {0} единиц магической руды. Корона взыскивает оговорённый штраф. Новая норма – тридцать единиц через тридцать дней. Служба продолжается.", amount);
                 showing = true;
                 if (!view.TryShowMessage("Королевский писарь", new[]{text}, () => ShowRoyalOutcome(view, parts[0] == "paid"))) showing = false;
-                return;
             }
-            if (!NeedsHelp(GlobalResourceManager.Instance, cart, wood, cartCost)) return;
-            showing = true;
-            bool opened = view != null && view.TryShowMessage("Стайк Пью", new[]{RescueText}, Grant);
-            if (!opened) showing = false;
         }
         private void ShowRoyalOutcome(QuestDialogueView view, bool paid)
         {
-            QuestRewardFlight.PlayChanges(AidCanvas(),RoyalTributeService.NoticeChanges(),()=>StartCoroutine(RoyalOutcome(view,paid)));
+            QuestRewardFlight.PlayChanges(AidCanvas(), RoyalTributeService.NoticeChanges(),
+                () => StartCoroutine(RoyalOutcome(view, paid)), paid);
         }
         private System.Collections.IEnumerator RoyalOutcome(QuestDialogueView view, bool paid)
         {
@@ -91,22 +73,34 @@ namespace GameFoundation.Base
                 SaveSlotPrefs.SetString(RoyalTributeService.ChangesKey,""); SaveSlotPrefs.Save(); showing=false;
             })) yield return null;
         }
-        private void Grant()
-        {
-            try
-            {
-                if (SceneManager.GetActiveScene().name != "Base") return;
-                var resources = GlobalResourceManager.Instance;
-                if (!NeedsHelp(resources, cart, wood, cartCost)) return;
-                SaveSlotPrefs.SetInt(PendingCartsKey, 2);
-                SaveSlotPrefs.SetInt(RescuesKey, SaveSlotPrefs.GetInt(RescuesKey, 0) + 1);
-                SaveSlotPrefs.Save();
-                BeginAidFlight(false);
-                return;
-            }
-            finally { if (SaveSlotPrefs.GetInt(PendingCartsKey, 0) == 0) showing = false; }
+        internal static bool OffersAid => SceneManager.GetActiveScene().name == "Base" &&
+            GlobalResourceManager.Instance != null && DayCycleService.Instance != null &&
+            (PlaytestSettings.TutorialsAndQuestsDisabled || (!DayCycleService.Instance.HasExpeditionParty && !FirstExpeditionRecovery.Pending &&
+             !ResidentRecovery.Pending && SaveSlotPrefs.GetInt(PendingCartsKey) == 0));
+        internal static bool CanRequest => OffersAid && !GameFoundation.UI.BaseResourceFeedback.HasPendingPartyDelivery();
 
+        internal static bool Request(int people, int carts, RectTransform source, RectTransform debtSource)
+        {
+            if (people < 0 || carts < 0 || (people == 0 && carts == 0) || !CanRequest) return false;
+            var resources = GlobalResourceManager.Instance;
+            var human = ResourceCatalog.Find("Human");
+            var cartType = ResourceCatalog.Find("Cart");
+            long totalDue = (long)RoyalTributeService.ResidentDebt + RoyalTributeService.CartDebt + people + carts;
+            long baseQuota = Resources.Load<QuestDefinition>("Quests/Royal Tribute")?.requirements[0].amount ?? 30;
+            if (totalDue + baseQuota > int.MaxValue || (long)resources.GetResourceAmount(human) + people > int.MaxValue ||
+                (long)resources.GetResourceAmount(cartType) + carts > int.MaxValue) return false;
+            using (SaveSlotPrefs.Batch())
+            using (GameFoundation.UI.BaseResourceFeedback.At(source))
+            {
+                RoyalTributeService.AddAidDebt(people, carts, debtSource);
+                if (people > 0) resources.AddResource(human, people);
+                if (carts > 0) resources.AddResource(cartType, carts);
+                SaveSlotPrefs.Save();
+            }
+            QuestProgress.NotifyChanged();
+            return true;
         }
+
         private void BeginFirstExpeditionAid()
         {
             if (!FirstExpeditionRecovery.Pending || SceneManager.GetActiveScene().name != "Base") { showing = false; return; }
@@ -159,8 +153,7 @@ namespace GameFoundation.Base
                 using (SaveSlotPrefs.Batch())
                 {
                     SaveSlotPrefs.SetInt(pendingKey, remaining - 1);
-                    string debtKey = residents ? RoyalTributeService.ResidentDebtKey : RoyalTributeService.CartDebtKey;
-                    SaveSlotPrefs.SetInt(debtKey, SaveSlotPrefs.GetInt(debtKey, 0) + 1);
+                    RoyalTributeService.AddAidDebt(residents ? 1 : 0, residents ? 0 : 1, null);
                     GlobalResourceManager.Instance.AddResource(resource, 1);
                     SaveSlotPrefs.Save();
                 }

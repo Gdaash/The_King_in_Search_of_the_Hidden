@@ -39,7 +39,7 @@ public partial class AlarmSystem : MonoBehaviour
     public static AlarmSystem Instance { get; private set; }
 
     [Header("Шкала тревоги")]
-    private float maximumAlarm => difficultyTable != null ? difficultyTable.GetMaximumAlarm(GameFoundation.MetaProgression.DayCycleService.CurrentPortalDifficulty) : 300f;
+    private float maximumAlarm => difficultyTable != null ? difficultyTable.GetMaximumAlarm(alarmTableLevel) : 300f;
     [SerializeField, Min(0f)] private float currentAlarm;
     [SerializeField, Min(0f)] private float fillSpeed = 3f;
     [SerializeField] private Image fillImage;
@@ -71,6 +71,9 @@ public partial class AlarmSystem : MonoBehaviour
     // Runtime state only: wave authoring lives exclusively in the referenced asset.
     private List<AlarmThreshold> thresholds = new();
     [SerializeField] private AlarmDifficultyTable difficultyTable;
+    private int expeditionDifficulty = 1;
+    private int alarmTableLevel = 1;
+    private bool usesForestWaves;
     [SerializeField, Min(1)] private int nearestBlockedHexesToUse = 8;
     [SerializeField] private Transform mapCenter;
     [SerializeField, Min(0f)] private float spawnPositionJitter = 0.15f;
@@ -99,6 +102,7 @@ public partial class AlarmSystem : MonoBehaviour
     private float _displayedFill;
     private float _pendingAlarm;
     private int alarmRevision;
+    public float ExpeditionActionMultiplier { get; private set; } = 1f;
     private int reportedEnemyLevel = 1;
     private float passiveAlarmElapsed;
     public const float PassiveAlarmInterval = 5f;
@@ -158,8 +162,20 @@ public partial class AlarmSystem : MonoBehaviour
     private void Awake()
     {
         Instance = this;
+        if (gameObject.scene.name == "World" && (GameFoundation.Quests.RequiredTutorialProgress.CraftPractice ||
+            GameFoundation.Quests.StartingExpeditionQuests.Active("first_reconnaissance") &&
+            GameFoundation.MetaProgression.Reconnaissance.Level > 0))
+            ExpeditionActionMultiplier = GameFoundation.MetaProgression.FieldExpedition.Settings.guidedAlarmFraction;
+        expeditionDifficulty = GameFoundation.MetaProgression.DayCycleService.CurrentPortalDifficulty;
+        usesForestWaves = gameObject.scene.name == "World" &&
+            GameFoundation.MetaProgression.DayCycleService.CurrentPortalLocationId == "forest" &&
+            difficultyTable != null && difficultyTable.forestWaves != null && difficultyTable.forestWaves.IsConfigured;
+        // The legacy enemy tables are keyed by biome (ruins are table 6), independently of the portal tier.
+        var destination = GameFoundation.MetaProgression.DayCycleService.GetPortalLocation(
+            GameFoundation.MetaProgression.DayCycleService.CurrentPortalLocationId);
+        alarmTableLevel = usesForestWaves ? 1 : destination?.Difficulty ?? expeditionDifficulty;
         if (difficultyTable != null)
-            thresholds = difficultyTable.GetThresholds(GameFoundation.MetaProgression.DayCycleService.CurrentPortalDifficulty).ToList();
+            thresholds = difficultyTable.GetThresholds(alarmTableLevel).ToList();
         if (GameFoundation.MetaProgression.DayCycleService.IsFirstPortalRun)
         {
             firstRunWaveTemplate = thresholds.FirstOrDefault(t => t != null);

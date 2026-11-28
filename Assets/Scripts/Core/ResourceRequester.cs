@@ -25,7 +25,26 @@ public class ResourceOutput {
 }
 
 public class ResourceRequester : MonoBehaviour {
-    private ResourceType guaranteedNextOutput;
+    private readonly List<ResourceType> guaranteedOutputs = new();
+    internal void SetRuinDifficulty(int danger)
+    {
+        float progress = GameFoundation.MetaProgression.FieldExpedition.DifficultyFraction(danger);
+        if (progress <= 0) return;
+        var settings = GameFoundation.MetaProgression.FieldExpedition.Settings;
+        foreach (var output in outputResources)
+        {
+            if (output.prefab == null || !output.prefab.TryGetComponent<ResourceItem>(out _)) continue;
+            float expected = output.count * Mathf.Lerp(1, settings.ruinQuantityAtMax, progress);
+            output.count = Mathf.FloorToInt(expected) + (Random.value < expected % 1f ? 1 : 0);
+            if (output.dropChance > 0) output.dropChance = Mathf.Min(1, output.dropChance * Mathf.Lerp(1, settings.ruinChanceAtMax, progress));
+        }
+        float bonusChance = progress * settings.rareRuinBonusAtMax;
+        if (bonusChance <= 0 || settings.rareRuinMaterials == null || settings.rareRuinMaterials.Length == 0) return;
+        var template = outputResources.Find(o => o.prefab != null && o.prefab.TryGetComponent<ResourceItem>(out _));
+        var material = settings.rareRuinMaterials[Random.Range(0, settings.rareRuinMaterials.Length)];
+        if (template != null && material != null)
+            outputResources.Add(new ResourceOutput { prefab = template.prefab, resourceOverride = material, count = 1, dropChance = bonusChance });
+    }
     private GameObject fieldDrop;
     internal void PrepareFieldWorkshop()
     {
@@ -46,7 +65,50 @@ public class ResourceRequester : MonoBehaviour {
         fieldRecipe = recipe;
     }
     private GameFoundation.Base.EntityBalanceSettings.Recipe fieldRecipe;
-    internal void GuaranteeNextOutput(ResourceType resource) => guaranteedNextOutput = resource;
+    private int orderCycles = 1;
+
+    internal void SetOrderCycles(int remaining)
+    {
+        // Continuous orders keep material for the current cycle and one more.
+        orderCycles = remaining < 0 ? 2 : remaining;
+        UpdateIndicator();
+        OrderManager.Instance?.ForceUpdateOrders();
+    }
+
+    internal int DeliveryTarget(ResourceRequirement requirement) =>
+        fieldRecipe == null || requirement.resourceType.isHumanResource ? requirement.requiredAmount :
+        (int)System.Math.Min(int.MaxValue, (long)requirement.requiredAmount * orderCycles);
+
+    internal bool NeedsDelivery(ResourceRequirement requirement) =>
+        requirement.currentAmount + requirement.reservedAmount < DeliveryTarget(requirement);
+
+    internal bool AcceptsCargo(ResourceType type) => isActiveAndEnabled && requirements.Exists(r =>
+        ResourceCatalog.Matches(r.resourceType, type) && r.currentAmount < DeliveryTarget(r));
+
+    internal void ReleaseWorkshopInputs()
+    {
+        // On replacement or cancellation, physically return any prepaid materials to this hex.
+        var hex = GetDropHex();
+        foreach (var req in requirements)
+        {
+            if (req.resourceType.isHumanResource) continue;
+            while (req.currentAmount > 0)
+            {
+                Vector3 position = hex == null ? transform.position : GetResourceDropPosition(hex.transform.position, transform.position.z);
+                var item = Instantiate(fieldDrop, position, Quaternion.identity).GetComponent<ResourceItem>();
+                GameFoundation.MetaProgression.ExpeditionTasks.SetDropType(item, req.resourceType);
+                req.currentAmount--;
+            }
+        }
+    }
+    internal void SetMinimumYield(ResourceType resource, int count)
+    {
+        foreach (var output in outputResources)
+            if (output.prefab != null && output.prefab.TryGetComponent<ResourceItem>(out var item) &&
+                ResourceCatalog.Matches(resource, output.resourceOverride ?? item.type))
+                output.count = Mathf.Max(output.count, count);
+    }
+    internal void GuaranteeNextOutput(ResourceType resource) { if (!guaranteedOutputs.Contains(resource)) guaranteedOutputs.Add(resource); }
     public virtual bool ProducesResource(ResourceType resource) => outputResources.Exists(output => output.prefab != null &&
         output.prefab.TryGetComponent<ResourceItem>(out var item) && ResourceCatalog.Matches(resource, output.resourceOverride ?? item.type));
     public static event System.Action<ResourceRequester, ResourceItem> ResourceProduced;
@@ -263,7 +325,8 @@ public class ResourceRequester : MonoBehaviour {
         if (_wasFull && !currentlyFull) {
             _wasFull = false;
             if (storageFullVisual != null) storageFullVisual.SetActive(false);
-            OnStorageFullChanged?.Invoke(false); 
+            OnStorageFullChanged?.Invoke(false);
+            if (fieldRecipe != null && !_isProcessing) CheckCompletion(); 
             UpdateIndicator(); 
             if (OrderManager.Instance != null) OrderManager.Instance.ForceUpdateOrders();
         } 
@@ -305,12 +368,13 @@ public class ResourceRequester : MonoBehaviour {
             return false;
         }
         
-        if (!gameObject.activeInHierarchy || (_isProcessing && !IsCyclePaused) || !HasLogisticFlag() || IsStorageFull()) return false;
-        return requirements.Any(r => (r.currentAmount + r.reservedAmount) < r.requiredAmount);
+        if (!isActiveAndEnabled || !HasLogisticFlag()) return false;
+        if (fieldRecipe == null && ((_isProcessing && !IsCyclePaused) || IsStorageFull())) return false;
+        return requirements.Any(NeedsDelivery);
     }
 
     public void ReserveResource(ResourceType type) {
-        if (IsStorageFull()) return;
+        if (fieldRecipe == null && IsStorageFull()) return;
         var req = requirements.FirstOrDefault(r => ResourceCatalog.Matches(r.resourceType, type));
         if (req != null) {
             req.reservedAmount++;
@@ -328,14 +392,14 @@ public class ResourceRequester : MonoBehaviour {
     }
 
     public void StartPhysicalDelivery() { 
-        if (IsStorageFull()) return;
+        if (fieldRecipe == null && IsStorageFull()) return;
         _carryingToUs++; 
         UpdateIndicator(); 
     }
 
     public void DeliverResource(ResourceType type) {
         var req = requirements.FirstOrDefault(r => ResourceCatalog.Matches(r.resourceType, type));
-        if (req != null && req.currentAmount < req.requiredAmount) {
+        if (req != null && req.currentAmount < DeliveryTarget(req)) {
             req.currentAmount++;
             req.reservedAmount = Mathf.Max(0, req.reservedAmount - 1);
             _carryingToUs = Mathf.Max(0, _carryingToUs - 1);
@@ -423,8 +487,13 @@ public class ResourceRequester : MonoBehaviour {
         else GameFoundation.UI.GameNotifications.Post(GameFoundation.Localization.GameText.Get("Неудача"),GameFoundation.UI.NotificationKind.Negative);
         _isProcessing = false;
         _crystalCyclePaused = false;
-        _carryingToUs = 0;
+        if (fieldRecipe == null) _carryingToUs = 0;
         foreach (var req in requirements) {
+            if (fieldRecipe != null && !req.resourceType.isHumanResource)
+            {
+                req.currentAmount = Mathf.Max(0, req.currentAmount - req.requiredAmount);
+                continue;
+            }
             if (!retainHumansBetweenCycles || req.resourceType == null || !req.resourceType.isHumanResource)
                 req.currentAmount = 0;
             req.reservedAmount = 0;
@@ -460,7 +529,7 @@ public class ResourceRequester : MonoBehaviour {
             return;
         }
 
-        if (!isActiveAndEnabled || (_isProcessing && !IsCyclePaused) || !gameObject.activeInHierarchy || IsStorageFull()) {
+        if (!isActiveAndEnabled || fieldRecipe == null && ((_isProcessing && !IsCyclePaused) || IsStorageFull())) {
             iconsContainer.gameObject.SetActive(false);
             return;
         }
@@ -486,16 +555,21 @@ public class ResourceRequester : MonoBehaviour {
             }
         }
 
-        List<(ResourceType type, bool isInTransit)> displayIcons = new List<(ResourceType, bool)>();
+        var displayIcons = new List<(ResourceType type, bool isInTransit, int count)>();
         
         foreach (var req in requirements) {
-            int needed = req.requiredAmount - req.currentAmount;
+            int needed = DeliveryTarget(req) - req.currentAmount;
+            if (needed > 6)
+            {
+                displayIcons.Add((req.resourceType, false, needed));
+                continue;
+            }
             for (int i = 0; i < needed; i++) {
                 if (resourcesInTransit.Contains(req.resourceType)) {
-                    displayIcons.Add((req.resourceType, true));
+                    displayIcons.Add((req.resourceType, true, 1));
                     resourcesInTransit.Remove(req.resourceType);
                 } else {
-                    displayIcons.Add((req.resourceType, false));
+                    displayIcons.Add((req.resourceType, false, 1));
                 }
             }
         }
@@ -511,7 +585,7 @@ public class ResourceRequester : MonoBehaviour {
         float startX = -totalWidth / 2f;
 
         for (int i = 0; i < displayIcons.Count; i++) {
-            var (type, isInTransit) = displayIcons[i];
+            var (type, isInTransit, count) = displayIcons[i];
             
             GameObject prefabToUse = isInTransit ? inTransitIconPrefab : iconPrefab;
             if (prefabToUse == null) prefabToUse = iconPrefab;
@@ -522,6 +596,18 @@ public class ResourceRequester : MonoBehaviour {
             
             if (newIcon.TryGetComponent(out SpriteRenderer sr)) {
                 sr.sprite = type.resourceIcon;
+                if (count > 1)
+                {
+                    var amount = new GameObject("Quantity").AddComponent<TMPro.TextMeshPro>();
+                    amount.transform.SetParent(newIcon.transform, false);
+                    amount.transform.localPosition = new Vector3(0, -.23f, 0);
+                    amount.font = Resources.Load<TMPro.TMP_FontAsset>("Fonts/Pixellari Reading UI");
+                    amount.fontSize = 2.4f;
+                    amount.alignment = TMPro.TextAlignmentOptions.Center;
+                    amount.renderer.sortingLayerID = sr.sortingLayerID;
+                    amount.renderer.sortingOrder = sr.sortingOrder + 1;
+                    amount.text = count.ToString();
+                }
             }
             
             _activeIcons.Add(newIcon);
@@ -566,7 +652,7 @@ public class ResourceRequester : MonoBehaviour {
             else
             {
                 // Для обычных ресурсов считаем Porter'ов
-                actualCarriers = validPorters.Count(p => p.GetCarriedResourceType() == req.resourceType);
+                actualCarriers = validPorters.Count(p => ResourceCatalog.Matches(req.resourceType, p.GetCarriedResourceType()));
             }
 
             if (req.reservedAmount > actualCarriers)
@@ -588,10 +674,9 @@ public class ResourceRequester : MonoBehaviour {
         var animalSource = GetComponent<GameFoundation.MetaProgression.ExpeditionAnimalSource>();
         foreach (var output in outputResources) {
             if (output.prefab == null) continue;
-            bool guaranteed = guaranteedNextOutput != null && output.prefab.TryGetComponent<ResourceItem>(out var scouted) &&
-                ResourceCatalog.Matches(guaranteedNextOutput, output.resourceOverride ?? scouted.type);
+            bool guaranteed = guaranteedOutputs.Count > 0 && output.prefab.TryGetComponent<ResourceItem>(out var scouted) &&
+                guaranteedOutputs.RemoveAll(r => ResourceCatalog.Matches(r, output.resourceOverride ?? scouted.type)) > 0;
             if (!guaranteed && output.dropChance > 0f && output.dropChance < 1f && Random.value >= output.dropChance) continue;
-            if (guaranteed) guaranteedNextOutput = null;
             for (int i = 0; i < output.count; i++) {
                 Vector3 origin = transform.position;
                 Vector3 spawnTarget = (spawnPoint != null ? spawnPoint.position : origin) + new Vector3(Random.Range(-spawnSpread, spawnSpread), Random.Range(-spawnSpread, spawnSpread), 0);
@@ -608,9 +693,10 @@ public class ResourceRequester : MonoBehaviour {
                         GameFoundation.MetaProgression.ExpeditionTasks.SetDropType(item, output.resourceOverride);
                     GameFoundation.Audio.GameAudioController.PlayResourceGain(.3f);
                     ResourceProduced?.Invoke(this, item);
-                    bool scoutedHide = guaranteedNextOutput?.Id=="Hide" && item.type?.Id=="Meat" &&
+                    var hide = guaranteedOutputs.Find(r => r.Id == "Hide");
+                    bool scoutedHide = hide != null && item.type?.Id=="Meat" &&
                         animalSource?.Animal==GameFoundation.MetaProgression.ExpeditionAnimalSource.Kind.Boar;
-                    var bonus=scoutedHide?guaranteedNextOutput:animalSource!=null?
+                    var bonus=scoutedHide?hide:animalSource!=null?
                         GameFoundation.MetaProgression.ExpeditionTasks.RollBonusDrop(item,animalSource.Animal):null;
                     if (bonus!=null)
                     {
@@ -618,7 +704,7 @@ public class ResourceRequester : MonoBehaviour {
                         if (extra.CompareTag("Untagged")) extra.tag = "Resource";
                         _spawnedResources.Add(extra);
                         var bonusItem = extra.GetComponent<ResourceItem>();
-                        if(scoutedHide){bonusItem.FromScoutedHex=true;guaranteedNextOutput=null;}
+                        if(scoutedHide){bonusItem.FromScoutedHex=true;guaranteedOutputs.Remove(hide);}
                         GameFoundation.MetaProgression.ExpeditionTasks.SetDropType(bonusItem, bonus);
                         var bonusTarget = dropHex != null ? GetResourceDropPosition(dropHex.transform.position, origin.z)
                             : spawnTarget + Vector3.right * .25f;

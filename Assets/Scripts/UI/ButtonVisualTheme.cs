@@ -5,6 +5,18 @@ namespace GameFoundation.UI
     [CreateAssetMenu(menuName = "Game Foundation/UI/Button Visual Theme")]
     public sealed class ButtonVisualTheme : ScriptableObject
     {
+        private static ButtonVisualTheme shared;
+
+        internal static Color PriceColor(ResourceType resource, int cost) =>
+            PriceColor(GlobalResourceManager.Instance != null && resource != null
+                ? GlobalResourceManager.Instance.GetResourceAmount(resource) : 0, cost);
+
+        internal static Color PriceColor(int available, int cost)
+        {
+            if (shared == null) shared = Resources.Load<ButtonVisualTheme>("UI/ButtonVisualTheme");
+            return available >= cost ? shared.positiveLabelColor : shared.negativeLabelColor;
+        }
+
         [Header("Artwork")]
         public Sprite textButtonSprite;
         public Sprite popupPanelSprite;

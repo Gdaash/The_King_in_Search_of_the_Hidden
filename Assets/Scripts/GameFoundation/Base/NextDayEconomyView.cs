@@ -1,146 +1,88 @@
 using GameFoundation.Localization;
 using GameFoundation.MetaProgression;
 using GameFoundation.UI;
+using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
 namespace GameFoundation.Base
 {
-    /// <summary>One consistent daily forecast card per automatic production building.</summary>
     public sealed class NextDayEconomyView : MonoBehaviour
     {
-        private RectTransform buildings;
-        private readonly RectTransform[] cards = new RectTransform[3];
-        private readonly Text[] headings = new Text[3];
-        private readonly Text[,] labels = new Text[3,3], amounts = new Text[3,3];
-        private readonly Image[,] icons = new Image[3,3];
-        private static readonly Color Ink = new(.94f,.90f,.81f), Green = new(.55f,.85f,.54f);
+        [SerializeField] private TMP_Text residents, food, starving, homeless;
+        [SerializeField] private TMP_Text battleReason, foodReason, housingReason;
+        [SerializeField] private TMP_Text battleScore, foodScore, housingScore, total;
+        [SerializeField] private TMP_Text lodgingInfo, price;
+        [SerializeField] private Button share, confirm, cancel, close;
+        [SerializeField] private ForestForagingView forest;
+        private static NextDayEconomyView open;
+        internal static bool ChoosingRelief(Button step) => open != null && open.isActiveAndEnabled &&
+            step == open.confirm && (open.share.isActiveAndEnabled && open.share.IsInteractable() ||
+            open.forest.send.isActiveAndEnabled && open.forest.send.IsInteractable());
+        private static readonly Color Good = new(.56f, .86f, .51f), Bad = new(1f, .46f, .45f);
+
+        private void OnEnable()
+        {
+            open = this;
+            share.onClick.AddListener(Share);
+            RefreshData();
+        }
+
+        private void OnDisable()
+        {
+            if (open == this) open = null;
+            share.onClick.RemoveListener(Share);
+        }
 
         public static void Refresh(GameObject popup)
         {
-            if (popup == null) return;
-            var view = popup.GetComponent<NextDayEconomyView>() ?? popup.AddComponent<NextDayEconomyView>();
-            view.RefreshData();
+            if (popup != null && popup.activeInHierarchy && popup.TryGetComponent<NextDayEconomyView>(out var view))
+                view.RefreshData();
         }
 
-        private void Build()
+        private void Share()
         {
-            var prefab=Resources.Load<GameObject>("UI/Daily Buildings");
-            buildings=(RectTransform)Instantiate(prefab,transform,false).transform;
-            buildings.name="Daily buildings";
-            for(int i=0;i<cards.Length;i++)
-            {
-                cards[i]=(RectTransform)buildings.Find("Daily building "+i);
-                headings[i]=cards[i].Find("Building heading").GetComponent<Text>();
-                for(int j=0;j<3;j++)
-                {
-                    var row=cards[i].Find("Daily result "+j);
-                    labels[i,j]=row.Find("Label").GetComponent<Text>();
-                    icons[i,j]=row.Find("Resource icon").GetComponent<Image>();
-                    amounts[i,j]=row.Find("Amount").GetComponent<Text>();
-                }
-            }
+            using var feedback = BaseResourceFeedback.At((RectTransform)share.transform);
+            DayCycleService.Instance?.TryShareHousing();
+            RefreshData();
         }
+
+        internal static string Text(string key) => LocalizationService.Instance?.Get("night." + key) ?? key;
 
         private void RefreshData()
         {
-            if (buildings == null) Build();
-            var p=HousingDistrict.Forecast();
-            cards[0].gameObject.SetActive(false);
-            cards[1].gameObject.SetActive(false);
-            cards[2].gameObject.SetActive(false);
-            headings[0].text=UnitDescriptionText.Get("base.district.coop_name","Курятник");
-            headings[1].text=UnitDescriptionText.Get("base.district.fields_name","Огороды");
-            headings[2].text=UnitDescriptionText.Get("base.bakery.name","Пекарня");
-            Result(0,0,"Новые цыплята","Chicken",p.ChicksKept);
-            Result(0,1,"Еда от яиц","Meat",p.Eggs);
-            Result(0,2,"Еда от лишних цыплят","Meat",p.Chicks-p.ChicksKept);
-            Result(1,0,"Еда с огородов","Apple",p.FieldFood);
-            Result(2,0,"Расход муки","Flour",-p.FlourUsed);
-            Result(2,1,"Выпечка хлеба","Bread",p.Bread);
-            Result(2,2,"Предел в день","Flour",HousingDistrict.BakeryCapacity,false);
-            for(int j=1;j<3;j++)labels[1,j].transform.parent.gameObject.SetActive(false);
-            Layout(GetComponent<ForestForagingView>()?.block.activeSelf == true);
+            var day = DayCycleService.Instance;
+            if (day == null || !share) return;
+            var night = day.GetFoodForecast();
+            residents.text = night.Residents.ToString();
+            food.text = $"{night.Food} (−{Mathf.Min(night.Residents, night.Food)})";
+            starving.text = night.Starving.ToString();
+            homeless.text = night.Homeless.ToString();
+            starving.color = night.Starving > 0 ? Bad : Good;
+            homeless.color = night.Homeless > 0 ? Bad : Good;
+            battleReason.text = night.BattleDeaths == 0 ? Text("battle.safe") : string.Format(Text("battle.loss"), night.BattleDeaths);
+            foodReason.text = Text(night.Starving == 0 ? "food.safe" : "food.loss");
+            housingReason.text = Text(night.Homeless == 0 ? "beds.safe" : "beds.loss");
+            Score(battleScore, night.BattleScore);
+            Score(foodScore, night.FoodScore);
+            Score(housingScore, night.HousingScore);
+            Score(total, night.CrownDelta);
+            bool busy = ForestForagingService.IsPending;
+            confirm.interactable = cancel.interactable = close.interactable = !busy;
+            int cost = day.SharingPrice(night.Homeless);
+            share.gameObject.SetActive(night.Homeless > 0);
+            share.interactable = !busy && night.Crowns >= cost;
+            price.text = cost.ToString();
+            price.color = ButtonVisualTheme.PriceColor(ResourceCatalog.Find("Crown"), cost);
+            lodgingInfo.text = night.Homeless > 0 ? string.Format(Text("beds.offer"), night.Homeless)
+                : day.SharedBeds > 0 ? string.Format(Text("beds.shared"), day.SharedBeds) : Text("beds.safe");
+            forest.Show(night);
         }
 
-        private void Result(int card,int row,string caption,string resourceId,int value,bool change=true)
+        private static void Score(TMP_Text label, int value)
         {
-            labels[card,row].text=GameText.Get(caption);
-            ResourceIconSizing.Apply(icons[card,row],ResourceCatalog.Find(resourceId)?.resourceIcon);
-            amounts[card,row].text=(change&&value>0?"+":"")+value;
-            amounts[card,row].color=!change||value==0?Ink:value>0?Green:new Color(1,.38f,.37f);
-        }
-
-        private static float TextWidth(Text label)
-        {
-            var display = label.GetComponentInChildren<TMPro.TMP_Text>();
-            float width = display != null ? display.GetPreferredValues(label.text, Mathf.Infinity, Mathf.Infinity).x : label.preferredWidth;
-            return Mathf.Ceil(width) + 4;
-        }
-
-        private static void CenterResourcePair(RectTransform icon, Text amount, float y)
-        {
-            float width = TextWidth(amount), iconWidth = icon.rect.width;
-            float left = -(iconWidth + 12 + width) * .5f;
-            icon.anchoredPosition = new Vector2(left + iconWidth*.5f,y);
-            amount.rectTransform.sizeDelta = new Vector2(width,48);
-            amount.alignment = TextAnchor.MiddleLeft;
-            amount.rectTransform.anchoredPosition = new Vector2(left + iconWidth + 12 + width*.5f,y);
-        }
-
-        public void Layout(bool foraging)
-        {
-            if(buildings==null)return;
-            int count=0;
-            foreach(var card in cards)if(card.gameObject.activeSelf)count++;
-            buildings.gameObject.SetActive(count>0);
-            int index=0;
-            foreach(var card in cards)
-                if(card.gameObject.activeSelf)card.anchoredPosition=new Vector2((index++-(count-1)*.5f)*408,0);
-            transform.Find("Close")?.gameObject.SetActive(false);
-            float panelHeight=count>0?342:0;
-            // Keep a 24-unit gap between the last content block and the action buttons.
-            float height=(count>0?326+panelHeight:315)+(foraging?248:0);
-            float top=height*.5f;
-            Place("Artwork Frame",1280,height,0,0);
-            Place("Title",1088,72,0,top-43);
-            Place("Description",1200,126,0,top-148);
-            var forecast=transform.Find("Description");
-            var frame=transform.Find("Artwork Frame").GetComponent<Image>();
-            for(int i=0;i<forecast.childCount;i++)
-            {
-                var row=(RectTransform)forecast.GetChild(i);
-                row.sizeDelta=new Vector2(274,126);
-                row.anchoredPosition=new Vector2(-459+306*i,0);
-                if(row.TryGetComponent<Image>(out var background))
-                {
-                    background.sprite=frame.sprite; background.type=Image.Type.Sliced;
-                    background.pixelsPerUnitMultiplier=frame.pixelsPerUnitMultiplier;
-                    background.color=Color.white;
-                }
-                ((RectTransform)row.Find("Label")).sizeDelta=new Vector2(250,56);
-                CenterResourcePair((RectTransform)row.Find("Icon"),row.Find("Amount").GetComponent<Text>(),-24);
-            }
-            buildings.anchoredPosition=new Vector2(0,top-222-panelHeight*.5f);
-            float panelBottom=top-222-panelHeight;
-            Place("Forest Foraging",1096,224,0,count>0?panelBottom-136:top-347);
-            Place("Confirm",340,56,-182,-top+52);
-            Place("Cancel",340,56,182,-top+52);
-            var canvas=GetComponentInParent<Canvas>()?.rootCanvas.transform as RectTransform;
-            float fit=canvas==null?1:Mathf.Min(1,(canvas.rect.height-120)/height,(canvas.rect.width-64)/1280);
-            foreach(string name in new[]{"Artwork Frame","Title","Description","Daily buildings","Forest Foraging","Confirm","Cancel"})
-            {
-                var rect=transform.Find(name) as RectTransform;
-                if(rect==null)continue;
-                rect.localScale=new Vector3(fit,fit,1); rect.anchoredPosition*=fit;
-            }
-        }
-
-        private void Place(string name, float w, float h, float x, float y)
-        {
-            var r = transform.Find(name) as RectTransform;
-            if (r == null) return;
-            r.sizeDelta = new Vector2(w,h); r.anchoredPosition = new Vector2(x,y);
+            label.text = value < 0 ? "−" + (-value) : "+" + value;
+            label.color = value < 0 ? Bad : Good;
         }
     }
 }

@@ -181,8 +181,11 @@ public class Warehouse : MonoBehaviour
         }
     }
 
+    internal static bool IsWellWater(ResourceType resource) => resource != null && resource.Id == "Water";
+
     public void DepositResource(ResourceType type, ResourceItem item = null)
     {
+        if (IsWellWater(type)) return;
         var tower = GameFoundation.MetaProgression.PortalTowerProgression.Instance;
         if (tower != null && tower.TryDeliverCrystal(type, transform.position)) return;
         if (type != null && type.Id == "CrystalDust")

@@ -392,6 +392,7 @@ namespace GameFoundation.MetaProgression
                 (before > 0 || after > 0);
         }
 
+        private bool returnDustSettled;
         private IEnumerator CollectReturnDust(PortalTowerProgression tower, int amount)
         {
             _dustInFlight = true;
@@ -414,7 +415,7 @@ namespace GameFoundation.MetaProgression
                 barCanvas.sortingOrder = ResourceUI.OverlayOrder - 1;
             }
             yield return new WaitForSecondsRealtime(.12f);
-            tower.CashOutEnergy();
+            tower?.CashOutEnergy();
             var hud = System.Array.Find(FindObjectsByType<ResourceUI>(FindObjectsSortMode.None), view => view.HasDustCell);
             if (hud != null && bar != null) yield return hud.FlyCrystalDust((RectTransform)bar.transform, amount);
             else WeaponRingDiagram.AddDust(amount);
@@ -434,10 +435,17 @@ namespace GameFoundation.MetaProgression
             _returnTutorial?.EndRequiredRecallWait();
             if (_showingStatistics) return;
             if (_dustInFlight) return;
-            if (!portalDestroyed && PortalTowerProgression.Instance is { Energy: >= 10 } tower)
+            if (!portalDestroyed && !returnDustSettled)
             {
-                StartCoroutine(CollectReturnDust(tower, Mathf.FloorToInt(tower.Energy / Mathf.Max(.01f, GameFoundation.Base.EntityBalance.Ring?.energyPerDust ?? 10))));
-                return;
+                returnDustSettled = true;
+                var tower = PortalTowerProgression.Instance;
+                int energyDust = Mathf.FloorToInt((tower?.Energy ?? 0) / Mathf.Max(.01f, GameFoundation.Base.EntityBalance.Ring?.energyPerDust ?? 10));
+                int bonus = FieldExpedition.Settings.SafeReturnDust(DayCycleService.CurrentPortalDifficulty);
+                if (energyDust + bonus > 0)
+                {
+                    StartCoroutine(CollectReturnDust(tower, energyDust + bonus));
+                    return;
+                }
             }
             SettleUnreturnedHumans();
             Warehouse.SettlePorterCarts();
@@ -459,7 +467,7 @@ namespace GameFoundation.MetaProgression
             ExpeditionTasks.Settle();
             ExpeditionContracts.Settle(!portalDestroyed);
             if (contractProgress != null) contractProgress.gameObject.SetActive(false);
-            DayResourceLedger.EndRun(seconds);
+            DayResourceLedger.EndRun(seconds, WorldCasualties.PeopleKilled);
             RecordFirstExpeditionRecovery();
             DayCycleService.Instance?.CompleteProductionDay(); GameFoundation.Saves.SaveSlotPrefs.CompleteRunCheckpoint();
             if (durationLabel != null)
@@ -556,7 +564,7 @@ namespace GameFoundation.MetaProgression
             if (_loading || !PortalCloudTransition.CanLoad(baseScene)) return;
             _loading = true;
             GameSpeedControls.SetSimulationSpeed(0f);
-            DayResourceLedger.EndRun(_runDurationSeconds);
+            DayResourceLedger.EndRun(_runDurationSeconds, WorldCasualties.PeopleKilled);
             if (statisticsPanel != null && statisticsPanel.activeInHierarchy)
                 GameFoundation.UI.PopupMotion.Hide(statisticsPanel, () => PortalCloudTransition.Load(baseScene));
             else PortalCloudTransition.Load(baseScene);

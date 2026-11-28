@@ -43,13 +43,14 @@ namespace GameFoundation.Quests
         private void OnResourceChanged(ResourceType _, int __) => Evaluate();
         private void Evaluate()
         {
-            if (PlaytestSettings.TutorialsAndQuestsDisabled) return;
             if (evaluating || resources == null || GlobalResourceManager.Instance != resources) return;
             evaluating = true;
             try
             {
-                ContentUnlocks.RestoreClaimedRewards(catalog);
+                bool questsDisabled = PlaytestSettings.TutorialsAndQuestsDisabled;
+                if (!questsDisabled) ContentUnlocks.RestoreClaimedRewards(catalog);
                 RoyalTributeService.Process(catalog, resources);
+                if (questsDisabled) return;
                 if (catalog != null) foreach (var entry in catalog.quests) QuestProgress.TryFail(entry, resources);
                 if (catalog != null) foreach (var quest in catalog.quests)
                     if (QuestProgress.TryComplete(quest, resources))

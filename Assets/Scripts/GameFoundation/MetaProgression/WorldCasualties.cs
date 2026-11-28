@@ -28,6 +28,16 @@ namespace GameFoundation.MetaProgression
         public static IReadOnlyDictionary<ResourceType,int> Dead=>dead;
         public static IReadOnlyDictionary<ResourceType,int> Missing=>missing;
         public static bool HasLosses=>dead.Count>0||missing.Count>0;
+        internal static int PeopleKilled
+        {
+            get
+            {
+                int count = 0;
+                foreach (var loss in dead)
+                    if (loss.Key.isHumanResource || loss.Key.isMilitaryUnit) count += loss.Value;
+                return count;
+            }
+        }
         public static void Begin(){dead.Clear();missing.Clear();deaths.Clear();promotions.Clear();active=true;}
         public static void End()=>active=false;
         public static void Death(ResourceType type,GameObject unit)

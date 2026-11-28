@@ -1,8 +1,8 @@
-using System.Collections.Generic;
 using System.Linq;
 using GameFoundation.Localization;
 using GameFoundation.MetaProgression;
 using GameFoundation.Saves;
+using GameFoundation.UI;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -11,10 +11,19 @@ namespace GameFoundation.Base
 {
     public sealed partial class PortalPopupView
     {
-        private TMP_Text fieldDanger, scoutLevel, mapCaption, resourcesCaption, scoutCaption, scoutMessage;
-        private Button lowerDanger, raiseDanger, improveScout, findBuildings, contracts, chooseTarget;
-        private readonly List<(ResourceType type,TMP_Text count)> fieldRows = new();
+        private TMP_Text fieldDanger, locationName, mapCaption, resourcesCaption, scoutCaption, scoutMessage;
+        private Image[] fieldDangerSkulls;
+        private Button improveScout, extraTargets, contracts, chooseTarget;
+        private readonly Image[] targetIcons = new Image[Reconnaissance.Maximum];
+        private TMP_Text targetCaption, targetPrompt;
         private int displayedDanger = -1, displayedSeed;
+        private string displayedLanguage;
+        private (PortalLocationDefinition location, Button button, PopupChoiceRowStyle style, Image icon, GameObject padlock)[] destinationButtons;
+        private bool DangerPreviewLocked => expeditionLayout && !PortalProgression.IsUnlocked(Selected);
+        private string DangerLockTitle => Tr("base.portal.exploration_locked", "Заблокировано");
+        private GameObject dangerLock;
+        private TMP_Text lockTitle, upgradeProgress;
+        private CanvasGroup resourceList;
         internal void InstallFieldPortal(RectTransform map,RectTransform post,RectTransform list,Text oldCaption)
         {
             if(list!=null)list.gameObject.SetActive(false);
@@ -23,85 +32,149 @@ namespace GameFoundation.Base
             portalLevel.gameObject.SetActive(false);
             var mapControls=FieldControls.Panel(map,"Field Map Settings");
             mapCaption=mapControls.Find("Title").GetComponent<TMP_Text>();
-            lowerDanger=FieldControls.Bind(mapControls,"Decrease",()=>ChangeDanger(-1));
-            raiseDanger=FieldControls.Bind(mapControls,"Increase",()=>ChangeDanger(1));
-            fieldDanger=mapControls.Find("Danger").GetComponent<TMP_Text>();
-            resourcesCaption=mapControls.Find("Resources").GetComponent<TMP_Text>();
-            for(int i=0;i<FieldExpedition.ResourceIds.Length;i++)
+            locationName = mapControls.Find("Location name").GetComponent<TMP_Text>();
+            destinationButtons = DayCycleService.GetPortalLocations().Select(location =>
             {
-                var resource=ResourceCatalog.Find(FieldExpedition.ResourceIds[i]);
-                if(resource==null)continue;
-                float x=i%2==0?-119:119,y=50-i/2*46;
-                var row=FieldControls.Rect(map,resource.Id,x,y,230,45);
-                row.gameObject.AddComponent<Image>().color=i/2%2==0?new Color(.17f,.14f,.195f):new Color(.135f,.11f,.16f);
-                var icon=FieldControls.Rect(row,"Icon",-67,0,48,48).gameObject.AddComponent<Image>();
-                ResourceIconSizing.Apply(icon,resource.resourceIcon);
-                var count=FieldControls.Label(row,"",25,0,120,44);
-                var button=row.gameObject.AddComponent<Button>();button.targetGraphic=row.GetComponent<Image>();
-                BaseDisabledButtonHint.Set(button,BaseDisabledButtonHint.Reason.Resources,actionDetail:resource.DisplayName);
-                fieldRows.Add((resource,count));
-            }
+                var button = FieldControls.Bind(mapControls.Find("Destinations") as RectTransform, location.LocationId, () => Select(location));
+                GameFoundation.Quests.QuestTutorialArrow.Attach(button, () => CraftLesson && Selected?.LocationId != LessonLocation &&
+                    location.LocationId == LessonLocation && !GameFoundation.Quests.RequiredTutorialProgress.PreparingForRuins, pointFromLeft: true);
+                var icon = button.transform.Find("Icon").GetComponent<Image>();
+                ResourceIconSizing.Apply(icon, location.MapIcon);
+                return (location, button, new PopupChoiceRowStyle(button, button.GetComponent<Image>()), icon,
+                    button.transform.Find("Lock").gameObject);
+            }).ToArray();
+            fieldDanger=mapControls.Find("Danger").GetComponent<TMP_Text>();
+            fieldDangerSkulls = mapControls.Find("Danger skulls").GetComponentsInChildren<Image>();
+            resourcesCaption=mapControls.Find("Resources").GetComponent<TMP_Text>();
+            resourceList = mapControls.Find("Resource rows").GetComponent<CanvasGroup>();
+            dangerLock = mapControls.Find("Danger lock").gameObject;
+            lockTitle = dangerLock.transform.Find("Title").GetComponent<TMP_Text>();
+            upgradeProgress = dangerLock.transform.Find("Upgrades").GetComponent<TMP_Text>();
+            InstallResourceGroups();
             var scout=FieldControls.Panel(post,"Field Scout Post");
             scoutCaption=scout.Find("Title").GetComponent<TMP_Text>();
-            scoutLevel=scout.Find("Level").GetComponent<TMP_Text>();
             scoutMessage=scout.Find("Description").GetComponent<TMP_Text>();
             improveScout=FieldControls.Bind(scout,"Upgrade",()=>{Reconnaissance.BuildOrUpgrade();Refresh();});
-            GameFoundation.Quests.QuestTutorialArrow.Attach(improveScout,()=>Reconnaissance.Level==0 && Reconnaissance.CanBuildOrUpgrade && GameFoundation.Quests.StartingExpeditionQuests.Active("first_reconnaissance"));
-            findBuildings=FieldControls.Bind(scout,"Survey",()=>{
-                if(Reconnaissance.Level>0 && !Reconnaissance.SurveyBuildings)
-                    BuildingUpgradeService.TryPurchaseDistrictCost(FieldExpedition.Settings.buildingSurveyPrice,()=>SaveSlotPrefs.SetInt("field.survey.buildings",1));
-                Refresh();});
+            GameFoundation.Quests.QuestTutorialArrow.Attach(improveScout,()=>GameFoundation.Quests.RequiredTutorialProgress.ScoutConstruction, stepId: "survey.build");
+            extraTargets = FieldControls.Bind(scout, "Extra targets", () => { Reconnaissance.BuyTargetSlot(); Refresh(); });
             chooseTarget = FieldControls.Bind(scout, "Target", () => OpenReconnaissance(true));
+            GameFoundation.Quests.QuestTutorialArrow.Attach(chooseTarget, () => reconOverlay == null && !GameFoundation.Quests.RequiredTutorialProgress.CampConstruction && GuidedReconnaissance && Reconnaissance.Level > 0 && !HasLessonTarget(confirmedTargets), stepId: "survey.target");
+            GameFoundation.Quests.QuestTutorialArrow.Attach(closeButton, () => reconOverlay == null &&
+                GameFoundation.Quests.RequiredTutorialProgress.CampConstruction, true, "survey.camp");
+            targetCaption = chooseTarget.transform.Find("Caption").GetComponent<TMP_Text>();
+            targetPrompt = chooseTarget.transform.Find("Empty").GetComponent<TMP_Text>();
+            for (int i = 0; i < targetIcons.Length; i++)
+                targetIcons[i] = chooseTarget.transform.Find("Icon " + i).GetComponent<Image>();
+            new GameFoundation.UI.PopupChoiceRowStyle(chooseTarget, chooseTarget.GetComponent<Image>());
             contracts=FieldControls.Bind(scout,"Contracts",()=>{
+                if (!Reconnaissance.ContractsUnlocked) { Reconnaissance.BuyContracts(); Refresh(); return; }
                 var district=FindFirstObjectByType<MilitaryBuildingsController>();
                 district?.OpenReconContracts(()=>{UnityEngine.EventSystems.EventSystem.current?.SetSelectedGameObject(contracts.gameObject);Refresh();});});
         }
-        private void ChangeDanger(int offset){FieldExpedition.SetDanger(FieldExpedition.Danger+offset);Refresh();}
+        private void RefreshDangerLock()
+        {
+            bool locked = DangerPreviewLocked;
+            dangerLock.SetActive(locked);
+            resourceList.interactable = resourceList.blocksRaycasts = !locked;
+            if (!locked) return;
+            var selected = UnityEngine.EventSystems.EventSystem.current?.currentSelectedGameObject;
+            if (selected != null && selected.transform.IsChildOf(resourceList.transform))
+                destinationButtons.First(item => item.location == Selected).button.Select();
+            var p = FieldExpedition.Settings.UnlockProgress(Selected.DangerSkulls);
+            lockTitle.text = DangerLockTitle;
+            upgradeProgress.text = string.Format(Tr("field.danger.upgrades", "Улучшения оружия башни: {0} / {1}"), p.upgrades, p.requiredUpgrades);
+            var theme = FieldControls.Theme;
+            upgradeProgress.color = p.upgrades >= p.requiredUpgrades ? theme.positiveLabelColor : theme.negativeLabelColor;
+        }
         private void RefreshFieldPortal()
         {
             if(fieldDanger==null)return;
-            int danger=FieldExpedition.Danger,seed=FieldExpedition.Seed;
-            lowerDanger.interactable=danger>1;raiseDanger.interactable=danger<6;
-            mapCaption.text=GameText.Get("Карта");mapCaption.color=scoutCaption.color=FieldControls.Theme.popupTitleColor;
+            int danger=Selected.DangerSkulls,seed=FieldExpedition.Seed;
+            RefreshDangerLock();
+            mapCaption.text = GameText.Get("Карта");
+            mapCaption.color = scoutCaption.color = FieldControls.Theme.popupTitleColor;
+            locationName.text = PortalProgression.Name(Selected);
+            foreach (var item in destinationButtons)
+            {
+                bool open = PortalProgression.IsUnlocked(item.location);
+                item.style.SetSelected(item.location == Selected);
+                item.padlock.SetActive(!open);
+                item.icon.color = open ? Color.white : new Color(.65f, .65f, .65f);
+                BaseDisabledButtonHint.Set(item.button, BaseDisabledButtonHint.Reason.PortalLevel,
+                    actionDetail: PortalProgression.Name(item.location));
+            }
             fieldDanger.text=GameText.Get("Опасность")+" "+danger;
             resourcesCaption.text=GameText.Get("Источники ресурсов на карте");
-            if(danger!=displayedDanger || seed!=displayedSeed)
+            string language=LocalizationService.Instance?.Language;
+            if(danger!=displayedDanger || seed!=displayedSeed || language!=displayedLanguage)
             {
-                displayedDanger=danger;displayedSeed=seed;
-                var tiles=FieldExpedition.Settings.Generate(seed,danger);
-                var byPrefab=tiles.Where(t=>t.Prefab!=null && !FieldExpedition.Workshops.Contains(t.Site)).GroupBy(t=>t.Prefab).ToArray();
-                foreach(var row in fieldRows)
-                {
-                    int count=row.type.Id=="Cart"?tiles.Count(t=>t.Site==FieldSite.Carts):
-                        byPrefab.Where(g=>Reconnaissance.Produces(g.Key,row.type)).Sum(g=>g.Count());
-                    row.count.text=count.ToString();
-                }
+                // The first skull is always lit. The other slots use their authored dim sprite by default.
+                var lit = fieldDangerSkulls[0].sprite;
+                for (int i = 1; i < fieldDangerSkulls.Length; i++)
+                    fieldDangerSkulls[i].overrideSprite = i < danger ? lit : null;
+                displayedDanger=danger;displayedSeed=seed;displayedLanguage=language;
+                var config=FieldExpedition.Settings;
+                RefreshResourceGroups(Selected, config.EmptyPercentage(seed, danger));
             }
             int level=Reconnaissance.Level;
             scoutCaption.text=GameText.Get("Пост разведки");
-            scoutLevel.text=level==0?GameText.Get("Не построено"):GameText.Get("Уровень")+" "+level+" / 3";
-            scoutMessage.text=GameText.Get("Метки указывают на ближайшие гексы с выбранной находкой.")+" ×"+Mathf.Max(level,1);
-            SetPrice(improveScout,level==0?"Построить":"Улучшить",Reconnaissance.NextCost,Reconnaissance.CanBuildOrUpgrade);
-            improveScout.gameObject.SetActive(Reconnaissance.NextCost!=null);
-            var price=FieldExpedition.Settings.buildingSurveyPrice;
-            SetPrice(findBuildings,"Поиск зданий",Reconnaissance.SurveyBuildings?null:price,level>0 && !Reconnaissance.SurveyBuildings && BuildingUpgradeService.CanPurchaseDistrictCost(price));
-            findBuildings.gameObject.SetActive(!Reconnaissance.SurveyBuildings);
-            chooseTarget.interactable = level > 0;
-            string target = confirmedBuilding != FieldSite.Empty ? FieldExpedition.Name(confirmedBuilding) : confirmedResource?.DisplayName;
-            chooseTarget.GetComponentInChildren<TMP_Text>().text = string.IsNullOrEmpty(target)
-                ? GameText.Get("Выбрать цель разведки") : GameText.Get("Цель разведки") + " · " + target;
-            var actions = new[] { improveScout, findBuildings, chooseTarget, contracts };
-            int actionRow = 0;
-            foreach (var action in actions.Where(action => action.gameObject.activeSelf))
-                ((RectTransform)action.transform).anchoredPosition = new Vector2(0, 32 - actionRow++ * 78);
-            contracts.GetComponentInChildren<TMP_Text>().text=GameText.Get("Задания на вылазку");contracts.interactable=level>0;
+            LoadTargetsForDay();
+            if (level > 0) PruneSurveyTargets();
+            bool built = level > 0;
+            scoutMessage.text = built ? string.Format(Tr("field.scout.capacity", "Целей: {0} / 3   Источников: {1} / 3"),
+                Reconnaissance.TargetLimit, Reconnaissance.MarkerCount) : GameText.Get("Не построено");
+            extraTargets.gameObject.SetActive(built);
+            contracts.gameObject.SetActive(built);
+            chooseTarget.gameObject.SetActive(built);
+            if (!built)
+            {
+                SetPrice(improveScout,GameText.Get("Построить"),Reconnaissance.NextCost,Reconnaissance.CanBuildOrUpgrade);
+                return;
+            }
+            ScoutUpgrade(improveScout, Tr("field.scout.addmark", "+1 источник"), Reconnaissance.MarkerCount, Reconnaissance.NextCost,
+                Tr("field.scout.source_hint", "Разведчики отметят ещё один ближайший источник каждой выбранной цели."));
+            ScoutUpgrade(extraTargets, Tr("field.scout.addtarget", "+1 цель"), Reconnaissance.TargetLimit, Reconnaissance.TargetPrice,
+                Tr("field.scout.target_hint", "Можно выбрать ещё один вид ресурса или здания для той же вылазки."));
+            bool unlocked = Reconnaissance.ContractsUnlocked;
+            var price = unlocked ? null : FieldExpedition.Settings.contractsPrice;
+            SetPrice(contracts, unlocked ? GameText.Get("Задания на вылазку") : Tr("field.scout.buy_contracts", "Открыть задания"), price, unlocked || BuildingUpgradeService.CanPurchaseDistrictCost(price));
+            BaseDisabledButtonHint.Set(contracts, BaseDisabledButtonHint.Reason.Resources, actionDetail: unlocked ?
+                GameText.Get("Выбрать задание") : Tr("field.scout.unlock_contracts", "Открывает выбор задания на вылазку."));
+            var selected = AvailableConfirmedTargets;
+            targetCaption.text = string.Format(Tr("field.scout.selected_targets", "Выбрано целей: {0} / {1}"),
+                selected.Count, AvailableTargetLimit);
+            targetPrompt.text = GameText.Get("Выбрать цель разведки");
+            targetPrompt.gameObject.SetActive(selected.Count == 0);
+            for (int i = 0; i < targetIcons.Length; i++)
+            {
+                var image = targetIcons[i];
+                image.gameObject.SetActive(i < selected.Count);
+                if (i >= selected.Count) continue;
+                ResourceIconSizing.Apply(image, selected[i].Icon);
+                image.rectTransform.anchoredPosition = new Vector2((i - (selected.Count - 1) * .5f) * 78, -22);
+            }
+            string names = string.Join(", ", selected.Select(t => t.IsBuilding ? FieldExpedition.Name(t.Building) : t.Resource.DisplayName));
+            BaseDisabledButtonHint.Set(chooseTarget, BaseDisabledButtonHint.Reason.Resources, actionDetail:
+                selected.Count == 0 ? targetPrompt.text : names);
         }
+
+        private static void ScoutUpgrade(Button button, string caption, int current, BuildingUpgradeCatalog.Level price, string hint)
+        {
+            bool full = current >= Reconnaissance.Maximum;
+            SetPrice(button, full ? caption + "   3 / 3" : caption, price, !full && BuildingUpgradeService.CanPurchaseDistrictCost(price));
+            BaseDisabledButtonHint.Set(button, full ? BaseDisabledButtonHint.Reason.Maximum : BaseDisabledButtonHint.Reason.Resources, actionDetail: hint);
+        }
+
         private static void SetPrice(Button button,string caption,BuildingUpgradeCatalog.Level cost,bool enabled)
         {
-            var label=button.transform.GetChild(0).GetComponent<TMP_Text>();
-            label.text=GameText.Get(caption);
-            label.rectTransform.anchoredPosition=new Vector2(cost==null?0:-75,0);
-            label.rectTransform.sizeDelta=new Vector2(cost==null?420:260,58);
+            var label=button.transform.Find("Caption").GetComponent<TMP_Text>();
+            label.text=caption;
+            bool combine = cost?.resourceA != null && cost.resourceA == cost.resourceB;
+            int secondCost = combine ? 0 : cost?.costB ?? 0;
+            int firstCost = (cost?.costA ?? 0) + (combine ? cost.costB : 0);
+            float width = cost == null ? 420 : secondCost > 0 ? 220 : 304;
+            label.rectTransform.sizeDelta = new Vector2(width, 54);
+            label.rectTransform.anchoredPosition = new Vector2(cost == null ? 0 : -208 + width * .5f, 0);
             void ShowAmount(int index,ResourceType resource,int count,float x)
             {
                 var slot=(RectTransform)button.transform.Find("Price "+index);
@@ -109,10 +182,12 @@ namespace GameFoundation.Base
                 if(!slot.gameObject.activeSelf)return;
                 slot.anchoredPosition=new Vector2(x,0);
                 ResourceIconSizing.Apply(slot.Find("Icon").GetComponent<Image>(),resource.resourceIcon);
-                slot.Find("Amount").GetComponent<TMP_Text>().text=count.ToString();
+                var amount = slot.Find("Amount").GetComponent<TMP_Text>();
+                amount.text = count.ToString();
+                amount.color = ButtonVisualTheme.PriceColor(resource, count);
             }
-            ShowAmount(0,cost?.resourceA,cost?.costA??0,cost?.costB>0?49:129);
-            ShowAmount(1,cost?.resourceB,cost?.costB??0,136);
+            ShowAmount(0, cost?.resourceA, firstCost, secondCost > 0 ? 49 : 129);
+            ShowAmount(1, cost?.resourceB, secondCost, 136);
             button.interactable=enabled;
         }
     }

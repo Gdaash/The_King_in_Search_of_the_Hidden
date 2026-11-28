@@ -46,6 +46,9 @@ public class HexBlocker : MonoBehaviour
 
     [HideInInspector] public GameObject prefabToSpawn;
     internal GameFoundation.MetaProgression.FieldSite FieldSite { get; set; }
+    internal int FieldDanger { get; set; }
+    internal bool IsEmptyFieldHex => FieldDanger > 0 && FieldSite == GameFoundation.MetaProgression.FieldSite.Empty &&
+        prefabToSpawn == null && !HasAbandonedCart && !shouldAutoUnlock;
     internal bool HasAbandonedCart { get; set; }
     [HideInInspector] public int assignedDangerLevel;
     [HideInInspector] public bool shouldAutoUnlock;
@@ -62,9 +65,13 @@ public class HexBlocker : MonoBehaviour
 
     public bool IsExplored => _isRemoved;
     public bool WillAutoUnlock => shouldAutoUnlock;
-    internal ResourceType ReconnaissanceResource { get; set; }
+    private readonly System.Collections.Generic.List<ResourceType> surveyResources = new();
+    internal void AddSurveyResource(ResourceType item)
+    {
+        if (item != null && !surveyResources.Contains(item)) surveyResources.Add(item);
+    }
     public bool IsBlocked => !_isRemoved && gameObject.activeInHierarchy && !_isCurrentlyUnlocked;
-    public float UnlockAlarmAmount => _alarmRaised ? 0f : ScientificUpgrades.ReduceAlarm(alarmOnUnlock,
+    public float UnlockAlarmAmount => _alarmRaised ? 0f : (AlarmSystem.Instance?.ExpeditionActionMultiplier ?? 1f) * ScientificUpgrades.ReduceAlarm(alarmOnUnlock,
         _hexManager != null && _hexManager.Stats != null ? _hexManager.Stats.HexAlarmReduction : 0f);
     private bool StartsUnlocked => unlockedAtStart ||
         (GetComponentInParent<HexMapGenerator>() is HexMapGenerator generator && generator.IsFirstRingHex(transform));
@@ -176,28 +183,33 @@ public class HexBlocker : MonoBehaviour
                 GameFoundation.MetaProgression.PortalProgression.RecordOpenedHex();
             GameFoundation.MetaProgression.PortalTowerProgression.Instance?.RegisterOpenedHex(this);
         }
-        if (!shouldAutoUnlock && prefabToSpawn == null && !HasAbandonedCart)
+        if (!shouldAutoUnlock && prefabToSpawn == null && !HasAbandonedCart && !IsEmptyFieldHex)
             GameFoundation.MetaProgression.PortalTowerProgression.Instance?.AwardHexExperience(transform.position);
         RaiseAlarmForUnlock();
 
         if (prefabToSpawn != null)
         {
             GameObject spawned = Instantiate(prefabToSpawn, transform.position, Quaternion.identity);
-            if (ReconnaissanceResource != null)
+            var requesters = spawned.GetComponentsInChildren<ResourceRequester>(true);
+            if (FieldSite == GameFoundation.MetaProgression.FieldSite.Ruins)
+                foreach (var requester in requesters) requester.SetRuinDifficulty(FieldDanger);
+            foreach (var resource in surveyResources)
             {
-                foreach (var requester in spawned.GetComponentsInChildren<ResourceRequester>(true))
+                var supplier = System.Array.Find(requesters, requester => requester.ProducesResource(resource) ||
+                    resource.Id == "Hide" && requester.GetComponent<GameFoundation.MetaProgression.ExpeditionAnimalSource>()?.Animal ==
+                    GameFoundation.MetaProgression.ExpeditionAnimalSource.Kind.Boar);
+                if (supplier != null)
                 {
-                    bool boarHide=ReconnaissanceResource.Id=="Hide" && requester.GetComponent<GameFoundation.MetaProgression.ExpeditionAnimalSource>()?.Animal==GameFoundation.MetaProgression.ExpeditionAnimalSource.Kind.Boar;
-                    if (!boarHide && !requester.ProducesResource(ReconnaissanceResource)) continue;
-                    requester.GuaranteeNextOutput(ReconnaissanceResource);
-                    ReconnaissanceResource = null;
-                    break;
+                    supplier.GuaranteeNextOutput(resource);
+                    if (FieldSite == GameFoundation.MetaProgression.FieldSite.MagicOre && resource.Id == "MagicOre" &&
+                        GameFoundation.Quests.StartingExpeditionQuests.Active("first_reconnaissance"))
+                        supplier.SetMinimumYield(resource, GameFoundation.MetaProgression.FieldExpedition.Settings.trainingOreYield);
+                    continue;
                 }
+                var item = System.Array.Find(spawned.GetComponentsInChildren<ResourceItem>(true), i => ResourceCatalog.Matches(resource, i.type));
+                if (item != null) item.FromScoutedHex = true;
+                else ResourceItem.DropScoutedResource(resource, transform.position, gameObject.scene);
             }
-            if(ReconnaissanceResource!=null)
-                foreach(var item in spawned.GetComponentsInChildren<ResourceItem>(true))
-                    if(ResourceCatalog.Matches(ReconnaissanceResource,item.type))
-                    {item.FromScoutedHex=true;ReconnaissanceResource=null;break;}
             BestiaryService.RegisterSpawn(prefabToSpawn, spawned);
             if (_alarmSystem != null) _alarmSystem.RegisterSpawnedEnemy(prefabToSpawn, spawned);
             
@@ -208,9 +220,9 @@ public class HexBlocker : MonoBehaviour
         }
         if (HasAbandonedCart && ResourceCatalog.Find("Cart") is ResourceType cart)
             SpawnAbandonedCarts(cart);
-        if (ReconnaissanceResource != null)
-            ResourceItem.DropScoutedResource(ReconnaissanceResource, transform.position, gameObject.scene);
-        ReconnaissanceResource = null;
+        if (prefabToSpawn == null)
+            foreach (var resource in surveyResources) ResourceItem.DropScoutedResource(resource, transform.position, gameObject.scene);
+        surveyResources.Clear();
 
         if (TryGetComponent(out Collider2D col)) col.enabled = false;
 
@@ -228,8 +240,9 @@ public class HexBlocker : MonoBehaviour
         var offsets = AbandonedCartOffsets(Random.Range(GameFoundation.Base.EntityBalance.Spawn?.minimumCarts ?? 1, (GameFoundation.Base.EntityBalance.Spawn?.maximumCarts ?? 4) + 1));
         for (int i = 0; i < offsets.Length; i++)
         {
-            var cargo = Random.value < (GameFoundation.Base.EntityBalance.Spawn?.cartCargoChance ?? .3f) && choices.Length > 0
-                ? choices[Random.Range(0, choices.Length)] : null;
+            float chance = GameFoundation.Base.EntityBalance.Spawn?.cartCargoChance ?? .3f;
+            var cargo = FieldDanger > 0 ? GameFoundation.MetaProgression.FieldExpedition.Settings.RollCargo(choices, FieldDanger, chance) :
+                Random.value < chance && choices.Length > 0 ? choices[Random.Range(0, choices.Length)] : null;
             ResourceItem.DropCart(cart, transform.position + (Vector3)offsets[i], gameObject.scene, cargo, (GameFoundation.Base.EntityBalance.Spawn?.cargoBaseQuantity ?? 2) + i * (GameFoundation.Base.EntityBalance.Spawn?.cargoQuantityStep ?? 2));
         }
     }

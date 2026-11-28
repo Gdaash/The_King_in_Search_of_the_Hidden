@@ -27,12 +27,6 @@ namespace GameFoundation.Base
         public PortalLocationDefinition Selected { get; private set; }
         public bool expeditionLayout;
         private PortalExpeditionPanel expedition;
-        private Sprite activeExpeditionSkull, inactiveExpeditionSkull;
-        internal void SetExpeditionSkulls(Sprite active, Sprite inactive)
-        {
-            activeExpeditionSkull = active;
-            inactiveExpeditionSkull = inactive;
-        }
         private DayCycleService day;
         private LocalizationService localization;
 
@@ -68,7 +62,7 @@ namespace GameFoundation.Base
             travelButton.onClick.RemoveListener(Travel);
             travelButton.onClick.AddListener(Travel);
             GameFoundation.Quests.QuestTutorialArrow.Attach(travelButton, () => reconOverlay == null &&
-                travelButton.IsInteractable() &&
+                travelButton.IsInteractable() && !(CraftLesson && Selected?.LocationId != LessonLocation && !GameFoundation.Quests.RequiredTutorialProgress.PreparingForRuins) && !(GuidedReconnaissance && Reconnaissance.Level > 0 && !HasLessonTarget(confirmedTargets)) &&
                 (GameFoundation.Quests.RequiredTutorialProgress.MilitarySortie || GameFoundation.Quests.RequiredTutorialProgress.TowerSortie ||
                  GameFoundation.Quests.StartingExpeditionQuests.Active("first_expedition_supplies") ||
                  GameFoundation.Quests.StartingExpeditionQuests.Active("smithy_materials") ||
@@ -76,6 +70,7 @@ namespace GameFoundation.Base
                  GameFoundation.Quests.RequiredTutorialProgress.CraftPractice), pointFromLeft: true);
             foreach (var row in locations) if (row != null) row.Bind(this);
             BuildingUpgradeService.Changed += Refresh;
+            WeaponRingDiagram.SectorUpgradesChanged += Refresh;
             CraftProduction.Changed += Refresh;
             Subscribe();
             Refresh();
@@ -88,13 +83,16 @@ namespace GameFoundation.Base
         }
         private void OnDisable()
         {
+            CloseCrownAid(false);
             CloseReconnaissance(false);
-            confirmedResource = null;
-            confirmedBuilding = FieldSite.Empty;
+            selectionDay = -1;
+            Selected = null;
+            confirmedTargets.Clear();
             GlobalResourceManager.OnResourceChanged -= OnResourceChanged;
             closeButton.onClick.RemoveListener(Close);
             travelButton.onClick.RemoveListener(Travel);
             BuildingUpgradeService.Changed -= Refresh;
+            WeaponRingDiagram.SectorUpgradesChanged -= Refresh;
             CraftProduction.Changed -= Refresh;
             if (day != null) day.Changed -= Refresh;
             if (localization != null) localization.LanguageChanged -= Refresh;
@@ -103,94 +101,79 @@ namespace GameFoundation.Base
         private void OnResourceChanged(ResourceType _, int __) => Refresh();
         public void Close()
         {
-            if (reconOverlay != null) CloseReconnaissance(true);
+            if (ResidentAdmissionWarning.IsOpen) ResidentAdmissionWarning.Cancel();
+            else if (aidOverlay != null) CloseCrownAid(true);
+            else if (reconOverlay != null) CloseReconnaissance(true);
             else PopupMotion.Hide(gameObject);
         }
         public void Select(PortalLocationDefinition location)
         {
             if (location == null || !locations.Any(row => row != null && row.location == location)) return;
+            if (expeditionLayout) FieldExpedition.SetDanger(location.DangerSkulls);
             Selected = location;
             Refresh();
         }
         public void Refresh()
         {
             if (locations == null || locations.Length == 0) return;
-            if(expeditionLayout) Selected=locations.FirstOrDefault(row=>row?.location?.LocationId=="forest")?.location;
+            if (expeditionLayout && Selected == null)
+                Selected = DayCycleService.GetPortalLocations().LastOrDefault(l => l.DangerSkulls <= FieldExpedition.Danger);
             if (Selected == null)
                 Selected = locations.FirstOrDefault(row => row != null && row.location != null && row.location.LocationId == DayCycleService.CurrentPortalLocationId)?.location
                     ?? locations.FirstOrDefault(row => row != null && row.location != null)?.location;
             if (Selected == null) return;
             if(!expeditionLayout)
             {
-            foreach (var row in locations) if (row != null && row.location != null) row.Refresh(Selected);
-            var destinations = DayCycleService.GetPortalLocations();
-            portalLevel.text = string.Format(Tr("base.portal.destinations_open", "Открыто локаций: {0} / {1}"),
-                destinations.Count(PortalProgression.IsUnlocked), destinations.Count);
-            title.text = expeditionLayout ? PortalProgression.Name(Selected).ToUpperInvariant() : PortalProgression.Name(Selected);
-            description.text = Tr(Selected.DescriptionKey, Selected.FallbackDescription);
-            description.text = ExpeditionLocationRules.Description(Selected.LocationId) ?? description.text;
-            for (int i = 0; i < dangerSkulls.Length; i++)
-            {
-                var skull = dangerSkulls[i];
-                if (skull == null) continue;
-                bool active = i < Selected.DangerSkulls;
-                if (activeExpeditionSkull == null) skull.gameObject.SetActive(active);
-                else
+                foreach (var row in locations)
+                    if (row != null && row.location != null) row.Refresh(Selected);
+                var destinations = DayCycleService.GetPortalLocations();
+                portalLevel.text = string.Format(Tr("base.portal.destinations_open", "Открыто локаций: {0} / {1}"),
+                    destinations.Count(PortalProgression.IsUnlocked), destinations.Count);
+                title.text = PortalProgression.Name(Selected);
+                description.text = ExpeditionLocationRules.Description(Selected.LocationId) ?? Tr(Selected.DescriptionKey, Selected.FallbackDescription);
+                for (int i = 0; i < dangerSkulls.Length; i++)
+                    if (dangerSkulls[i] != null) dangerSkulls[i].gameObject.SetActive(i < Selected.DangerSkulls);
+                var hints = Selected.Resources.Where(h => h?.resource != null && h.abundanceKey != "base.portal.abundance.absent").ToArray();
+                for (int i = 0; i < resourceRows.Length; i++)
                 {
-                    skull.sprite = active ? activeExpeditionSkull : inactiveExpeditionSkull ?? activeExpeditionSkull;
-                    skull.color = active || inactiveExpeditionSkull != null ? Color.white : new Color(.18f, .16f, .19f);
+                    var row = resourceRows[i];
+                    var hint = hints.ElementAtOrDefault(i);
+                    row.root.SetActive(hint != null);
+                    if (hint == null) continue;
+                    ResourceIconSizing.Apply(row.icon, hint.resource.resourceIcon);
+                    row.abundance.text = Tr(hint.abundanceKey, hint.fallbackAbundance);
+                    row.abundance.color = PortalResourceAbundance.ColorFor(hint.abundanceKey);
                 }
             }
-            var visibleResources = Selected.Resources.Where(hint => hint?.resource != null &&
-                hint.abundanceKey != "base.portal.abundance.absent").ToArray();
-            var mainResources = visibleResources.Where(hint => IsMainResource(hint.resource.Id)).ToArray();
-            var craftResources = visibleResources.Where(hint => !IsMainResource(hint.resource.Id)).ToArray();
-            for (int i = 0; i < resourceRows.Length; i++)
-            {
-                var row = resourceRows[i];
-                var resource = expeditionLayout
-                    ? (i < 5 ? mainResources.ElementAtOrDefault(i) : craftResources.ElementAtOrDefault(i - 5))
-                    : visibleResources.ElementAtOrDefault(i);
-                row.root.SetActive(resource != null);
-                if (resource == null) continue;
-                ResourceIconSizing.Apply(row.icon, resource.resource.resourceIcon);
-                row.abundance.text = Tr(resource.abundanceKey, resource.fallbackAbundance);
-                row.abundance.color = PortalResourceAbundance.ColorFor(resource.abundanceKey);
-            }
-            }
-            bool unlocked = expeditionLayout || PortalProgression.IsUnlocked(Selected);
-            if (!unlocked) description.text = AccessRequirement(Selected);
+            bool unlocked = expeditionLayout ? !DangerPreviewLocked : PortalProgression.IsUnlocked(Selected);
+            if (!unlocked && !expeditionLayout) description.text = AccessRequirement(Selected);
+            string lockedReason = unlocked ? null : expeditionLayout ? DangerLockTitle : AccessRequirement(Selected);
             var service = DayCycleService.Instance;
             bool entered = service?.EnteredToday == true;
-            bool hasResidents = service?.HasExpeditionResidents == true;
-            int freeResidents = CraftProduction.FreeResidents(ResourceCatalog.Find("Human"));
-            string residentsHint = ExpeditionResidentsRequiredText + "\n" +
-                string.Format(Tr("base.portal.free_residents", "Свободно сейчас: {0}"), freeResidents);
-            bool lacksResidents = unlocked && !entered && !hasResidents;
-            travelButton.interactable = unlocked && !entered && hasResidents;
+            bool partyReady = service?.HasExpeditionParty == true;
+            bool lacksParty = unlocked && !entered && !partyReady;
+            travelButton.interactable = unlocked && !entered && partyReady;
             BaseDisabledButtonHint.Set(travelButton, entered ? BaseDisabledButtonHint.Reason.TravelUsed :
                 BaseDisabledButtonHint.Reason.PortalLevel,
-                reasonText: lacksResidents ? residentsHint : !unlocked && !entered ? AccessRequirement(Selected) : null);
+                reasonText: lacksParty ? PartyRequirementText : !entered ? lockedReason : null);
             travelLabel.text = Tr("base.portal.depart", GameFoundation.Localization.GameText.Get("Отправиться"));
             status.text = entered ? Tr("base.portal.travel_used", "Сегодня вы уже пользовались порталом.") : !unlocked ? Tr("base.portal.exploration_locked", "Заблокировано") :
-                lacksResidents ? ExpeditionResidentsRequiredText : Tr("base.portal.travel_once", "Путешествовать через портал можно только один раз в день.");
+                lacksParty ? PartyRequirementText : Tr("base.portal.travel_once", "Путешествовать через портал можно только один раз в день.");
             status.color = travelButton.interactable ? readyColor : lockedColor;
             expedition?.Refresh();
+            RefreshCrownAid();
             RefreshFieldPortal();
         }
 
-        private static bool IsMainResource(string id) => id is "Wood" or "Berry" or "Stone" or "IronOre" or "MagicOre" or "Cart";
-
         internal static string AccessRequirement(PortalLocationDefinition location)
         {
-            var previous = PortalProgression.PreviousDestination(location);
-            return string.Format(Tr("base.portal.requires_hexes", "Откройте гексы в локации {0}: {1} / {2}"),
-                PortalProgression.Name(previous), PortalProgression.OpenedHexes(previous), PortalProgression.HexesRequired);
+            var p = FieldExpedition.Settings.UnlockProgress(location.DangerSkulls);
+            return string.Format(Tr("field.danger.upgrades", "Улучшения оружия башни: {0} / {1}"), p.upgrades, p.requiredUpgrades);
         }
 
         public void Travel()
         {
-            if (PortalCloudTransition.IsLoading || (travelButton != null && !travelButton.IsInteractable())) return;
+            if (DangerPreviewLocked || PortalCloudTransition.IsLoading || (travelButton != null && !travelButton.IsInteractable())) return;
             var destination = Selected;
             if (destination != null && ExpeditionLocationRules.TryIntroduce(destination.LocationId, () =>
                 { if (this != null && isActiveAndEnabled && Selected == destination) ContinueTravel(); })) return;
@@ -201,35 +184,45 @@ namespace GameFoundation.Base
         {
             if (Reconnaissance.Level > 0)
             {
-                bool hasTarget = confirmedResource != null || confirmedBuilding != FieldSite.Empty;
-                if (hasTarget && (!GuidedReconnaissance || confirmedResource?.Id == "MagicOre"))
+                LoadTargetsForDay();
+                PruneSurveyTargets();
+                var targets = AvailableConfirmedTargets;
+                if (GuidedReconnaissance && !HasLessonTarget(targets))
                 {
-                    scoutBuilding = confirmedBuilding;
-                    Depart(confirmedResource);
+                    OpenReconnaissance();
                     return;
                 }
-                if (OpenReconnaissance()) return;
+                if (targets.Count < AvailableTargetLimit)
+                {
+                    ResidentAdmissionWarning.Show(transform, travelButton, "field.scout.partial",
+                        () => Depart(AvailableConfirmedTargets), "field.scout.targets");
+                    return;
+                }
+                Depart(targets);
+                return;
             }
-            Depart(null);
+            Depart(new System.Collections.Generic.List<Reconnaissance.Target>());
         }
 
-        private void Depart(ResourceType resource)
+        private void Depart(System.Collections.Generic.List<Reconnaissance.Target> targets)
         {
-            if (Reconnaissance.Level > 0 && GameFoundation.Quests.StartingExpeditionQuests.Active("first_reconnaissance") && resource?.Id != "MagicOre") return;
+            if (DangerPreviewLocked) return;
+            if (Reconnaissance.Level > 0 && GuidedReconnaissance && !HasLessonTarget(targets)) return;
             var service = DayCycleService.Instance;
             var router = FindFirstObjectByType<RunSceneRouter>();
             if (service == null || router == null || Selected == null || !router.CanEnterRun) return;
             var site = service.Portals.FirstOrDefault(s => s.locationId == Selected.LocationId);
             if (service.Enter(site))
             {
-                Reconnaissance.Prepare(resource,scoutBuilding);
+                Reconnaissance.Prepare(targets);
                 CloseReconnaissance(false);
                 router.EnterRun();
             }
             else Refresh();
         }
-        internal static string ExpeditionResidentsRequiredText =>
-            Tr("base.portal.minimum_residents", "Для вылазки необходимо два свободных человека.");
+        internal static string PartyRequirementText =>
+            Tr("portal.aid.minimum", "Для вылазки нужны два свободных жителя и одна телега.");
+
 
         public static string Tr(string key, string fallback)
         {

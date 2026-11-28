@@ -7,28 +7,33 @@ namespace GameFoundation.Quests
 {
     internal static class RequiredTutorialLessons
     {
-        [Serializable] internal sealed class Entry { public string id; public string[] texts; }
-        [Serializable] internal sealed class Catalog { public string[] languages; public Entry[] entries; }
-        private static Catalog catalog;
         private static readonly Queue<string> pending = new();
         private static bool explaining;
-        private static Catalog Data => catalog ??= JsonUtility.FromJson<Catalog>(Resources.Load<TextAsset>("UI/RequiredTutorialTexts").text);
         internal static void Queue(string id)
         {
+            if (PlaytestSettings.TutorialsAndQuestsDisabled) return;
             if (!RequiredTutorialProgress.Done("seen."+id) && !pending.Contains(id)) { pending.Enqueue(id); GameFoundation.Saves.SaveSlotPrefs.SetInt("foundation.tutorial.required.pending."+id,1); GameFoundation.Saves.SaveSlotPrefs.Save(); }
         }
         internal static void Tick()
         {
-            if (pending.Count == 0) foreach (var entry in Data.entries) if (GameFoundation.Saves.SaveSlotPrefs.GetInt("foundation.tutorial.required.pending."+entry.id) != 0 && !RequiredTutorialProgress.Done("seen."+entry.id)) pending.Enqueue(entry.id);
+            if (pending.Count == 0)
+                foreach (var entry in TutorialCatalog.Steps)
+                {
+                    const string prefix = "lesson.";
+                    if (entry?.id == null || !entry.id.StartsWith(prefix, StringComparison.Ordinal)) continue;
+                    string lesson = entry.id.Substring(prefix.Length);
+                    if (GameFoundation.Saves.SaveSlotPrefs.GetInt("foundation.tutorial.required.pending." + lesson) != 0 &&
+                        !RequiredTutorialProgress.Done("seen." + lesson)) pending.Enqueue(lesson);
+                }
             if (pending.Count > 0 && TryExplain(pending.Peek())) pending.Dequeue();
         }
         internal static bool TryExplain(string id)
         {
             if (explaining || PlaytestSettings.TutorialsAndQuestsDisabled) return false;
             if (RequiredTutorialProgress.Done("seen."+id)) return true;
-            var entry = Array.Find(Data.entries,e=>e.id==id);
-            if (entry == null) return false;
-            string text=GameText.Get(entry.texts[0]);
+            var entry = TutorialCatalog.Find("lesson."+id);
+            if (entry == null || !entry.Available) return false;
+            string text = entry.Text;
             if (id == "ring.upgrade") text = GameFoundation.Base.EntityBalance.RingGrowthText(text);
             if (UnityEngine.SceneManagement.SceneManager.GetActiveScene().name == "Base")
             {
@@ -42,7 +47,7 @@ namespace GameFoundation.Quests
             return false;
         }
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        private static void Reset() {catalog=null;pending.Clear();explaining=false;}
+        private static void Reset() {pending.Clear();explaining=false;}
         internal static void SceneChanged() {explaining=false;pending.Clear();}
     }
 }

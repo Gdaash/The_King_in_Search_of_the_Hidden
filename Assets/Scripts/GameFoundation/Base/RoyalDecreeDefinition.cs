@@ -6,7 +6,7 @@ namespace GameFoundation.Base
     {
         public string id;
         public GameFoundation.Quests.ContentUnlockDefinition requiredUnlock;
-        public bool IsAvailable => GameFoundation.Quests.ContentUnlocks.IsUnlocked(requiredUnlock);
+        public bool IsAvailable => id != RoyalDecreeService.ForestForaging && GameFoundation.Quests.ContentUnlocks.IsUnlocked(requiredUnlock);
         public string title;
         [TextArea] public string description;
         public ResourceType influence;

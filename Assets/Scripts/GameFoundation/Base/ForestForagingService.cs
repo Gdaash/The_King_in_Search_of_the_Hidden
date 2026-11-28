@@ -1,4 +1,6 @@
-﻿using System;
+using System;
+using System.Collections.Generic;
+using System.Linq;
 using GameFoundation.Saves;
 using GameFoundation.MetaProgression;
 using UnityEngine;
@@ -7,9 +9,11 @@ namespace GameFoundation.Base
     public static class ForestForagingService
     {
         private const string Key = "foundation.forestForaging";
+        [Serializable] public sealed class Loss { public string type; public int amount; }
         [Serializable] public sealed class Result
         {
             public int day, sent, survived, dead, food, humanDeaths, swordsmanDeaths, archerDeaths, spearmanDeaths, slingerDeaths;
+            public List<Loss> losses;
             public long readyTicks;
             public bool completed;
         }
@@ -34,31 +38,34 @@ namespace GameFoundation.Base
         public static bool CanStart(ForestForagingSettings settings)
         {
             var day = DayCycleService.Instance;
-            var resources = GlobalResourceManager.Instance;
-            return settings != null && settings.influence != null && settings.food != null &&
-                settings.humans != null && settings.swordsmen != null && settings.archers != null &&
-                day != null && resources != null && RoyalDecreeService.IsEnabled(RoyalDecreeService.ForestForaging) &&
-                !UsedToday && !IsPending && day.GetFoodForecast().Starving > 0 &&
-                resources.GetResourceAmount(settings.influence) >= Mathf.Max(0, settings.cost);
+            return settings != null && settings.food != null && day != null && GlobalResourceManager.Instance != null &&
+                !UsedToday && !IsPending && day.GetFoodForecast().Starving > 0;
         }
         public static bool TryStart(ForestForagingSettings settings)
         {
             if (!CanStart(settings)) return false;
-            var forecast = DayCycleService.Instance.GetFoodForecast();
-            var result = new Result { day = DayCycleService.Instance.Day, sent = forecast.Starving,
+            GameFoundation.UI.BaseResourceFeedback.RecoverDeliveries();
+            var day = DayCycleService.Instance;
+            int hungry = day.GetFoodForecast().Starving;
+            if (hungry == 0) return false;
+            var stock = GlobalResourceManager.Instance;
+            var party = ResourceCatalog.All.Where(t => t.isHumanResource || t.isMilitaryUnit)
+                .Select(t => (type: t, count: stock.GetResourceAmount(t))).Where(p => p.count > 0).ToList();
+            int available = party.Sum(p => p.count);
+            var result = new Result { day = day.Day, sent = Mathf.Min(hungry, available), losses = new List<Loss>(),
                 readyTicks = DateTime.UtcNow.AddSeconds(Mathf.Max(.1f, settings.duration)).Ticks };
-            int humans = CraftProduction.FreeResidents(settings.humans), swordsmen = forecast.Swordsmen, archers = forecast.Archers, spearmen = forecast.Spearmen, slingers = forecast.Slingers;
-            result.sent = Mathf.Min(result.sent, humans + swordsmen + archers + spearmen + slingers);
             if (result.sent == 0) return false;
             for (int i = 0; i < result.sent; i++)
             {
-                int group = UnityEngine.Random.Range(0, humans + swordsmen + archers + spearmen + slingers);
-                int type;
-                if (group < humans) { humans--; type = 0; }
-                else if (group < humans + swordsmen) { swordsmen--; type = 1; }
-                else if (group < humans + swordsmen + archers) { archers--; type = 2; }
-                else if (group < humans + swordsmen + archers + spearmen) { spearmen--; type = 3; }
-                else { slingers--; type = 4; }
+                int pick = UnityEngine.Random.Range(0, available--);
+                int index = 0;
+                while (pick >= party[index].count)
+                {
+                    pick -= party[index].count;
+                    index++;
+                }
+                var person = party[index];
+                party[index] = (person.type, person.count - 1);
                 if (UnityEngine.Random.value < settings.survivalChance)
                 {
                     result.survived++;
@@ -68,17 +75,15 @@ namespace GameFoundation.Base
                 else
                 {
                     result.dead++;
-                    if (type == 0) result.humanDeaths++;
-                    else if (type == 1) result.swordsmanDeaths++;
-                    else if (type == 2) result.archerDeaths++;
-                    else if (type == 3) result.spearmanDeaths++;
-                    else result.slingerDeaths++;
+                    var loss = result.losses.Find(item => item.type == person.type.Id);
+                    if (loss == null) result.losses.Add(new Loss { type = person.type.Id, amount = 1 });
+                    else loss.amount++;
                 }
             }
             using var batch = SaveSlotPrefs.Batch();
             // Reserve the daily attempt before resource callbacks can re-enter.
             SaveSlotPrefs.SetString(Key, JsonUtility.ToJson(result));
-            GlobalResourceManager.Instance.TrySpendResource(settings.influence, Mathf.Max(0, settings.cost));
+
             SaveSlotPrefs.Save();
             ForagingInputLock.SetLocked(true);
             return true;
@@ -93,19 +98,21 @@ namespace GameFoundation.Base
             result.completed = true;
             SaveSlotPrefs.SetString(Key, JsonUtility.ToJson(result));
             var resources = GlobalResourceManager.Instance;
-            if (result.humanDeaths > 0) resources.TrySpendResource(settings.humans, result.humanDeaths);
-            if (result.swordsmanDeaths > 0) resources.TrySpendResource(settings.swordsmen, result.swordsmanDeaths);
-            if (result.archerDeaths > 0) resources.TrySpendResource(settings.archers, result.archerDeaths);
-            var spearman = ResourceCatalog.Find("Spearman");
-            if (result.spearmanDeaths > 0 && spearman != null) resources.TrySpendResource(spearman, result.spearmanDeaths);
-            for (int i = 0; i < result.swordsmanDeaths; i++) MilitaryExperienceService.RemoveStored(settings.swordsmen);
-            for (int i = 0; i < result.archerDeaths; i++) MilitaryExperienceService.RemoveStored(settings.archers);
-            for (int i = 0; i < result.spearmanDeaths; i++) MilitaryExperienceService.RemoveStored(spearman);
-            if (result.slingerDeaths > 0 && ResourceCatalog.Find("Slinger") is ResourceType slinger)
+            using var quiet = GameFoundation.UI.BaseResourceFeedback.At(null, true);
+            void Remove(string id, int count)
             {
-                resources.TrySpendResource(slinger, result.slingerDeaths);
-                for (int i = 0; i < result.slingerDeaths; i++) MilitaryExperienceService.RemoveStored(slinger);
+                if (count <= 0 || ResourceCatalog.Find(id) is not ResourceType type) return;
+                if (!resources.TrySpendResource(type, count)) return;
+                if (type.isMilitaryUnit)
+                    for (int i = 0; i < count; i++) MilitaryExperienceService.RemoveStored(type);
             }
+            foreach (var loss in result.losses ?? new List<Loss>()) Remove(loss.type, loss.amount);
+            // Pending trips saved before losses were stored by resource ID.
+            Remove("Human", result.humanDeaths);
+            Remove("Swordsman", result.swordsmanDeaths);
+            Remove("Archer", result.archerDeaths);
+            Remove("Spearman", result.spearmanDeaths);
+            Remove("Slinger", result.slingerDeaths);
             if (result.food > 0) resources.AddResource(settings.food, result.food);
             SaveSlotPrefs.Save();
             ForagingInputLock.SetLocked(false);

@@ -12,31 +12,101 @@ namespace GameFoundation.Base
     public sealed partial class PortalPopupView
     {
         private GameObject reconOverlay;
-        private ResourceType reconTarget;
-        private FieldSite scoutBuilding, confirmedBuilding;
-        private ResourceType confirmedResource;
+        private static GameObject visibleTargetPicker;
+        internal static bool ChoosingTargets => visibleTargetPicker != null && visibleTargetPicker.activeInHierarchy;
+        private readonly List<Reconnaissance.Target> confirmedTargets = new();
+        private readonly List<Reconnaissance.Target> draftTargets = new();
         private bool editingScoutTarget;
-        private bool reconBrowsingContracts;
-        private static bool GuidedReconnaissance => GameFoundation.Quests.StartingExpeditionQuests.Active("first_reconnaissance") ||
-            GameFoundation.Quests.RequiredTutorialProgress.TowerSortie;
+        private int selectionDay = -1;
+        private void LoadTargetsForDay()
+        {
+            int today = DayCycleService.Instance?.Day ?? 1;
+            if (selectionDay == today) return;
+            selectionDay = today;
+            confirmedTargets.Clear();
+            if (GameFoundation.Saves.SaveSlotPrefs.GetInt("field.survey.selectionDay") != today || Reconnaissance.Level == 0) return;
+            foreach (string id in GameFoundation.Saves.SaveSlotPrefs.GetString("field.survey.selection").Split('|'))
+            {
+                if (confirmedTargets.Count >= Reconnaissance.TargetLimit) break;
+                if (System.Enum.TryParse<FieldSite>(id, out var building) && FieldExpedition.SurveyBuildings.Contains(building))
+                    confirmedTargets.Add(new Reconnaissance.Target(null, building));
+                else if (FieldExpedition.ResourceIds.Contains(id) && ResourceCatalog.Find(id) is ResourceType resource)
+                    confirmedTargets.Add(new Reconnaissance.Target(resource, FieldSite.Empty));
+            }
+        }
+        private void ConfirmTargets()
+        {
+            confirmedTargets.Clear();
+            confirmedTargets.AddRange(draftTargets);
+            SaveTargets();
+        }
+        private void SaveTargets()
+        {
+            using var batch = GameFoundation.Saves.SaveSlotPrefs.Batch();
+            GameFoundation.Saves.SaveSlotPrefs.SetInt("field.survey.selectionDay", selectionDay);
+            GameFoundation.Saves.SaveSlotPrefs.SetString("field.survey.selection", string.Join("|", confirmedTargets.Select(t => t.IsBuilding ? t.Building.ToString() : t.Resource.Id)));
+            GameFoundation.Saves.SaveSlotPrefs.Save();
+        }
+        private static bool CraftLesson => GameFoundation.Quests.RequiredTutorialProgress.CraftPractice;
+        private static FieldSite LessonWorkshop => GameFoundation.Quests.RequiredTutorialProgress.HasSpearMaterials
+            ? FieldSite.Armory : FieldSite.Sawmill;
+        private static string LessonLocation => CraftLesson && LessonWorkshop == FieldSite.Armory ? "ruined_city" : "forest";
+        private bool GuidedReconnaissance => Selected?.LocationId == LessonLocation &&
+            (GameFoundation.Quests.StartingExpeditionQuests.Active("first_reconnaissance") || CraftLesson);
+        private static bool LessonTarget(Reconnaissance.Target target) => CraftLesson ?
+            target.Building == LessonWorkshop : target.Resource?.Id == "MagicOre";
+        private int AvailableTargetLimit => GuidedReconnaissance ? 1 : Reconnaissance.TargetLimit;
+        private List<Reconnaissance.Target> AvailableConfirmedTargets =>
+            confirmedTargets.FindAll(t => CanSurvey(t) && (!GuidedReconnaissance || LessonTarget(t))).Take(AvailableTargetLimit).ToList();
+
+        private PortalLocationDefinition surveyLocation;
+        private int surveySeed;
+        private bool surveyTraining;
+        private HashSet<ResourceType> surveyResources;
+        private HashSet<FieldSite> surveyBuildings;
+        private void RefreshSurveyMap()
+        {
+            int seed = FieldExpedition.Seed;
+            bool training = CraftLesson || GameFoundation.Quests.StartingExpeditionQuests.Active("first_reconnaissance");
+            if (Selected == surveyLocation && seed == surveySeed && training == surveyTraining) return;
+            surveyLocation = Selected;
+            surveySeed = seed;
+            surveyTraining = training;
+            var tiles = FieldExpedition.Settings.Generate(seed, Selected.DangerSkulls);
+            surveyBuildings = tiles.Select(tile => tile.Site).Where(FieldExpedition.SurveyBuildings.Contains).ToHashSet();
+            var deposits = tiles.Where(tile => !FieldExpedition.SurveyBuildings.Contains(tile.Site))
+                .Select(tile => tile.Prefab).Where(prefab => prefab != null).Distinct().ToArray();
+            bool anyCart = tiles.Any(tile => tile.Site == FieldSite.Carts);
+            surveyResources = FieldExpedition.ResourceIds.Select(ResourceCatalog.Find).Where(resource => resource != null &&
+                (resource.Id == "Cart" ? anyCart : deposits.Any(prefab => Reconnaissance.Produces(prefab, resource)))).ToHashSet();
+        }
+        private bool CanSurvey(Reconnaissance.Target target) =>
+            target.IsBuilding ? surveyBuildings.Contains(target.Building) : surveyResources.Contains(target.Resource);
+        private void PruneSurveyTargets()
+        {
+            RefreshSurveyMap();
+            draftTargets.RemoveAll(t => !CanSurvey(t));
+            if (confirmedTargets.RemoveAll(t => !CanSurvey(t)) > 0) SaveTargets();
+        }
+        private static bool HasLessonTarget(List<Reconnaissance.Target> list) => list.Exists(LessonTarget);
 
         private bool OpenReconnaissance(bool editTarget = false)
         {
             if (reconOverlay != null) return true;
+            LoadTargetsForDay();
+            PruneSurveyTargets();
             editingScoutTarget = editTarget;
-            scoutBuilding = confirmedBuilding;
-            reconTarget = confirmedResource;
+            draftTargets.Clear();
+            draftTargets.AddRange(AvailableConfirmedTargets);
             GameFoundation.Quests.RequiredTutorialLessons.Queue("recon");
-            var resources = FieldExpedition.ResourceIds.Select(ResourceCatalog.Find).Where(r=>r?.resourceIcon!=null)
+            var resources = FieldExpedition.ResourceIds.Select(ResourceCatalog.Find).Where(r=>r?.resourceIcon!=null && surveyResources.Contains(r))
                 .Select(r=>(resource:r,building:FieldSite.Empty)).ToList();
-            if (Reconnaissance.SurveyBuildings)
-                foreach (var site in FieldExpedition.Workshops)
-                    resources.Add((null, site));
+            foreach (var site in FieldExpedition.SurveyBuildings.Where(surveyBuildings.Contains)) resources.Add((null, site));
             if (resources.Count == 0) return false;
 
             var theme = Resources.Load<ButtonVisualTheme>("UI/ButtonVisualTheme");
             var overlay = ReconRect(transform, "Reconnaissance overlay", Vector2.zero, Vector2.zero);
-            reconOverlay = overlay.gameObject;
+            visibleTargetPicker = reconOverlay = overlay.gameObject;
             overlay.anchorMin = Vector2.zero;
             overlay.anchorMax = Vector2.one;
             overlay.SetAsLastSibling();
@@ -49,30 +119,44 @@ namespace GameFoundation.Base
             const float resourceTop = 130;
             float buildingHeader = resourceTop + (resourceRows - 1) * 74 + 72;
             float buildingTop = buildingHeader + 58;
-            float height = (buildingCount > 0 ? buildingTop : resourceTop + (resourceRows - 1) * 74) + 288;
+            float height = (buildingCount > 0 ? buildingTop : resourceTop + (resourceRows - 1) * 74) + 134;
             var window = FieldControls.Dialog(overlay, Tr("base.recon.name", "Пост разведки"), 816, height,
                 () => CloseReconnaissance(true));
             ReconLabel(window, GameText.Get("Ресурсы"), new Vector2(680, 36), new Vector2(0, height / 2 - 79), 24);
             if (buildingCount > 0)
                 ReconLabel(window, GameText.Get("Здания"), new Vector2(680, 36), new Vector2(0, height / 2 - buildingHeader), 24);
             var okay = ReconButton(window, theme, "OK", new Vector2(210, 60), new Vector2(120, -height / 2 + 52));
-            okay.interactable = GuidedReconnaissance ? reconTarget?.Id == "MagicOre" :
-                reconTarget != null || scoutBuilding != FieldSite.Empty;
-            GameFoundation.Quests.QuestTutorialArrow.Attach(okay, () => reconTarget?.Id == "MagicOre" &&
-                GuidedReconnaissance);
+            bool CanConfirm() => !GuidedReconnaissance || HasLessonTarget(draftTargets);
+            okay.interactable = CanConfirm();
+            GameFoundation.Quests.QuestTutorialArrow.Attach(okay, () => HasLessonTarget(draftTargets) && GuidedReconnaissance, stepId: "survey.confirm");
             okay.onClick.AddListener(() =>
             {
-                if (!editingScoutTarget) { Depart(reconTarget); return; }
-                confirmedBuilding = scoutBuilding;
-                confirmedResource = reconTarget;
+                if (!CanConfirm()) return;
+                ConfirmTargets();
+                if (!editingScoutTarget) { Depart(confirmedTargets); return; }
                 CloseReconnaissance(true);
                 Refresh();
             });
             var cancel = ReconButton(window, theme, Tr("base.recon.cancel", "Отмена"), new Vector2(210, 60),
                 new Vector2(-120, -height / 2 + 52));
             cancel.onClick.AddListener(() => CloseReconnaissance(true));
-            PopupChoiceRowStyle selected = null;
+            var styles = new List<(Reconnaissance.Target target, Button button, PopupChoiceRowStyle style)>();
+            var heading = window.Find("Title").GetComponent<TMPro.TMP_Text>();
+            int limit = AvailableTargetLimit;
             var choices = new List<Button>();
+            void RefreshChoices()
+            {
+                heading.text = Tr("field.scout.targets", "Цели разведки") + "   " + draftTargets.Count + " / " + limit;
+                foreach (var entry in styles)
+                {
+                    bool selected = draftTargets.Contains(entry.target);
+                    entry.style.SetSelected(selected);
+                    entry.button.interactable = (!GuidedReconnaissance || LessonTarget(entry.target)) &&
+                        (selected || limit == 1 || draftTargets.Count < limit);
+                }
+                okay.interactable = CanConfirm();
+                FieldControls.ConfineNavigation(choices);
+            }
             for (int i = 0; i < resources.Count; i++)
             {
                 var (resource, building) = resources[i];
@@ -86,78 +170,35 @@ namespace GameFoundation.Base
                 var surface = cell.gameObject.AddComponent<Image>();
                 var button = cell.gameObject.AddComponent<Button>();
                 button.targetGraphic = surface;
+                var target = new Reconnaissance.Target(resource, building);
                 bool learningOre = GuidedReconnaissance;
-                button.interactable = !learningOre || resource?.Id == "MagicOre";
-                if (resource?.Id == "MagicOre")
-                    GameFoundation.Quests.QuestTutorialArrow.Attach(button, () => reconTarget?.Id != resource.Id &&
-                        GuidedReconnaissance, pointFromLeft: column == 0);
+                button.interactable = !learningOre || LessonTarget(target);
+                if (LessonTarget(target))
+                    GameFoundation.Quests.QuestTutorialArrow.Attach(button, () => !HasLessonTarget(draftTargets) &&
+                        GuidedReconnaissance, pointFromLeft: column == 0, stepId: CraftLesson ? (LessonWorkshop == FieldSite.Armory ? "survey.armory" : "survey.sawmill") : "survey.ore");
                 choices.Add(button);
-                BaseDisabledButtonHint.Set(button, BaseDisabledButtonHint.Reason.Resources, actionDetail: building==FieldSite.Empty ? resource.DisplayName : FieldExpedition.Name(building));
+                BaseDisabledButtonHint.Set(button, BaseDisabledButtonHint.Reason.Resources,
+                    actionDetail: isBuilding ? FieldExpedition.Name(building) : resource.DisplayName, aboveTarget: isBuilding);
                 var style = new PopupChoiceRowStyle(button, surface);
-                bool current = isBuilding ? scoutBuilding == building : reconTarget == resource;
-                style.SetSelected(current);
-                if (current) selected = style;
+                styles.Add((target, button, style));
                 var icon = ReconRect(cell, "Resource icon", Vector2.zero, Vector2.zero).gameObject.AddComponent<Image>();
                 ResourceIconSizing.Apply(icon, building==FieldSite.Empty?resource.resourceIcon:FieldExpedition.Settings.BuildingSprite(building));
 
                 icon.raycastTarget = false;
                 button.onClick.AddListener(() =>
                 {
-                    selected?.SetSelected(false);
-                    selected = style;
-                    style.SetSelected(true);
-                    scoutBuilding=building;
-                    reconTarget = building==FieldSite.Empty?resource:null;
-                    okay.interactable = !GuidedReconnaissance || resource?.Id == "MagicOre";
-                    FieldControls.ConfineNavigation(choices);
+                    if (!draftTargets.Remove(target))
+                    {
+                        if (limit == 1) draftTargets.Clear();
+                        if (draftTargets.Count < limit) draftTargets.Add(target);
+                    }
+                    RefreshChoices();
                 });
             }
-            var contractPanel = ReconRect(window, "Expedition contract", new Vector2(680, 134),
-                new Vector2(0, -height / 2 + 170));
-            contractPanel.gameObject.AddComponent<Image>().color = new Color32(39, 34, 48, 255);
-            var condition = ReconLabel(contractPanel, "", new Vector2(632, 64), new Vector2(0, 26), 23);
-            var contractButton = ReconButton(contractPanel, theme, "", new Vector2(312, 54), new Vector2(148, -33));
-            var contractButtonLabel = contractButton.GetComponentInChildren<Text>();
-            var rewards = new ExpeditionRewardStrip(ReconRect(contractPanel, "Rewards", new Vector2(300, 48),
-                new Vector2(-140, -33)), condition);
-            void RefreshContract()
-            {
-                var offer = ExpeditionContracts.Selected;
-                if (offer != null && !ExpeditionContracts.Compatible(offer, Selected.LocationId))
-                {
-                    condition.text = Tr("expedition.rule.contract_unavailable", "Задание недоступно здесь. Смените его или отправьтесь без задания.");
-                    contractButtonLabel.text = GameText.Get("Сменить задание");
-                    rewards.Show(null);
-                    return;
-                }
-                string location = offer == null ? "" : PortalProgression.Name(DayCycleService.GetPortalLocations()
-                    .FirstOrDefault(item => item.LocationId == offer.location));
-                condition.text = offer == null ? GameText.Get("Можно отправиться без задания") :
-                    (string.IsNullOrEmpty(location) ? "" : location + " · ") + offer.Description;
-                contractButtonLabel.text = GameText.Get(offer == null ? "Выбрать задание" : "Сменить задание");
-                rewards.Show(offer);
-            }
-            RefreshContract();
-            var focusGroup = overlay.gameObject.AddComponent<CanvasGroup>();
-            contractButton.onClick.AddListener(() =>
-            {
-                var district = FindFirstObjectByType<MilitaryBuildingsController>();
-                if (district == null || reconBrowsingContracts) return;
-                reconBrowsingContracts = district.OpenReconContracts(() =>
-                {
-                    reconBrowsingContracts = false;
-                    if (reconOverlay == null) return;
-                    focusGroup.interactable = true;
-                    RefreshContract();
-                    EventSystem.current?.SetSelectedGameObject(contractButton.gameObject);
-                });
-                if (reconBrowsingContracts) focusGroup.interactable = false;
-            });
-            choices.Add(contractButton);
             choices.Add(cancel);
             choices.Add(okay);
             choices.Add(window.Find("Close").GetComponent<Button>());
-            FieldControls.ConfineNavigation(choices);
+            RefreshChoices();
             EventSystem.current?.SetSelectedGameObject(cancel.gameObject);
             return true;
         }
@@ -168,9 +209,7 @@ namespace GameFoundation.Base
             reconOverlay.SetActive(false);
             Destroy(reconOverlay);
             reconOverlay = null;
-            reconTarget = null;
-            scoutBuilding=FieldSite.Empty;
-            reconBrowsingContracts = false;
+            draftTargets.Clear();
             if (restoreFocus) EventSystem.current?.SetSelectedGameObject(editingScoutTarget ? chooseTarget.gameObject : travelButton.gameObject);
             editingScoutTarget = false;
         }
