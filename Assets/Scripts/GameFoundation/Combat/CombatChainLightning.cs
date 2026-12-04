@@ -30,6 +30,9 @@ namespace GameFoundation.Combat
             float retention = Mathf.Clamp01((portal?.RingStat(electric, "chainDamage", CombatHitEffects.LightningDamageFraction * 100) ?? CombatHitEffects.LightningDamageFraction * 100) / 100 +
                 (portal?.RunAdjustment(electric, Stat.ChainRetention) ?? 0) / 100f);
             int limit = portal != null ? portal.ConsumeChainCount(electric) : CombatHitEffects.MaximumLightningJumps;
+            float firstJumpBonus = (portal?.RunAdjustment(electric, Stat.FirstJumpDamage) ?? 0) / 100f;
+            float firstJumpExtra = firstJumpBonus == 0 ? 0 :
+                damage / portal.RunMultiplier(electric, Stat.Damage) * CombatHitEffects.LightningDamageFraction * firstJumpBonus;
             for (int i = 0; i < limit; i++)
             {
                 if (!(i == 0 && guaranteedFirstJump >= 1f) && !CombatHitEffects.Procs(roll != null ? roll() : UnityEngine.Random.value, i == 0 ? firstChance : chance)) break;
@@ -45,7 +48,7 @@ namespace GameFoundation.Combat
                 if (nearest == null) break;
                 damage = CombatHitEffects.NextLightningDamage(damage, retention);
                 CombatStatusVfx.LightningArc(previous, nearest, initial.gameObject.scene, i * .065f);
-                nearest.TakeChainLightningDamage(damage, attacker);
+                nearest.TakeChainLightningDamage(i == 0 ? damage + firstJumpExtra : damage, attacker);
                 CombatStatusVfx.Attach(nearest).ElectricBurst();
                 visited.Add(nearest);
                 previous = nearest;

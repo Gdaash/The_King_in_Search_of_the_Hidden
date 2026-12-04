@@ -27,8 +27,8 @@ namespace GameFoundation.MetaProgression
                         "kill" => GameText.Format("Победить семиногов: {0}", target),
                         "deliver" => GameText.Format("Доставить в портал: {0} ×{1}", resourceName, target),
                         "scout" => GameText.Format("Доставить с отмеченного гекса: {0} ×{1}", resourceName, target),
-                        "wave" => GameText.Format("Завершить волну на тревоге {0} или выше", target),
-                        "army" => GameText.Format("Завершить волну на тревоге {0} без оружия башни", target),
+                        "wave" => GameText.Format("Разбить отряд врагов при тревоге {0} или выше", target),
+                        "army" => GameText.Format("Разбить отряд врагов при тревоге {0} без оружия башни", target),
                         "dust" => GameText.Format("Распылить цветные кристаллы: {0}", target),
                         "cart" => GameText.Format("Вернуть брошенные телеги: {0}", target),
                         _ => ""

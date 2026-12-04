@@ -24,7 +24,16 @@ public sealed class AlarmSpawnedEnemy : MonoBehaviour
     }
 
     private void OnEnable() => Attach();
-    private void OnDisable() => Detach();
+    private void OnDisable()
+    {
+        Detach();
+        // A pooled enemy receives its new owner and encounter in Initialize after Rent.
+        if (TryGetComponent<WorldPooledObject>(out _))
+        {
+            owner = null;
+            prefab = null;
+        }
+    }
 
     private void Attach()
     {
@@ -57,7 +66,7 @@ public sealed class AlarmSpawnedEnemy : MonoBehaviour
         if (owner != null) owner.ChangeEnemyCount(prefab, value ? 1 : -1);
         if (!value && owner != null && waveId != 0)
         {
-            owner.RemoveDirectedWaveEnemy(waveId, prefab);
+            owner.RemoveDirectedWaveEnemy(waveId);
             waveId = 0;
         }
     }

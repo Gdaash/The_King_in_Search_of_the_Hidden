@@ -119,7 +119,7 @@ namespace GameFoundation.MetaProgression
                 energyTower.EnergyDepleted += OnEnergyDepleted;
                 energyTower.EnergyLightCountChanged += OnEnergyLightCountChanged;
                 alarm = AlarmSystem.Instance;
-                if (alarm != null) alarm.WaveChanged += OnWaveChanged;
+                if (alarm != null) alarm.FirstAttackStarted += OnFirstAttackStarted;
             }
         }
         private System.Collections.IEnumerator Start()
@@ -158,11 +158,10 @@ namespace GameFoundation.MetaProgression
                 energyCrystalPending = true;
         }
 
-        private void OnWaveChanged()
+        private void OnFirstAttackStarted()
         {
             if (!ExpeditionLocationRules.CrystalsAllowed) return;
-            if (alarm.WaveNumber == 1 && alarm.CurrentWaveStage == AlarmSystem.WaveStage.Attacking &&
-                !PlaytestSettings.TutorialsAndQuestsDisabled && !DayCycleService.IsFirstPortalRun && !WeaponTutorialComplete && !energyTower.WeaponsAvailable)
+            if (!PlaytestSettings.TutorialsAndQuestsDisabled && !DayCycleService.IsFirstPortalRun && !WeaponTutorialComplete && !energyTower.WeaponsAvailable)
                 weaponLessonPending = true;
         }
 
@@ -816,7 +815,7 @@ namespace GameFoundation.MetaProgression
                 energyTower.EnergyDepleted -= OnEnergyDepleted;
                 energyTower.EnergyLightCountChanged -= OnEnergyLightCountChanged;
             }
-            if (alarm != null) alarm.WaveChanged -= OnWaveChanged;
+            if (alarm != null) alarm.FirstAttackStarted -= OnFirstAttackStarted;
             if (practiceSlots != null) practiceSlots.HighlightPracticeSlot(-1);
             practiceSlots = null;
             StopAllCoroutines();

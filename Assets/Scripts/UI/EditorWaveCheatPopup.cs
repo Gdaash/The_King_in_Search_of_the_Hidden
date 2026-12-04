@@ -62,13 +62,13 @@ public sealed class EditorWaveCheatPopup : MonoBehaviour
         opened = this;
         GameSpeedControls.SetSimulationSpeed(0);
         window.SetActive(true);
-        alarm.WaveChanged += Refresh;
+        alarm.EditorQueueChanged += Refresh;
         Refresh();
     }
     public void Close()
     {
         if (window == null || !window.activeSelf) return;
-        alarm.WaveChanged -= Refresh;
+        alarm.EditorQueueChanged -= Refresh;
         window.SetActive(false);
         ClosedFrame = Time.frameCount;
         if (opened == this)
@@ -83,9 +83,7 @@ public sealed class EditorWaveCheatPopup : MonoBehaviour
     private void Refresh()
     {
         if (status == null) return;
-        status.text = alarm.EditorEditingCountdown
-            ? T("countdown", "Добавление в волну текущего отсчёта")
-            : T("next", "Добавление в следующую волну");
+        status.text = T("next", "Очередь подкреплений");
         foreach (var row in rows) row.amount.text = "+" + alarm.EditorAddedCount(row.prefab);
     }
     private RectTransform Rect(string name, Transform parent, Vector2 size, Vector2 position)
@@ -129,9 +127,9 @@ public sealed class EditorWaveCheatPopup : MonoBehaviour
         var panel = Rect("Wave panel", window.transform, new Vector2(1060, 760), Vector2.zero);
         panel.gameObject.AddComponent<UnityEngine.UI.Image>().color = new Color(.075f, .055f, .095f);
         var outline = panel.gameObject.AddComponent<UnityEngine.UI.Outline>(); outline.effectColor = new Color(.43f, .36f, .5f); outline.effectDistance = new Vector2(2, -2);
-        var title = Label("Title", panel, T("title", "Следующая волна – тестирование [J]"), new Vector2(950, 55), new Vector2(0, 330), 32); title.color = new Color(.96f, .82f, .45f);
+        var title = Label("Title", panel, T("title", "Подкрепления – тестирование [J]"), new Vector2(950, 55), new Vector2(0, 330), 32); title.color = new Color(.96f, .82f, .45f);
         status = Label("Status", panel, "", new Vector2(960, 40), new Vector2(0, 280), 24);
-        Label("Hint", panel, T("hint", "Добавленные враги появятся вместе с обычным составом волны."), new Vector2(960, 50), new Vector2(0, -275), 22);
+        Label("Hint", panel, T("hint", "Добавленные враги будут выходить по одному."), new Vector2(960, 50), new Vector2(0, -275), 22);
         Button(panel, T("clear", "Очистить добавления"), new Vector2(350, 56), new Vector2(-235, -335), () => alarm.EditorClearNextWaveAdditions());
         Button(panel, T("close", "Закрыть"), new Vector2(220, 56), new Vector2(260, -335), Close);
         var scrollRoot = Rect("Enemy scroll", panel, new Vector2(990, 475), new Vector2(0, 5));

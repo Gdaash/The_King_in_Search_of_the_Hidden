@@ -97,7 +97,7 @@ namespace GameFoundation.MetaProgression
                     Add("chainCount", "Максимум перескоков", CombatHitEffects.MaximumLightningJumps + (p?.RunAdjustment(w.weapon, CombatUpgradeCatalog.Stat.ChainLimit) ?? 0));
                     Add("chainDamage", "Урон следующего перескока", Mathf.Clamp(CombatHitEffects.LightningDamageFraction * 100 + (p?.RunAdjustment(w.weapon, CombatUpgradeCatalog.Stat.ChainRetention) ?? 0), 0, 100), "%"); break;
                 default:
-                    Add("echoChance", "Шанс эха", CombatHitEffects.EchoChance * 100, "%");
+                    Add("echoChance", "Шанс эха", p?.EchoChancePercent(w.weapon) ?? CombatHitEffects.EchoChance * 100, "%");
                     Add("echoDamage", "Урон эха от попадания", CombatHitEffects.EchoDamageFraction * 100, "%");
                     Add("echoDelay", "Задержка эха, секунды", CombatHitEffects.EchoDelaySeconds); break;
             }

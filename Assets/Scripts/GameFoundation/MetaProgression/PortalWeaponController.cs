@@ -283,7 +283,7 @@ namespace GameFoundation.MetaProgression
                 }
                 int index=Random.Range(0,candidates.Count);var h=candidates[index];candidates.RemoveAt(index);
                 Vector3 end=h.HitEffectPosition;
-                h.TakeDamage(Damage(w), Def(w).damageType, tower.transform, progression.Profile(w).ChainChance);
+                h.TakeDamage(Damage(w), Def(w).damageType, tower.transform, progression.Profile(w).ChainChance, w);
                 CombatImpactBurst.Spawn(end,DamagePalette.Electric);
                 GameAudioController.PlayAt(GameAudioCue.MagicAttack,end);
                 StartCoroutine(Lightning(h,end));

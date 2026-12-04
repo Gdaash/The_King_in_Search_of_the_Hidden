@@ -101,6 +101,7 @@ public partial class Health : MonoBehaviour
 
     void Awake() 
     {
+        effectMovement = GetComponent<EnemyMovement>();
         if (CompareTag("Enemy1")) bestiaryIdentity = GetComponent<GameFoundation.Bestiary.EnemyIdentity>();
         combatTargets = GetComponentsInChildren<Transform>(true);
         _ai = GetComponent<IEnemyAI>();
@@ -179,7 +180,7 @@ public partial class Health : MonoBehaviour
         if (presentation == DamageType.Electric && portal != null)
             final *= portal.RunMultiplier(GameFoundation.MetaProgression.PortalTowerBalance.Weapon.Lightning,
                 GameFoundation.MetaProgression.CombatUpgradeCatalog.Stat.FirstHit);
-        ApplyResolvedDamage(final, attacker, Color.red);
+        ApplyResolvedDamage(final, attacker, Color.red, portal, sourceWeapon ?? portal?.ActiveWeapon ?? PortalTowerBalance.Weapon.None, directHit: true);
         if (final > 0 && (!_dead || presentation == DamageType.Electric || sourceWeapon == PortalTowerBalance.Weapon.Beam))
             ApplyHitEffect(presentation, presentation == DamageType.Electric ? chainDamage : final, attacker, lightningJumpChance, sourceWeapon, attackWeapon);
     }
@@ -189,14 +190,17 @@ public partial class Health : MonoBehaviour
         if (_dead || !isActiveAndEnabled) return;
         float resolved = CombatDamage.Calculate(damage, Armor);
         if (bestiaryIdentity != null) resolved *= GameFoundation.Bestiary.BestiaryService.DamageMultiplier(bestiaryIdentity);
-        ApplyResolvedDamage(resolved, attacker, DamagePalette.Electric);
+        ApplyResolvedDamage(resolved, attacker, DamagePalette.Electric, PortalTowerProgression.FromAttack(attacker), PortalTowerBalance.Weapon.Lightning);
     }
 
     // Secondary effects use the damage already resolved against armor. They cannot trigger new effects.
-    private void ApplyResolvedDamage(float final, Transform attacker, Color flashColor)
+    private void ApplyResolvedDamage(float final, Transform attacker, Color flashColor, PortalTowerProgression portal,
+        PortalTowerBalance.Weapon weapon, bool directHit = false)
     {
         if (TowerDarkness.Blocks(attacker)) return;
         if (_dead || final <= 0 || !isActiveAndEnabled) return;
+        if (portal != null && CompareTag("Enemy1"))
+            final = DamageWithStatusCards(final, portal, weapon, directHit);
         float shieldAbsorbed = Mathf.Min(ShieldHealth, final);
         ShieldHealth -= shieldAbsorbed;
         float previousHealth = _cur;

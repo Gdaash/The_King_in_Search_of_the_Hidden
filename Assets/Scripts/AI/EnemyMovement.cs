@@ -26,6 +26,7 @@ public class EnemyMovement : MonoBehaviour
     private float _individualVariation; // Персональное отклонение скорости
     private readonly Dictionary<object, float> areaSlows = new();
     private float frostExitSlow, frostExitUntil;
+    public bool IsFrosted => areaSlows.Count > 0 || (frostExitSlow > 0 && Time.time < frostExitUntil);
     public void ApplyFrostExitSlow(float fraction, float seconds)
     {
         frostExitSlow = Mathf.Clamp(fraction, 0, .8f);

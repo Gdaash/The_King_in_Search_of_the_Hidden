@@ -88,7 +88,7 @@ namespace GameFoundation.MetaProgression
                         movement.SetAreaSlow(zone, slow);
                         zone.inside.Add(movement);
                     }
-                    if (hit) enemy.TakeDamage(Damage(weapon), definition.damageType, tower.transform);
+                    if (hit) enemy.TakeDamage(Damage(weapon), definition.damageType, tower.transform, 0, weapon);
                 }
                 foreach (var movement in zone.slowed)
                     if (movement != null && !zone.inside.Contains(movement)) LeaveFrostSeal(movement, zone);

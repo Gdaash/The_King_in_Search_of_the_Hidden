@@ -1,15 +1,20 @@
 using System.Collections.Generic;
 using GameFoundation.Combat;
 using UnityEngine;
+using GameFoundation.MetaProgression;
+using RunStat = GameFoundation.MetaProgression.CombatUpgradeCatalog.Stat;
+using Weapon = GameFoundation.MetaProgression.PortalTowerBalance.Weapon;
 
 public partial class Health
 {
-    private struct EchoHit { public float at, damage; public Transform attacker; public Color color; }
+    private struct EchoHit { public float at, damage; public Transform attacker; public Color color; public Weapon weapon; }
     private readonly List<EchoHit> echoes = new();
     private EnemyMovement effectMovement;
     private float stunnedUntil, stunImmuneUntil;
     private float burnUntil, nextBurnTick, burnTickDamage;
     private Transform burnAttacker;
+    private Weapon burnWeapon;
+    private bool shatterChecked;
     private static readonly List<Health> burnNeighbors = new();
     private int remainingBurnHops;
     private float spreadHit, spreadRadius;
@@ -18,6 +23,25 @@ public partial class Health
     private CombatStatusVfx HitVfx => hitVfx != null ? hitVfx : hitVfx = CombatStatusVfx.Attach(this, targetSprite);
     public bool IsStunned => !_dead && Time.time < stunnedUntil;
     public bool IsBurning => !_dead && burnTickDamage > 0 && Time.time <= burnUntil;
+
+    private float DamageWithStatusCards(float damage, PortalTowerProgression portal, Weapon weapon, bool directHit)
+    {
+        bool frozen = effectMovement != null && effectMovement.IsFrosted;
+        if (frozen && directHit && !shatterChecked)
+        {
+            float chance = portal.RunAdjustment(weapon, RunStat.ShatterChance) / 100f;
+            if (chance > 0)
+            {
+                shatterChecked = true;
+                if (CombatHitEffects.Procs(Random.value, Mathf.Clamp01(chance))) return _cur + ShieldHealth;
+            }
+        }
+        float bonus = frozen ? portal.RunAdjustment(weapon, RunStat.FrozenDamage) : 0;
+        if (IsBurning) bonus += portal.RunAdjustment(weapon, RunStat.BurningDamage);
+        if (bonus == 0) return damage;
+        // Conditional cards share the underlying damage with ordinary damage cards.
+        return damage + damage / portal.RunMultiplier(weapon, RunStat.Damage) * (bonus / 100f);
+    }
 
     private void ApplyHitEffect(DamageType presentation, float resolvedDamage, Transform attacker, float lightningJumpChance, GameFoundation.MetaProgression.PortalTowerBalance.Weapon? sourceWeapon, CombatWeapon attackWeapon)
     {
@@ -44,7 +68,7 @@ public partial class Health
             case DamageType.Fire:
                 if (!CombatHitEffects.Procs(Random.value, Stat("burnChance", CombatHitEffects.IgniteChance * 100) / 100)) break;
                 if (CombatHitEffects.BurnDamageFraction <= 0) break;
-                if (!_dead) Ignite(resolvedDamage, attacker);
+                if (!_dead) Ignite(resolvedDamage, attacker, weapon);
                 if (sourceWeapon == GameFoundation.MetaProgression.PortalTowerBalance.Weapon.Beam && portal != null)
                 {
                     ArmSpread(resolvedDamage, attacker, portal.Balance.beamBurnSpreadRange, portal.Balance.beamBurnSpreadHops);
@@ -57,25 +81,25 @@ public partial class Health
                 CombatChainLightning.Resolve(this, resolvedDamage, attacker, chance: lightningJumpChance, sourceWeapon: sourceWeapon);
                 break;
             case DamageType.Magic:
-                float chance = Stat("echoChance", CombatHitEffects.EchoChance * 100) / 100;
+                float chance = portal != null ? portal.EchoChancePercent(weapon) / 100f : CombatHitEffects.EchoChance;
                 float fraction = Stat("echoDamage", CombatHitEffects.EchoDamageFraction * 100) / 100;
 
                 if (CombatHitEffects.Procs(Random.value, chance))
                 {
                     HitVfx.ShowEcho();
                     echoes.Add(new EchoHit { at = Time.time + CombatHitEffects.EchoDelaySeconds,
-                        damage = resolvedDamage * fraction, attacker = attacker,
+                        damage = resolvedDamage * fraction, attacker = attacker, weapon = weapon,
                         color = DamagePalette.Magic });
                 }
                 break;
         }
     }
 
-    private void Ignite(float hit, Transform attacker)
+    private void Ignite(float hit, Transform attacker, Weapon weapon)
     {
         float damage = hit * CombatHitEffects.BurnDamageFraction;
         bool fresh = !IsBurning;
-        if (fresh || damage >= burnTickDamage) { burnTickDamage = damage; burnAttacker = attacker; }
+        if (fresh || damage >= burnTickDamage) { burnTickDamage = damage; burnAttacker = attacker; burnWeapon = weapon; }
         if (fresh) { nextBurnTick = Time.time + CombatHitEffects.BurnTickSeconds; remainingBurnHops = 0; }
         burnUntil = Time.time + CombatHitEffects.BurnSeconds;
         HitVfx.ShowBurn(burnUntil);
@@ -104,7 +128,7 @@ public partial class Health
         }
         if (!nearest) return;
         float transmitted = CombatDamage.Calculate(spreadHit, nearest.Armor);
-        nearest.Ignite(transmitted, spreadAttacker);
+        nearest.Ignite(transmitted, spreadAttacker, Weapon.Beam);
         nearest.ArmSpread(transmitted, spreadAttacker, spreadRadius, remainingBurnHops - 1);
         remainingBurnHops = 0;
     }
@@ -118,7 +142,7 @@ public partial class Health
         {
             nextBurnTick += CombatHitEffects.BurnTickSeconds;
             if (remainingBurnHops > 0 && !TowerDarkness.Blocks(spreadAttacker)) SpreadBeamBurn();
-            ApplyResolvedDamage(burnTickDamage, burnAttacker, DamagePalette.Fire);
+            ApplyResolvedDamage(burnTickDamage, burnAttacker, DamagePalette.Fire, PortalTowerProgression.FromAttack(burnAttacker), burnWeapon);
             if (_dead) return;
             HitVfx.BurnTick();
         }
@@ -128,7 +152,7 @@ public partial class Health
             if (Time.time < echoes[i].at) continue;
             var hit = echoes[i];
             echoes.RemoveAt(i);
-            ApplyResolvedDamage(hit.damage, hit.attacker, hit.color);
+            ApplyResolvedDamage(hit.damage, hit.attacker, hit.color, PortalTowerProgression.FromAttack(hit.attacker), hit.weapon);
             if (_dead) return;
             HitVfx.EchoBurst();
         }
@@ -140,6 +164,7 @@ public partial class Health
         burnAttacker = null;
         remainingBurnHops = 0;
         spreadAttacker = null;
+        shatterChecked = false;
         echoes.Clear();
         if (hitVfx != null) hitVfx.Clear();
 

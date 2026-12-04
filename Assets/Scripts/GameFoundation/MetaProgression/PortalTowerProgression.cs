@@ -208,17 +208,19 @@ namespace GameFoundation.MetaProgression
         }
 
         private readonly List<int> crystalOffers = new();
-        private readonly Dictionary<int, UpgradeCrystal> chosenCrystalUpgrades = new();
+        // Snapshot each selected card once, so hits never rebuild the offer catalog.
+        private readonly Dictionary<int, (CombatUpgradeCatalog.Upgrade card, UpgradeCrystal quality)> chosenCrystalUpgrades = new();
         public IReadOnlyList<int> CrystalOffers => crystalOffers;
 
         private void RollCrystalOffers()
         {
             crystalOffers.Clear();
             var compatible = new List<int>();
-            for (int i = 0; i < CombatUpgradeCatalog.All.Count; i++)
+            var catalog = CombatUpgradeCatalog.All;
+            for (int i = 0; i < catalog.Count; i++)
             {
                 if (chosenCrystalUpgrades.ContainsKey(i)) continue;
-                if (UpgradeMatchesLoadout(CombatUpgradeCatalog.All[i])) compatible.Add(i);
+                if (UpgradeMatchesLoadout(catalog[i])) compatible.Add(i);
             }
 
             if (compatible.Count == 0) return;
@@ -226,29 +228,33 @@ namespace GameFoundation.MetaProgression
             {
                 // Prefer useful cards, but a third card must break a pair of the same type.
                 var typeToAvoid = crystalOffers.Count == 2 &&
-                    CombatUpgradeCatalog.All[crystalOffers[0]].OfferType == CombatUpgradeCatalog.All[crystalOffers[1]].OfferType
-                    ? (RunStat?)CombatUpgradeCatalog.All[crystalOffers[0]].OfferType : null;
-                int offer = RandomCrystalOffer(compatible, typeToAvoid);
-                if (offer < 0) offer = RandomCrystalOffer(compatible, null);
+                    catalog[crystalOffers[0]].OfferType == catalog[crystalOffers[1]].OfferType
+                    ? (RunStat?)catalog[crystalOffers[0]].OfferType : null;
+                int offer = RandomCrystalOffer(compatible, typeToAvoid, catalog);
+                if (offer < 0) offer = RandomCrystalOffer(compatible, null, catalog);
                 if (offer < 0) break;
                 crystalOffers.Add(offer);
                 compatible.Remove(offer);
             }
         }
 
-        private static int RandomCrystalOffer(List<int> pool, RunStat? typeToAvoid)
+        private static int RandomCrystalOffer(List<int> pool, RunStat? typeToAvoid, IReadOnlyList<CombatUpgradeCatalog.Upgrade> catalog)
         {
             if (typeToAvoid.HasValue)
-                pool = pool.FindAll(i => CombatUpgradeCatalog.All[i].OfferType != typeToAvoid.Value);
+                pool = pool.FindAll(i => catalog[i].OfferType != typeToAvoid.Value);
             return pool.Count == 0 ? -1 : pool[UnityEngine.Random.Range(0, pool.Count)];
         }
 
         internal bool UpgradeMatchesLoadout(CombatUpgradeCatalog.Upgrade upgrade)
         {
+            bool applies = false, hasSource = false;
             for (int slot = 1; slot < PortalWeaponLoadout.SlotCount; slot++)
             {
                 var weapon = balance.FindWeapon(WeaponInBattleSlot(slot));
-                if (weapon != null && upgrade.Applies(weapon)) return true;
+                if (weapon == null || weapon.weapon == PortalTowerBalance.Weapon.None) continue;
+                applies |= upgrade.Applies(weapon);
+                hasSource |= upgrade.HasStatusSource(weapon);
+                if (applies && hasSource) return true;
             }
             return false;
         }
@@ -256,8 +262,9 @@ namespace GameFoundation.MetaProgression
         public bool ChooseCrystalUpgrade(int index)
         {
             if (expeditionEnded || !UpgradeCrystalChoice.HasValue || index < 0 || index >= crystalOffers.Count) return false;
-            if (!UpgradeMatchesLoadout(CombatUpgradeCatalog.All[crystalOffers[index]])) return false;
-            chosenCrystalUpgrades.Add(crystalOffers[index], UpgradeCrystalChoice.Value);
+            var upgrade = CombatUpgradeCatalog.All[crystalOffers[index]];
+            if (!UpgradeMatchesLoadout(upgrade)) return false;
+            chosenCrystalUpgrades.Add(crystalOffers[index], (upgrade, UpgradeCrystalChoice.Value));
             CloseUpgradeCrystal();
             GameAudioController.PlayUI(GameAudioCue.ContentUnlock);
             return true;
@@ -268,14 +275,12 @@ namespace GameFoundation.MetaProgression
             if (chosenCrystalUpgrades.Count == 0) return 0;
             var definition = balance.FindWeapon(weapon);
             if (definition == null) return 0;
-            var catalog = CombatUpgradeCatalog.All;
             float result = 0;
-            foreach (var entry in chosenCrystalUpgrades)
+            foreach (var (upgrade, quality) in chosenCrystalUpgrades.Values)
             {
-                var upgrade = catalog[entry.Key];
                 if (!upgrade.Applies(definition)) continue;
                 if (upgrade.bonus == stat) result += upgrade.benefit;
-                if (upgrade.drawback == stat) result += upgrade.Penalty(entry.Value);
+                if (upgrade.drawback == stat) result += upgrade.Penalty(quality);
             }
             return result;
         }
@@ -285,6 +290,10 @@ namespace GameFoundation.MetaProgression
             float multiplier = 1f + RunAdjustment(weapon, stat) / 100f;
             return Mathf.Max(stat is RunStat.Energy or RunStat.Drain ? 1 : .1f, multiplier);
         }
+
+        internal float EchoChancePercent(PortalTowerBalance.Weapon weapon) => Mathf.Clamp(
+            RingStat(weapon, "echoChance", GameFoundation.Combat.CombatHitEffects.EchoChance * 100)
+            + RunAdjustment(weapon, RunStat.EchoChance), 0, 100);
 
         internal static PortalTowerProgression FromAttack(Transform attacker) =>
             attacker != null && attacker.TryGetComponent<ArcherTower>(out var tower) ? tower.PortalProgression : null;

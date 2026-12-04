@@ -291,9 +291,11 @@ namespace GameFoundation.MetaProgression
                     CombatUpgradeCatalog.Stat.Duration => "area_duration",
                     CombatUpgradeCatalog.Stat.Range => "all_range",
                     CombatUpgradeCatalog.Stat.Speed => "projectile_speed",
-                    CombatUpgradeCatalog.Stat.Control => "weapon_FrostSeal",
+                    CombatUpgradeCatalog.Stat.Control or CombatUpgradeCatalog.Stat.FrozenDamage or CombatUpgradeCatalog.Stat.ShatterChance => "weapon_FrostSeal",
+                    CombatUpgradeCatalog.Stat.BurningDamage => "weapon_FireShot",
+                    CombatUpgradeCatalog.Stat.EchoChance => "weapon_Bolts",
                     CombatUpgradeCatalog.Stat.Chain or CombatUpgradeCatalog.Stat.ChainChance or
-                        CombatUpgradeCatalog.Stat.ChainLimit or CombatUpgradeCatalog.Stat.ChainRetention => "weapon_Lightning",
+                        CombatUpgradeCatalog.Stat.ChainLimit or CombatUpgradeCatalog.Stat.ChainRetention or CombatUpgradeCatalog.Stat.FirstJumpDamage => "weapon_Lightning",
                     _ => "all_damage"
                 };
                 var icon = upgrade.bonus switch
@@ -410,6 +412,12 @@ namespace GameFoundation.MetaProgression
                     ? Localized("world.upgrade_stat.percentage_points", " п. п.") : "%";
                 return $"{StatName(stat)} {value.ToString("+0.##;−0.##;0", culture)}{unit}";
             }
+            string effects = "<color=#A4E585>" + Line(upgrade.bonus, upgrade.benefit) + "</color>\n" +
+                "<color=#F7A3A6>" + Line(upgrade.drawback, upgrade.Penalty(quality)) + "</color>\n\n";
+            if (upgrade.bonus == CombatUpgradeCatalog.Stat.ShatterChance)
+                return effects + Localized("world.upgrade_stat.shatter_once", "Первый удар башни по замороженному врагу может сразу убить его.");
+            if (upgrade.bonus is CombatUpgradeCatalog.Stat.FrozenDamage or CombatUpgradeCatalog.Stat.BurningDamage)
+                return effects + Localized("world.upgrade_stat.tower_attacks", "Атакующее оружие башни");
             var names = new List<string>();
             for (int slot = 1; slot < PortalWeaponLoadout.SlotCount; slot++)
             {
@@ -418,9 +426,7 @@ namespace GameFoundation.MetaProgression
                 string name = PortalArsenalPopup.WeaponTitle(definition);
                 if (!names.Contains(name)) names.Add(name);
             }
-            return "<color=#A4E585>" + Line(upgrade.bonus, upgrade.benefit) + "</color>\n" +
-                "<color=#F7A3A6>" + Line(upgrade.drawback, upgrade.Penalty(quality)) + "</color>\n\n" +
-                (names.Count > 0 ? string.Join(", ", names) :
+            return effects + (names.Count > 0 ? string.Join(", ", names) :
                     Localized("world.upgrade_crystal.incompatible", "Нет подходящего оружия в наборе"));
         }
 

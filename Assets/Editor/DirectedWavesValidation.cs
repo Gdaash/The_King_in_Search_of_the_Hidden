@@ -18,7 +18,6 @@ public static class DirectedWavesValidation
     private static EnemyRosterView roster;
     private static int step;
     private static double stamp, started;
-    private static float frozen, restStart;
     private static ResourceRequester forestJob, mineJob;
     private static TimerController productionTimer;
     private static ResourceType humanType;
@@ -102,72 +101,34 @@ public static class DirectedWavesValidation
         try
         {
             if (EditorApplication.timeSinceStartup - started > 35) throw new Exception("Validation timed out at step " + step);
-            var type = alarm.CurrentWaveEnemyTypes.FirstOrDefault();
-            if (step == 0 && alarm.CurrentWaveStage == AlarmSystem.WaveStage.Countdown)
+            var type = alarm.SpawnedEnemyTypes.FirstOrDefault();
+            if (step == 0 && type != null)
             {
-                Check(type != null && alarm.GetWaveEnemyCount(type) == 3, "Planned composition visible before spawning");
-                Check(roster.GetComponent<CanvasGroup>().alpha == 1, "Roster appears during countdown");
-                frozen = alarm.WaveSecondsRemaining; Time.timeScale = 0; stamp = EditorApplication.timeSinceStartup; step++;
+                Check(alarm.GetAliveEnemyCount(type) == 1, "Only the first enemy has arrived");
+                Check(roster.GetComponent<CanvasGroup>().alpha == 1, "Roster shows a live enemy");
+                Check(roster.transform.Find("Subtitle") == null && roster.transform.Find("Provoke Wave") == null, "Wave controls removed");
+                Time.timeScale = 0; stamp = EditorApplication.timeSinceStartup; step++;
             }
             else if (step == 1 && EditorApplication.timeSinceStartup - stamp > .25)
             {
-                Check(Mathf.Abs(alarm.WaveSecondsRemaining - frozen) < .01f, "Pause freezes preparation");
-                var timer = roster.GetComponentsInChildren<UnityEngine.UI.Text>(true).First(t => t.name == "Subtitle");
-                var title = roster.GetComponentsInChildren<UnityEngine.UI.Text>(true).First(t => t.name == "Title");
-                Check(timer.fontSize == 27 && timer.fontSize > title.fontSize, "Countdown font reduced by 25 percent to 27");
-                Check(timer.color.r > .98f && timer.color.g > .98f, "Countdown starts white");
-                Set(alarm, "<WaveSecondsRemaining>k__BackingField", 6f); roster.SendMessage("Update");
-                Check(!timer.text.Contains("<size="), "Countdown digits do not pulse before final five seconds");
-                Set(alarm, "<WaveSecondsRemaining>k__BackingField", 4.75f); roster.SendMessage("Update");
-                Check(timer.text.Contains("<size=") && timer.text.EndsWith("</size>"), "Only countdown digits pulse during final five seconds");
-                string pausedPulse = timer.text; roster.SendMessage("Update");
-                Check(timer.text == pausedPulse, "Countdown pulse freezes with game time");
-                Set(alarm, "<WaveSecondsRemaining>k__BackingField", frozen); roster.SendMessage("Update");
-                CaptureCountdown();
+                Check(alarm.GetAliveEnemyCount(type) == 1, "Pause stops arrivals");
                 foreach (var hex in HexBlocker.ActiveInstances.ToArray()) if (hex.transform.position.magnitude < 4) hex.gameObject.SetActive(false);
-                Time.timeScale = 1; stamp = EditorApplication.timeSinceStartup; step++;
+                Time.timeScale = 4; step++;
             }
-            else if (step == 2 && EditorApplication.timeSinceStartup - stamp > .35)
+            else if (step == 2 && alarm.GetAliveEnemyCount(type) == 2)
             {
-                var timer = roster.GetComponentsInChildren<UnityEngine.UI.Text>(true).First(t => t.name == "Subtitle");
-                Check(timer.color.g < .99f && timer.color.r > timer.color.g, "Countdown gradually turns muted red");
-                CaptureCountdown("warning");
-                Check(Object.FindObjectsByType<WaveSpawnTelegraph>(FindObjectsSortMode.None).All(v => v.transform.position.magnitude > 5), "Spawn marker moves outward after opening frontier");
-                Time.timeScale = 6; step++;
-            }
-            else if (step == 3 && alarm.CurrentWaveStage == AlarmSystem.WaveStage.Attacking)
-            {
-                var timer = roster.GetComponentsInChildren<UnityEngine.UI.Text>(true).First(t => t.name == "Subtitle");
-                if (timer.text != "Атака") return;
-                Check(Mathf.Abs(timer.color.r - .82f) < .01f && Mathf.Abs(timer.color.g - .43f) < .01f, "Attack label uses panel-compatible muted red");
-                CaptureCountdown("attacking");
-                var enemies = Object.FindObjectsByType<AlarmSpawnedEnemy>(FindObjectsSortMode.None);
-                if (enemies.Length < 3) return;
-                Check(enemies.Length == 3, "Whole cluster spawned");
-                enemies[0].GetComponent<Health>().TakeDamage(100000, DamageType.Physical);
-                Check(alarm.GetWaveEnemyCount(type) == 2, "Kill decreases wave roster immediately");
-                foreach (var enemy in enemies.Skip(1)) enemy.GetComponent<Health>().TakeDamage(100000, DamageType.Physical);
+                Check(Object.FindObjectsByType<WaveSpawnTelegraph>(FindObjectsSortMode.None).All(v => v.transform.position.magnitude > 5), "Spawn marker follows the frontier");
+                var enemy = Object.FindFirstObjectByType<AlarmSpawnedEnemy>();
+                enemy.GetComponent<Health>().TakeDamage(100000, DamageType.Physical);
+                Check(alarm.GetAliveEnemyCount(type) == 1, "Roster removes a dead enemy immediately");
                 step++;
             }
-            else if (step == 4 && alarm.CurrentWaveStage == AlarmSystem.WaveStage.Rest)
+            else if (step == 3 && alarm.GetAliveEnemyCount(type) >= 3)
             {
-                Check(roster.GetComponent<CanvasGroup>().alpha == 0, "Completed wave hides panel");
-                restStart = Time.time; step++;
-            }
-            else if (step == 5 && alarm.CurrentWaveStage == AlarmSystem.WaveStage.Countdown)
-            {
-                Check(Time.time - restStart >= 4.8f, "Five game seconds of silence before next countdown");
-                Check(alarm.GetWaveEnemyCount(type) == 4, "Next authored composition selected");
-                Check(alarm.WaveNumber == 2, "One sequential wave scheduler");
-                TestProvokeWave();
+                Check(type != null, "Next composition arrives with survivors still on the field");
                 TestCivilians();
-                step++;
-            }
-            else if (step == 6 && alarm.CurrentWaveStage == AlarmSystem.WaveStage.Attacking)
-            {
-                Check(alarm.GetAliveEnemyCount(type) == 4, "Provoke starts the announced enemy wave without waiting");
                 alarm.enabled = false;
-                CreateWorkforce(); stamp = EditorApplication.timeSinceStartup; step++;
+                CreateWorkforce(); stamp = EditorApplication.timeSinceStartup; step = 7;
             }
             else if (step == 7 && EditorApplication.timeSinceStartup - stamp > .7)
             {
@@ -202,26 +163,25 @@ public static class DirectedWavesValidation
         var type=typeof(AlarmSystem);
         var create=type.GetMethod("CreateDirectedGroups",BindingFlags.Instance|BindingFlags.NonPublic);
         var groups=(System.Collections.IList)type.GetField("directedGroups",BindingFlags.Instance|BindingFlags.NonPublic).GetValue(alarm);
-        var previous=(List<Vector3>)type.GetField("previousSpawnPoints",BindingFlags.Instance|BindingFlags.NonPublic).GetValue(alarm);
         Vector3 Position()=> (Vector3)groups[0].GetType().GetField("position").GetValue(groups[0]);
         var random=UnityEngine.Random.state;
         Check(Mathf.Approximately((float)type.GetField("waveRelocationChance",BindingFlags.Instance|BindingFlags.NonPublic).GetValue(alarm),.4f),"Wave relocation defaults to forty percent");
         try
         {
             Set(alarm,"waveRelocationChance",0f);create.Invoke(alarm,new object[]{1});var first=Position();
-            previous.Clear();previous.Add(first);create.Invoke(alarm,new object[]{1});
+            create.Invoke(alarm,new object[]{1});
             Check((Position()-first).sqrMagnitude<.01f,"No relocation roll retains the spawn while its hex stays closed");
             Set(alarm,"waveRelocationChance",1f);
             for(int i=0;i<3;i++)
             {
-                first=Position();previous.Clear();previous.Add(first);create.Invoke(alarm,new object[]{1});
+                first=Position();create.Invoke(alarm,new object[]{1});
                 Check((Position()-first).sqrMagnitude>.01f,"Successful relocation chooses another point without opening the old hex");
             }
         }
         finally
         {
             UnityEngine.Random.state=random;Set(alarm,"waveRelocationChance",.4f);
-            type.GetMethod("ClearDirectedGroups",BindingFlags.Instance|BindingFlags.NonPublic).Invoke(alarm,null);
+            type.GetMethod("ClearDirectedGroups",BindingFlags.Instance|BindingFlags.NonPublic).Invoke(alarm,new object[]{false});
         }
     }
     private static void SetMemoryPurchase(string key, int value)
@@ -269,37 +229,6 @@ public static class DirectedWavesValidation
         }
         Check(true, "All 36 permanent/combat combinations respect six-light cap and suppress extra-light cards at cap");
     }
-    private static void TestProvokeWave()
-    {
-        Check(AlarmSystem.ProvokeRewardForSeconds(30) == 3 && AlarmSystem.ProvokeRewardForSeconds(29.99f) == 2 &&
-            AlarmSystem.ProvokeRewardForSeconds(20) == 2 && AlarmSystem.ProvokeRewardForSeconds(10) == 1 &&
-            AlarmSystem.ProvokeRewardForSeconds(9.99f) == 0, "Provoke reward counts only full ten-second blocks");
-        var progression = new GameObject("QA crystal progression").AddComponent<GameFoundation.MetaProgression.PortalTowerProgression>();
-        progression.enabled = false;
-        var balance = ScriptableObject.CreateInstance<GameFoundation.MetaProgression.PortalTowerBalance>(); balance.firstLevelExperience = 100;
-        Set(progression, "balance", balance); Set(progression, "<CrystalTechnologyAvailable>k__BackingField", true);
-        Set(progression, "<CrystalDebt>k__BackingField", 1);
-        Set(alarm, "<WavePreparationDuration>k__BackingField", 30f);
-        Set(alarm, "<WaveSecondsRemaining>k__BackingField", 9.99f);
-        var button = roster.GetComponentInChildren<WaveProvokeButton>(true);
-        Check(button != null, "Provoke button is wired in the enemy roster prefab");
-        button.Bind(alarm);
-        Check(!button.gameObject.activeSelf && !button.Button.interactable && button.RewardLabel.text == "+0" && !alarm.TryProvokeWave(), "Provoke disabled below ten seconds with zero reward");
-        Set(alarm, "<WaveSecondsRemaining>k__BackingField", 25f); button.Bind(alarm);
-        Check(button.gameObject.activeSelf && button.Button.interactable && button.RewardLabel.text == "+2", "Provoke displays the current crystal reward");
-        var icon = button.GetComponentsInChildren<UnityEngine.UI.Image>(true).First(i => i.name == "Crystal");
-        Check(icon.sprite != null && Vector2.Distance(icon.rectTransform.sizeDelta, icon.sprite.rect.size * 2) < .01f, "Crystal reward icon uses native 2x Canvas size");
-        var tooltip = button.GetComponent<ResourceTooltipTrigger>();
-        tooltip.OnPointerEnter(new UnityEngine.EventSystems.PointerEventData(UnityEngine.EventSystems.EventSystem.current));
-        Check(TooltipManager.Instance.GetComponentInChildren<UnityEngine.UI.Text>(true).text.Contains("Мгновенно"), "Provoke hover explains instant attack and crystal reward");
-        tooltip.OnPointerExit(null);
-        roster.SendMessage("Update");
-        CaptureCountdown("provoke");
-        button.Button.onClick.Invoke();
-        Check(!button.gameObject.activeSelf, "Provoke button hides immediately after pressing");
-        Check(alarm.WaveSecondsRemaining == 0 && progression.CrystalDebt == 0 && progression.Experience == 1, "Provoke claims countdown and grants experience through crystal debt repayment");
-        Check(!alarm.TryProvokeWave() && progression.Experience == 1, "Repeated provoke cannot duplicate reward");
-    }
     private static void CreateWorkforce()
     {
         humanType = ScriptableObject.CreateInstance<ResourceType>(); humanType.isHumanResource = true;
@@ -335,29 +264,6 @@ public static class DirectedWavesValidation
         var human = humanGo.GetComponent<HumanUnit>(); human.GetComponent<Health>().TakeDamage(1, DamageType.Physical);
         Check(human.IsReturningToWarehouse() && !human.CanBeReassigned, "Resident hit forces return without reassignment");
         Check(CombatTargetRegistry.ClosestHostileTarget(human.transform.position, 10) != null, "Hostiles detect civilians");
-    }
-    private static void CaptureCountdown(string name = "countdown")
-    {
-        var canvas = roster.GetComponentInParent<Canvas>();
-        var camera = new GameObject("Wave QA capture camera").AddComponent<Camera>();
-        camera.orthographic = true; camera.orthographicSize = 6.5f; camera.transform.position = new Vector3(0, 0, -10);
-        camera.clearFlags = CameraClearFlags.SolidColor; camera.backgroundColor = new Color(.045f, .035f, .07f);
-        var rt = new RenderTexture(1920, 1080, 24);
-        var image = new Texture2D(1920, 1080, TextureFormat.RGB24, false);
-        var previous = RenderTexture.active;
-        try
-        {
-            camera.targetTexture = rt; canvas.renderMode = RenderMode.ScreenSpaceCamera; canvas.worldCamera = camera; canvas.planeDistance = 1;
-            Canvas.ForceUpdateCanvases(); camera.Render(); RenderTexture.active = rt;
-            image.ReadPixels(new Rect(0, 0, 1920, 1080), 0, 0); image.Apply();
-            System.IO.Directory.CreateDirectory("Temp/DirectedWavesQA");
-            System.IO.File.WriteAllBytes("Temp/DirectedWavesQA/" + name + ".png", image.EncodeToPNG());
-        }
-        finally
-        {
-            RenderTexture.active = previous; canvas.renderMode = RenderMode.ScreenSpaceOverlay; canvas.worldCamera = null;
-            camera.targetTexture = null; Object.DestroyImmediate(rt); Object.DestroyImmediate(image); Object.DestroyImmediate(camera.gameObject);
-        }
     }
     private static void Fail(Exception exception)
     {

@@ -20,7 +20,7 @@ public class AlarmThreshold
 {
     [Tooltip("0 uses the location default. Enemies still appear on a closed hex.")]
     [Min(0)] public float minimumWaveSpawnDistance;
-    [Min(.1f)] public float waveCountdown = 35f;
+    [InspectorName("Время на состав (с)"), Min(.1f)] public float waveCountdown = 35f;
     public List<AlarmWaveComposition> waves = new();
     [Min(0f)] public float alarmValue = 25f;
     [Min(0.1f)] public float minSpawnInterval = 5f;
@@ -547,7 +547,6 @@ public partial class AlarmSystem : MonoBehaviour
 
     private void CheckFirstWaveWeapon()
     {
-        if (WaveNumber != 1 || firstWaveWeaponChecked) return;
         firstWaveWeaponChecked = true;
         var tower = GameFoundation.MetaProgression.PortalTowerProgression.Instance;
         if (tower == null || !tower.WeaponsAvailable ||

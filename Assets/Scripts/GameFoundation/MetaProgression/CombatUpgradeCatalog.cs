@@ -12,7 +12,8 @@ namespace GameFoundation.MetaProgression
         {
             Damage, Interval, Area, Range, Duration, Speed, Energy, Projectiles,
             Control, Chain, FirstHit, Support, Armor, Drain, Tick,
-            ChainChance, ChainRetention, ChainLimit, ProjectileMultiplier
+            ChainChance, ChainRetention, ChainLimit, ProjectileMultiplier,
+            FrozenDamage, BurningDamage, ShatterChance, EchoChance, FirstJumpDamage
         }
 
         public readonly struct Upgrade
@@ -28,7 +29,13 @@ namespace GameFoundation.MetaProgression
             public Upgrade(Stat bonus, float benefit, Stat drawback, Vector3 penalties)
             { this.bonus = bonus; this.benefit = benefit; this.drawback = drawback; this.penalties = penalties; }
             public bool Applies(Definition weapon) => Supports(weapon, bonus) && Supports(weapon, drawback);
-            public Stat OfferType => bonus is Stat.ChainChance or Stat.ChainRetention or Stat.ChainLimit ? Stat.Chain : bonus;
+            public Stat OfferType => bonus is Stat.ChainChance or Stat.ChainRetention or Stat.ChainLimit or Stat.FirstJumpDamage ? Stat.Chain : bonus;
+            public bool HasStatusSource(Definition w) => bonus switch
+            {
+                Stat.FrozenDamage or Stat.ShatterChance => w.weapon == Weapon.FrostSeal,
+                Stat.BurningDamage => w.damageType == DamageType.Fire && !w.IsSupport,
+                _ => true
+            };
         }
 
         public static IReadOnlyList<Upgrade> All
@@ -78,15 +85,21 @@ namespace GameFoundation.MetaProgression
             new(Stat.ChainRetention, 18, Stat.FirstHit, -9, -6.5f, -3.5f),
             new(Stat.ChainLimit, 1.2f, Stat.Interval, 9, 5, 3.5f),
             new(Stat.ChainChance, 12, Stat.ChainRetention, -5, -3.5f, -2),
-            new(Stat.ChainLimit, 0.6f, Stat.ChainChance, -3, -2, -1)
+            new(Stat.ChainLimit, 0.6f, Stat.ChainChance, -3, -2, -1),
+            new(Stat.FrozenDamage, 30, Stat.Range, -12, -9, -5),
+            new(Stat.BurningDamage, 30, Stat.Range, -12, -9, -5),
+            new(Stat.ShatterChance, 2, Stat.Range, -7, -5, -3),
+            new(Stat.EchoChance, 12, Stat.Range, -7, -5, -3),
+            new(Stat.FirstJumpDamage, 36, Stat.Range, -7, -5, -3)
         };
 
         internal static bool IsFlat(Stat stat) => stat is Stat.Projectiles or Stat.Chain or Stat.Armor or Stat.ChainLimit;
-        internal static bool IsPercentagePoint(Stat stat) => stat is Stat.ChainChance or Stat.ChainRetention;
+        internal static bool IsPercentagePoint(Stat stat) => stat is Stat.ChainChance or Stat.ChainRetention or Stat.EchoChance;
 
         private static bool Supports(Definition w, Stat stat) => stat switch
         {
-            Stat.Damage => !w.IsSupport,
+            Stat.Damage or Stat.FrozenDamage or Stat.BurningDamage or Stat.ShatterChance => !w.IsSupport,
+            Stat.EchoChance => !w.IsSupport && w.damageType == DamageType.Magic,
             Stat.Interval => !w.continuous,
             Stat.Area => w.weapon != Weapon.FrostSeal && (w.deliveryMethod == PortalTowerBalance.DeliveryMethod.Area ||
                 w.combat != null && w.combat.targetMode == CombatWeapon.TargetMode.Area),
@@ -97,7 +110,7 @@ namespace GameFoundation.MetaProgression
             Stat.Speed => w.deliveryMethod == PortalTowerBalance.DeliveryMethod.Projectile && !w.IsSupport,
             Stat.Energy => w.energyPerSecond <= 0,
             Stat.Control => !w.IsSupport && w.damageType is DamageType.Ice or DamageType.Physical,
-            Stat.Chain or Stat.FirstHit or Stat.ChainChance or Stat.ChainRetention or Stat.ChainLimit
+            Stat.Chain or Stat.FirstHit or Stat.ChainChance or Stat.ChainRetention or Stat.ChainLimit or Stat.FirstJumpDamage
                 => !w.IsSupport && w.weapon != Weapon.ElectricOrb && w.damageType == DamageType.Electric,
             Stat.Support => w.weapon is Weapon.HealingRay or Weapon.MagicShield,
             Stat.Armor or Stat.Drain => w.weapon == Weapon.DefenseField,
