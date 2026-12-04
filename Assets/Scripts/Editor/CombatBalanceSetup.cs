@@ -38,8 +38,12 @@ public static class CombatBalanceSetup
         System.IO.Directory.CreateDirectory(Folder+"/Weapons");System.IO.Directory.CreateDirectory(Folder+"/Defense");AssetDatabase.Refresh();
         var normal=Defense("Unarmored");var armored=Defense("Armored",electric:1.5f);var mage=Defense("Mage",1.25f,.5f);
         var weapons=new Dictionary<string,CombatWeapon>();
-        weapons["RedArcher"]=Weapon("Archer Bow","Лук лучника","Archer bow",DamageType.Physical,8,.4f,6);
-        weapons["RedSwordsman"]=Weapon("Swordsman Sword","Меч воина","Warrior sword",DamageType.Physical,40,2,.5f);
+        weapons["RedArcher"]=Weapon("Archer Bow","Лук лучника","Archer bow",DamageType.Physical,12,.6f,6);
+        weapons["RedArcher"].physicalImpact=CombatWeapon.PhysicalImpact.None;
+        weapons["RedSwordsman"]=Weapon("Swordsman Sword","Меч воина","Warrior sword",DamageType.Physical,34,1.65f,.55f);
+        weapons["RedSwordsman"].physicalImpact=CombatWeapon.PhysicalImpact.None;
+        weapons["RedSwordsman"].targetMode=CombatWeapon.TargetMode.Area;
+        weapons["RedSwordsman"].meleeArc=180;
         weapons["RedSniper"]=Weapon("Sniper Bow","Лук снайпера","Sniper bow",DamageType.Physical,60,3,10);
         weapons["Magic Tower"]=Weapon("Magic Tower","Магическая башня","Magic tower",DamageType.Magic,40,2,8);
         weapons["Arrow Tower"]=Weapon("Arrow Tower","Стрелковая башня","Arrow tower",DamageType.Physical,4,.2f,9);

@@ -10,6 +10,9 @@ namespace GameFoundation.UI
         private static readonly System.Collections.Generic.List<PopupMotion> openPopups = new();
         private static int escapeFrame = -1;
         public static bool AnyOpen => openPopups.Count > 0;
+        internal static bool IsTopWindow(GameObject popup) => AnyOpen &&
+            openPopups[openPopups.Count - 1].transform.parent == popup.transform &&
+            !openPopups[openPopups.Count - 1].closing;
         public static event Action AllClosed;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]

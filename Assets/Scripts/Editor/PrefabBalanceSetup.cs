@@ -88,9 +88,14 @@ public static class PrefabBalanceSetup
                     Recipe("craft_smithy","IronIngot",2,"IronArmor");Recipe("craft_smithy","IronIngot",1,"Crossbow",1,"SilkWeb",6);
                     Recipe("craft_leather_shop","Hide",1,"Leather",2,chance:true);Recipe("craft_leather_shop","Leather",1,"LeatherArmor");Recipe("craft_leather_shop","Leather",1,"Sling");
                     Recipe("craft_charcoal_pit","Wood",1,"Coal");
-                    Improve("blacksmith",EquipmentKind.Cart,"Wood");Improve("blacksmith",EquipmentKind.Spear,"Wood");Improve("blacksmith",EquipmentKind.Bow,"Wood");
-                    Improve("craft_smithy",EquipmentKind.Sword,"IronIngot");Improve("craft_smithy",EquipmentKind.IronArmor,"IronIngot");Improve("craft_smithy",EquipmentKind.Crossbow,"IronIngot");
-                    Improve("craft_leather_shop",EquipmentKind.LeatherProduction,"SilkWeb");Improve("craft_leather_shop",EquipmentKind.LeatherArmor,"Leather");Improve("craft_leather_shop",EquipmentKind.Sling,"Leather");
+                    Improve("craft_leather_shop",EquipmentKind.LeatherProduction,"SilkWeb");
+                }
+                if(pair.Key=="laboratory")
+                {
+                    Improve("laboratory",EquipmentKind.Spear,"Wood");Improve("laboratory",EquipmentKind.Sling,"Leather");
+                    Improve("laboratory",EquipmentKind.Bow,"Wood");Improve("laboratory",EquipmentKind.Sword,"IronIngot");
+                    Improve("laboratory",EquipmentKind.Crossbow,"IronIngot");Improve("laboratory",EquipmentKind.LeatherArmor,"Leather");
+                    Improve("laboratory",EquipmentKind.IronArmor,"IronIngot");Improve("laboratory",EquipmentKind.Cart,"Wood");
                 }
                 if(pair.Key=="housing")main.daily??=new EntityBalanceSettings.DailyProduction();
                 if(pair.Key=="refugees")main.arrivals??=new EntityBalanceSettings.ArrivalSettings();
@@ -128,7 +133,7 @@ public static class PrefabBalanceSetup
                 {
                     main.ring??=new EntityBalanceSettings.RingSettings();
                     if(main.crystalUpgrades.Count==0)foreach(var upgrade in oldUpgrades)main.crystalUpgrades.Add(new EntityBalanceSettings.CrystalUpgrade{
-                        bonus=upgrade.bonus,drawback=upgrade.drawback,benefit=upgrade.benefit,penalties=new Vector3Int(upgrade.Penalty(PortalTowerProgression.UpgradeCrystal.Green),upgrade.Penalty(PortalTowerProgression.UpgradeCrystal.Blue),upgrade.Penalty(PortalTowerProgression.UpgradeCrystal.Purple))});
+                        bonus=upgrade.bonus,drawback=upgrade.drawback,benefit=upgrade.benefit,penalties=new Vector3(upgrade.Penalty(PortalTowerProgression.UpgradeCrystal.Green),upgrade.Penalty(PortalTowerProgression.UpgradeCrystal.Blue),upgrade.Penalty(PortalTowerProgression.UpgradeCrystal.Purple))});
                     main.sharedSettings=AssetDatabase.FindAssets("t:ScriptableObject",new[]{"Assets/Resources/World"}).Select(AssetDatabase.GUIDToAssetPath)
                         .Where(p=>p.Contains("PortalTower")||p.Contains("Weapon")||p.Contains("PortalArsenal")||p.Contains("Magic Tower Unlocks")).Select(AssetDatabase.LoadAssetAtPath<ScriptableObject>).Where(a=>a!=null).ToArray();
                 }

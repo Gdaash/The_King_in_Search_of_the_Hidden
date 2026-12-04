@@ -54,10 +54,13 @@ public class ResourceRequester : MonoBehaviour {
         requirements.RemoveAll(r => r.resourceType == null || !r.resourceType.isHumanResource);
         outputResources.Clear();
     }
-    internal void ConfigureFieldRecipe(GameFoundation.Base.EntityBalanceSettings.Recipe recipe)
+    private int fieldCrystals;
+    internal void ConfigureFieldRecipe(GameFoundation.Base.EntityBalanceSettings.Recipe recipe, int crystals = 0)
     {
         requirements.RemoveAll(r => !r.resourceType.isHumanResource);
+        fieldCrystals = crystals;
         requirements.Add(new ResourceRequirement { resourceType=recipe.input, requiredAmount=recipe.inputAmount });
+        if (crystals > 0) requirements.Add(new ResourceRequirement { resourceType=GameFoundation.MetaProgression.PortalTowerProgression.Instance.ExperienceCrystalResource, requiredAmount=crystals * recipe.outputAmount });
         if(recipe.secondaryInput!=null && recipe.secondaryAmount>0)
             requirements.Add(new ResourceRequirement { resourceType=recipe.secondaryInput, requiredAmount=recipe.secondaryAmount });
         outputResources.Clear();
@@ -670,6 +673,7 @@ public class ResourceRequester : MonoBehaviour {
     }
 
     protected void SpawnAllResults() {
+        _spawnedResources.RemoveAll(item => item == null);
         HexMagnet dropHex = GetDropHex();
         var animalSource = GetComponent<GameFoundation.MetaProgression.ExpeditionAnimalSource>();
         foreach (var output in outputResources) {
@@ -689,6 +693,8 @@ public class ResourceRequester : MonoBehaviour {
                 if (res.TryGetComponent<ResourceItem>(out var item))
                 {
                     if (guaranteed) item.FromScoutedHex = true;
+                    if (fieldRecipe != null && GameFoundation.Base.EquipmentItem.Supported(fieldRecipe.output.Id))
+                        item.Equipment = GameFoundation.Base.EquipmentItem.Forge(fieldRecipe,fieldCrystals);
                     if (output.resourceOverride != null)
                         GameFoundation.MetaProgression.ExpeditionTasks.SetDropType(item, output.resourceOverride);
                     GameFoundation.Audio.GameAudioController.PlayResourceGain(.3f);

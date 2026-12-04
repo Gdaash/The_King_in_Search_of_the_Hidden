@@ -117,7 +117,7 @@ public class EnemyVisuals : MonoBehaviour
         if (target.TryGetComponent<Health>(out var h) && GetComponent<Combatant>() is Combatant combat && combat.weapon!=null) combat.Hit(h);
         else if (target.TryGetComponent<Health>(out h) && stats != null) 
         {
-            h.TakeDamage(stats.UnifiedDamage * MilitaryExperience.Multiplier(this),
+            h.TakeDamage(stats.UnifiedDamage * MilitaryExperience.DamageMultiplier(this),
                 stats.damageSettings.Count > 0 ? stats.damageSettings[0].type : DamageType.Physical, transform);
         }
         float hold = 0;

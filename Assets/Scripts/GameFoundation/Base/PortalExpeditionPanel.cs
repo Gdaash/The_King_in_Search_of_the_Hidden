@@ -23,6 +23,9 @@ namespace GameFoundation.Base
         private const float PartyRowHeight = 50f;
         private readonly Button configureLoadout;
         private readonly TMP_Text configureLabel;
+        private readonly RectTransform retreatSettings;
+        private readonly TMP_Text retreatTitle, retreatPercent;
+        private readonly Button retreatLess, retreatMore;
         private PortalWeaponSlots previewSlots;
         private readonly GameObject troopRestriction, weaponRestriction;
         private readonly TMP_Text troopRestrictionLabel, weaponRestrictionLabel;
@@ -146,6 +149,12 @@ namespace GameFoundation.Base
                     child.anchoredPosition += new Vector2(0, heightChange * .5f);
 
             float footerY = window.rect.yMin + footerHeight * .5f;
+            retreatSettings = FieldControls.Panel(window, "Portal Retreat Settings");
+            retreatSettings.anchoredPosition = new Vector2(left, footerY);
+            retreatTitle = retreatSettings.Find("Title").GetComponent<TMP_Text>();
+            retreatPercent = retreatSettings.Find("Percent").GetComponent<TMP_Text>();
+            retreatLess = FieldControls.Bind(retreatSettings, "Less", () => ChangeRetreat(-ExpeditionRetreatSettings.Step));
+            retreatMore = FieldControls.Bind(retreatSettings, "More", () => ChangeRetreat(ExpeditionRetreatSettings.Step));
             var balance = Resources.Load<PortalTowerBalance>("World/PortalTowerBalance");
             if (balance != null && balance.useEnergyLoadout && balance.weaponSlotsPrefab != null)
             {
@@ -153,8 +162,8 @@ namespace GameFoundation.Base
                 previewSlots = slots;
                 slots.Bind(balance, PortalWeaponSlots.Context.Preview);
                 var slotsRect = (RectTransform)slots.transform;
-                Place(slotsRect, slotsRect.rect.width, slotsRect.rect.height, -290, footerY + 18);
-                var configure = Button(window, "Configure loadout", 280, 48, -290, footerY - 52,
+                Place(slotsRect, slotsRect.rect.width, slotsRect.rect.height, middle, footerY + 18);
+                var configure = Button(window, "Configure loadout", 280, 48, middle, footerY - 52,
                     () =>
                     {
                         if (!BuildingUpgradeService.IsBuilt(MagicTowerId)) return;
@@ -166,16 +175,15 @@ namespace GameFoundation.Base
                 BaseDisabledButtonHint.Set(configureLoadout, BaseDisabledButtonHint.Reason.MagicTower);
             }
 
-            float travelX = configureLoadout != null ? 290 : 0;
             var status = (RectTransform)view.status.transform;
             status.SetParent(window, false);
-            Place(status, 360, 88, travelX, footerY + 53);
+            Place(status, 460, 88, right, footerY + 53);
             view.status.alignment = TextAnchor.LowerCenter;
             var travel = (RectTransform)view.travelButton.transform;
             travel.SetParent(window, false);
-            Place(travel, 350, 60, travelX, footerY - 31);
+            Place(travel, 350, 60, right, footerY - 31);
             troopRestriction = Restriction(panel, "Troops restricted", ColumnWidth - 48, 310, 0, -105, out troopRestrictionLabel);
-            weaponRestriction = Restriction(window, "Weapons restricted", 600, 174, -290, footerY + 8, out weaponRestrictionLabel);
+            weaponRestriction = Restriction(window, "Weapons restricted", ColumnWidth, 174, middle, footerY + 8, out weaponRestrictionLabel);
             view.InstallFieldPortal(leftPanel,detail,list,caption);
             window.GetComponent<GameFoundation.UI.CanvasWindowFit>()?.Fit();
         }
@@ -184,7 +192,7 @@ namespace GameFoundation.Base
         {
             bool noWeapons = ExpeditionLocationRules.NoCrystals(view.Selected?.LocationId);
             bool noTroops = ExpeditionLocationRules.NoTroops(view.Selected?.LocationId);
-            bool weaponsVisible = FirstRunLightTutorial.WeaponSelectionIntroduced;
+            bool weaponsVisible = previewSlots != null && (PlaytestSettings.TutorialsAndQuestsDisabled || FirstRunLightTutorial.WeaponSelectionIntroduced);
             weaponRestriction.SetActive(noWeapons && weaponsVisible);
             troopRestrictionLabel.text = weaponRestrictionLabel.text = ExpeditionLocationRules.BlockedLabel;
             if (previewSlots != null)
@@ -195,8 +203,23 @@ namespace GameFoundation.Base
                 group.interactable = group.blocksRaycasts = !noWeapons;
             }
             if (configureLoadout != null) configureLoadout.gameObject.SetActive(weaponsVisible);
-            foreach (var rect in new[] { (RectTransform)view.travelButton.transform, (RectTransform)view.status.transform })
-                rect.anchoredPosition = new Vector2(weaponsVisible && configureLoadout != null ? 290 : 0, rect.anchoredPosition.y);
+            bool retreatVisible = ExpeditionRetreatSettings.Unlocked;
+            retreatSettings.gameObject.SetActive(retreatVisible);
+            float columnStep = ColumnWidth + 24;
+            int optionalColumns = (weaponsVisible ? 1 : 0) + (retreatVisible ? 1 : 0);
+            float travelX = columnStep * optionalColumns * .5f;
+            if (retreatVisible) MoveX(retreatSettings, -travelX);
+            if (weaponsVisible)
+            {
+                float weaponX = travelX - columnStep;
+                MoveX((RectTransform)previewSlots.transform, weaponX);
+                MoveX((RectTransform)configureLoadout.transform, weaponX);
+                MoveX((RectTransform)weaponRestriction.transform, weaponX);
+            }
+            MoveX((RectTransform)view.travelButton.transform, travelX);
+            MoveX(view.status.rectTransform, travelX);
+            retreatTitle.text = PortalPopupView.Tr("expedition.retreat_health", "Процент здоровья, при котором\nвоины отступают в портал");
+            RefreshRetreat();
             partyTitle.text = PortalPopupView.Tr("expedition.roster_heading", "Состав отряда");
             if (configureLoadout != null)
             {
@@ -220,6 +243,23 @@ namespace GameFoundation.Base
             listRect.anchoredPosition = new Vector2(0, shortage ? -132 : -106);
             RefreshTroops(height);
             troopRestriction.SetActive(noTroops && troopTypes.Count > 0);
+        }
+
+        private void ChangeRetreat(int delta)
+        {
+            ExpeditionRetreatSettings.Percent += delta;
+            RefreshRetreat();
+            var selected = UnityEngine.EventSystems.EventSystem.current?.currentSelectedGameObject;
+            if (!retreatLess.interactable && selected == retreatLess.gameObject) retreatMore.Select();
+            if (!retreatMore.interactable && selected == retreatMore.gameObject) retreatLess.Select();
+        }
+
+        private void RefreshRetreat()
+        {
+            int percent = ExpeditionRetreatSettings.Percent;
+            retreatPercent.text = percent + "%";
+            retreatLess.interactable = percent > 0;
+            retreatMore.interactable = percent < 100;
         }
 
         private void RefreshTroops(float height)

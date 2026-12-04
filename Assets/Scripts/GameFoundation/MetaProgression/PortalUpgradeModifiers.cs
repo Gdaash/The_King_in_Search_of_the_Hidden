@@ -34,6 +34,7 @@ namespace GameFoundation.MetaProgression
         public static bool Applies(PortalTowerBalance.Upgrade upgrade, PortalTowerBalance.WeaponDefinition weapon)
         {
             if (weapon == null || upgrade == null) return false;
+            if (upgrade.effect == PortalTowerBalance.Effect.Area && weapon.weapon == PortalTowerBalance.Weapon.FrostSeal) return false;
             if (upgrade.effect == PortalTowerBalance.Effect.TickInterval && !weapon.HasTicks) return false;
             if (upgrade.effect == PortalTowerBalance.Effect.AttackInterval && weapon.continuous) return false;
             if (upgrade.effect == PortalTowerBalance.Effect.Duration && !weapon.HasDuration) return false;

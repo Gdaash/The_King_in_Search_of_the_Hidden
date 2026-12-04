@@ -23,7 +23,9 @@ namespace GameFoundation.Quests
         {
             if (PlaytestSettings.TutorialsAndQuestsDisabled) return false;
             if (quest == null || string.IsNullOrWhiteSpace(quest.id) || IsAccepted(quest)) return false;
+            using var batch = SaveSlotPrefs.Batch();
             SaveSlotPrefs.SetInt("foundation.quest." + quest.id + ".accepted", 1);
+            quest.StartHints();
             if (GameFoundation.Base.FirstExpeditionRecovery.IsRecovery(quest) || GameFoundation.Base.ResidentRecovery.IsRecovery(quest)) SaveSlotPrefs.SetInt(Key(quest), 1);
             if (quest.deadlineDays > 0) SaveSlotPrefs.SetInt("foundation.quest." + quest.id + ".deadline", Today + quest.deadlineDays);
             SaveSlotPrefs.Save();

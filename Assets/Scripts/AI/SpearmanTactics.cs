@@ -32,7 +32,7 @@ public sealed class SpearmanTactics : MonoBehaviour
             };
             Vector2 away = body.position - GetComponent<Rigidbody2D>().position;
             if (away.sqrMagnitude <= .000001f) away = transform.localScale.x < 0 ? Vector2.left : Vector2.right;
-            UnitKnockback.Push(body, away.normalized, distance, pushDuration, recoveryDuration);
+            UnitKnockback.Push(body, away.normalized, distance * (GetComponent<Combatant>()?.PushMultiplier ?? 1), pushDuration, recoveryDuration);
         }
         hitTarget=target.IsDead?null:target.transform;
     }

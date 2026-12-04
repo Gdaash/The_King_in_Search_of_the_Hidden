@@ -134,7 +134,7 @@ namespace GameFoundation.Base
         {
             if (laboratoryStats != null && laboratoryStats.UpgradeTable != null)
             {
-                foreach (var entry in laboratoryStats.UpgradeTable.entries)
+                foreach (var entry in laboratoryStats.UpgradeTable.Levels)
                     if (laboratoryStats.CanPurchaseUpgrade(entry)) return true;
                 return false;
             }

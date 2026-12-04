@@ -6,6 +6,8 @@ public sealed class PortalFrameAnimator : MonoBehaviour
     [SerializeField] private Sprite[] frames;
     [SerializeField, Min(1f)] private float framesPerSecond = 12f;
 
+    [SerializeField] private bool useSimulationTime;
+
     private SpriteRenderer _spriteRenderer;
 
     private void Awake()
@@ -29,7 +31,8 @@ public sealed class PortalFrameAnimator : MonoBehaviour
             return;
 
         double cycleTime = frames.Length / (double)framesPerSecond;
-        int frameIndex = (int)((Time.unscaledTimeAsDouble % cycleTime) * framesPerSecond) % frames.Length;
+        double clock = useSimulationTime ? Time.timeAsDouble : Time.unscaledTimeAsDouble;
+        int frameIndex = (int)((clock % cycleTime) * framesPerSecond) % frames.Length;
         Sprite frame = frames[frameIndex];
         if (_spriteRenderer.sprite != frame) _spriteRenderer.sprite = frame;
     }

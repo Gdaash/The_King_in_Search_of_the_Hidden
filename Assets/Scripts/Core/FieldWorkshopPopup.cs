@@ -156,7 +156,9 @@ public sealed class FieldWorkshopPopup : MonoBehaviour
         int lessonCycles = shop.kind == FieldSite.Armory ? GameFoundation.Quests.RequiredTutorialProgress.SpearsStillNeeded : 1;
         bool picked = recipes.Length == 1;
         int cycles=shop.Current==null?1:shop.Remaining;
-        float height=486+(recipes.Length-1)*72;
+        bool gear = recipes.Any(r=>EquipmentItem.Supported(r.output.Id));
+        int crystals = shop.Current==null ? 0 : shop.Crystals;
+        float height=(gear?622:486)+(recipes.Length-1)*72;
         var window=FieldControls.Dialog(overlay,FieldExpedition.Name(shop.kind),760,height,Close);
         var productHeading = FieldControls.Label(window, GameText.Get("Продукция"), -142, 0, 345, 36);
         var costHeading = FieldControls.Label(window, GameText.Get("Материалы"), 188, 0, 262, 36);
@@ -180,6 +182,16 @@ public sealed class FieldWorkshopPopup : MonoBehaviour
             var label = FieldControls.Amount(row, resource, cost, x, 0);
             if (label != null) materialPrices.Add((label, resource, cost));
         }
+        RectTransform crystalPanel = gear ? FieldControls.Panel(window,"Equipment Crystals") : null;
+        if (gear)
+        {
+            crystalPanel.anchorMin=crystalPanel.anchorMax=new Vector2(.5f,0);
+            var icon=crystalPanel.Find("Icon").GetComponent<Image>();
+            var resource=PortalTowerProgression.Instance?.ExperienceCrystalResource;
+            if(resource!=null){ResourceIconSizing.Apply(icon,resource.resourceIcon);icon.enabled=true;}
+            FieldControls.Bind(crystalPanel,"Less",()=>{crystals=Mathf.Max(0,crystals-1);Refresh();});
+            FieldControls.Bind(crystalPanel,"More",()=>{crystals=Mathf.Min(10,crystals+1);Refresh();});
+        }
         void RefreshPrices()
         {
             foreach (var price in materialPrices)
@@ -201,6 +213,15 @@ public sealed class FieldWorkshopPopup : MonoBehaviour
             float footerReduction = info == null ? 66 : 0;
             selection.rectTransform.anchoredPosition = new Vector2(0, 76 - footerReduction);
             window.sizeDelta = new Vector2(760, height - footerReduction);
+            if (gear)
+            {
+                crystalPanel.anchoredPosition=new Vector2(0,342-footerReduction);
+                crystalPanel.Find("Count").GetComponent<TMP_Text>().text=crystals+" / 10";
+                crystalPanel.Find("Less").GetComponent<Button>().interactable=crystals>0;
+                crystalPanel.Find("More").GetComponent<Button>().interactable=crystals<10;
+                crystalPanel.Find("Chances").GetComponent<TMP_Text>().text=string.Join("   ",Enumerable.Range(0,5).Select(i=>
+                    "<color=#"+ColorUtility.ToHtmlStringRGB(EquipmentItem.Colors[i])+">"+PortalArsenalPopup.T("ring.quality."+i,new[]{"Серое","Зелёное","Синее","Фиолетовое","Легендарное"}[i])+" "+(EquipmentItem.Chance(crystals,i)/100f).ToString("0.##")+"%</color>"));
+            }
             float top = window.sizeDelta.y * .5f;
             productHeading.rectTransform.anchoredPosition = new Vector2(-142, top - 88);
             costHeading.rectTransform.anchoredPosition = new Vector2(188, top - 88);
@@ -248,7 +269,7 @@ public sealed class FieldWorkshopPopup : MonoBehaviour
         var order = FieldControls.Bind(controls,"Order",()=>{
             if (guided && (!picked || selected.id != lessonRecipe || cycles != lessonCycles)) return;
             guided = false;
-            shop.Order(selected,cycles);
+            shop.Order(selected,cycles,crystals);
             ResumeLesson();
             Close();
         },"Произвести");

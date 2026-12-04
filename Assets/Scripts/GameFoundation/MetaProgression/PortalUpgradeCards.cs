@@ -405,7 +405,8 @@ namespace GameFoundation.MetaProgression
             string Line(CombatUpgradeCatalog.Stat stat, float value)
             {
                 var culture = English ? CultureInfo.InvariantCulture : CultureInfo.GetCultureInfo("ru");
-                string unit = CombatUpgradeCatalog.IsFlat(stat) ? "" : CombatUpgradeCatalog.IsPercentagePoint(stat)
+                if (stat == CombatUpgradeCatalog.Stat.Chain) value *= 100;
+                string unit = stat == CombatUpgradeCatalog.Stat.Chain ? "%" : CombatUpgradeCatalog.IsFlat(stat) ? "" : CombatUpgradeCatalog.IsPercentagePoint(stat)
                     ? Localized("world.upgrade_stat.percentage_points", " п. п.") : "%";
                 return $"{StatName(stat)} {value.ToString("+0.##;−0.##;0", culture)}{unit}";
             }

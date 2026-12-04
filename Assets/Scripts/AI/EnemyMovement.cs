@@ -26,10 +26,10 @@ public class EnemyMovement : MonoBehaviour
     private float _individualVariation; // Персональное отклонение скорости
     private readonly Dictionary<object, float> areaSlows = new();
     private float frostExitSlow, frostExitUntil;
-    public void ApplyFrostExitSlow(float fraction)
+    public void ApplyFrostExitSlow(float fraction, float seconds)
     {
         frostExitSlow = Mathf.Clamp(fraction, 0, .8f);
-        frostExitUntil = Time.time + .5f;
+        frostExitUntil = Time.time + Mathf.Max(0, seconds);
     }
 
     public float AreaSlowMultiplier
@@ -45,7 +45,7 @@ public class EnemyMovement : MonoBehaviour
     public GlobalStats Stats => stats;
     public float SpeedVariation => speedVariation;
     // FixedUpdate currently uses this speed; the UI must describe actual movement.
-    public float CombatSpeed => _finalSpeed > 0f ? _finalSpeed : (combat!=null?combat.SpeedBeforeLevel:(stats != null ? stats.TotalSpeed : 3f)) + _individualVariation;
+    public float CombatSpeed => (_finalSpeed > 0f ? _finalSpeed : (combat!=null?combat.SpeedBeforeLevel:(stats != null ? stats.TotalSpeed : 3f)) + _individualVariation) * EnemyLevel.EliteFactor(this);
 
     public float CurrentSpeed
     {
@@ -101,7 +101,7 @@ public class EnemyMovement : MonoBehaviour
         UpdateSpeed();
     }
 
-    private void UpdateSpeed()
+    internal void UpdateSpeed()
     {
         if(combat!=null) _finalSpeed=combat.SpeedBeforeLevel+_individualVariation;
         else if (stats != null)
@@ -126,6 +126,7 @@ public class EnemyMovement : MonoBehaviour
 
     void FixedUpdate()
     {
+        if (!_rb.simulated) return;
         if (IsStunned || !_canMove || _ai == null || _ai.GetTarget() == null)
         {
             _rb.linearVelocity = Vector2.zero;
@@ -148,8 +149,9 @@ public class EnemyMovement : MonoBehaviour
         if (TryGetComponent<SpearmanTactics>(out var spear) && spear.RetreatFrom(_ai.GetTarget())) moveDirection = -moveDirection;
         if (CompareTag("Player"))
             moveDirection = PlayerHexNavigation.ResolveDirection(currentPos, moveDirection);
-        float travelSpeed = _finalSpeed * AreaSlowMultiplier;
-        if ((_ai is EnemyAI_Ranged ranged && (ranged.IsTacticalRetreat || ranged.HasAssignedHomePoint)) ||
+        float travelSpeed = CombatSpeed * AreaSlowMultiplier;
+        if (_ai is HumanUnit || _ai is Porter ||
+            (_ai is EnemyAI_Ranged ranged && (ranged.IsTacticalRetreat || ranged.HasAssignedHomePoint)) ||
             (_ai is EnemyAI melee && melee.HasAssignedHomePoint))
             travelSpeed = Mathf.Min(travelSpeed, distance / Time.fixedDeltaTime);
         _rb.linearVelocity = moveDirection * travelSpeed;

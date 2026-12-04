@@ -1,5 +1,4 @@
 using UnityEngine;
-using GameFoundation.Base;
 
 namespace GameFoundation.MetaProgression
 {
@@ -9,10 +8,12 @@ namespace GameFoundation.MetaProgression
         private WorldMilitaryDeploymentController deployment;
         private Health health;
         private bool retreatRequested;
+        private float threshold;
 
-        public void Initialize(WorldMilitaryDeploymentController owner, GlobalStats progressStats)
+        public void Initialize(WorldMilitaryDeploymentController owner)
         {
             deployment = owner;
+            threshold = ExpeditionRetreatSettings.Percent / 100f;
             health = GetComponent<Health>();
             if (health != null)
             {
@@ -31,8 +32,8 @@ namespace GameFoundation.MetaProgression
 
         private void CheckHealth(float normalizedHealth)
         {
-            if (retreatRequested || deployment == null || !RoyalDecreeService.IsEnabled(RoyalDecreeService.CautiousWarriors)) return;
-            if (normalizedHealth > 0.1f) return;
+            if (retreatRequested || deployment == null || threshold <= 0f || normalizedHealth <= 0f || normalizedHealth >= 1f) return;
+            if (normalizedHealth > threshold && !Mathf.Approximately(normalizedHealth, threshold)) return;
             retreatRequested = deployment.RequestLowHealthRetreat(gameObject);
             if (retreatRequested) GameFoundation.UI.GameNotifications.Post(GameFoundation.Localization.GameText.Get("Раненый воин отступает в портал"), GameFoundation.UI.NotificationKind.Negative);
         }

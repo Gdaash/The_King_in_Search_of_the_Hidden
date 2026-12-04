@@ -82,12 +82,13 @@ public class TowerVisuals : MonoBehaviour
                 }
                 // Parallel shots stay aimed at the target, with a small transverse separation.
                 Vector3 offset = new Vector3(-worldDir.y, worldDir.x) * ((i - (count - 1) * .5f) * .09f);
-                GameObject proj = Instantiate(projectilePrefab, shootPoint.position + offset, Quaternion.identity);
+                GameObject proj = Instantiate(projectilePrefab, tower.PortalProgression != null ? shootPoint.position : shootPoint.position + offset, Quaternion.identity);
                 if (proj.TryGetComponent<EnemyProjectile>(out var p))
                 {
                     var progression=tower.PortalProgression;
                     if(progression!=null)
                     {
+                        p.OpenVolleyLane(offset);
                         var weapon=progression.Balance.FindWeapon(GameFoundation.MetaProgression.PortalTowerBalance.Weapon.Bolts);
                         p.SetupHit(worldDir,targetTag,progression.WeaponDamage(weapon.weapon, tower.GetStats()?.UnifiedBonusDamage ?? 0),weapon.damageType,tower.transform,
                             progression.ScaledRingStat(weapon.weapon, "projectileSpeed", projectileBaseSpeed, GameFoundation.MetaProgression.PortalTowerBalance.Effect.ExpansionSpeed, GameFoundation.MetaProgression.CombatUpgradeCatalog.Stat.Speed) / Mathf.Max(.01f, projectileBaseSpeed),tower.CurrentRange+1, weapon: weapon.weapon);

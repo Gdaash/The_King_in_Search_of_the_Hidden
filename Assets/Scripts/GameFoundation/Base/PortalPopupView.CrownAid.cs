@@ -31,7 +31,7 @@ namespace GameFoundation.Base
             bool available = CartRecoveryService.OffersAid;
             aidEntry.gameObject.SetActive(available);
             aidEntry.interactable = CartRecoveryService.CanRequest;
-            aidEntry.GetComponentInChildren<TMP_Text>(true).text = Tr("portal.aid.request", "Попросить у короны");
+            aidEntry.GetComponentInChildren<TMP_Text>(true).text = Tr("portal.aid.request", "Запросить помощь у короны");
             aidOwner = this;
             return available;
         }

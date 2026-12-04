@@ -11,6 +11,7 @@ namespace GameFoundation.Base
     {
         [SerializeField] private Transform worldBuildingButtons;
         [SerializeField] private Button portalButton;
+        [SerializeField] private GameFoundation.Tutorials.TutorialStep openPortalHint;
         [SerializeField] private Button laboratoryButton;
         [SerializeField] private Button nextDayButton;
         [SerializeField] private GameObject nextDayPanel;
@@ -72,10 +73,11 @@ namespace GameFoundation.Base
                 !GameFoundation.UI.PopupMotion.AnyOpen && (DayCycleService.Instance?.EnteredToday == false || GameFoundation.Quests.RequiredTutorialProgress.ScoutConstruction) &&
                 !GameFoundation.Quests.RequiredTutorialProgress.CampConstruction && !ResidentRecovery.Pending &&
                 (GameFoundation.Quests.RequiredTutorialProgress.MilitarySortie || GameFoundation.Quests.RequiredTutorialProgress.TowerSortie || GameFoundation.Quests.RequiredTutorialProgress.RingNeedsOre ||
-                 GameFoundation.Quests.StartingExpeditionQuests.Active("first_expedition_supplies") ||
                  GameFoundation.Quests.StartingExpeditionQuests.Active("smithy_materials") ||
                  GameFoundation.Quests.StartingExpeditionQuests.Active("first_reconnaissance") ||
                  GameFoundation.Quests.RequiredTutorialProgress.CraftPractice), pointFromLeft: true);
+            GameFoundation.Quests.QuestTutorialArrow.AttachHint(portalButton, openPortalHint, () =>
+                !GameFoundation.UI.PopupMotion.AnyOpen && !globalMap.activeInHierarchy && portalButton.IsInteractable());
             Bind(laboratoryButton, OpenLaboratory);
             GameFoundation.Quests.QuestTutorialArrow.Attach(laboratoryButton, () => GameFoundation.Quests.RequiredTutorialProgress.LabPractice &&
                 BuildingUpgradeService.IsBuilt("laboratory") && !GameFoundation.UI.PopupMotion.AnyOpen, pointFromLeft:true, stepId:"laboratory");
@@ -137,6 +139,9 @@ namespace GameFoundation.Base
         }
         private void Start()
         {
+            // An older save can already have accepted the quest before these hints existed.
+            if (DayCycleService.ExpeditionNumber == 0 && GameFoundation.Quests.StartingExpeditionQuests.Active("first_expedition_supplies"))
+                Resources.Load<GameFoundation.Quests.QuestDefinition>("Quests/First Expedition")?.StartHints();
             CraftProduction.CompleteLegacyCraftOrders();
             CraftProduction.RecoverPendingCrafts();
             GameFoundation.UI.BaseResourceFeedback.RecoverDeliveries();
@@ -277,6 +282,7 @@ namespace GameFoundation.Base
             }
             // Capture the shelter before Enter marks this day as already used.
             if (!day.Enter(site)) { Message(GameFoundation.Localization.GameText.Get("Сегодня уже был поход"), GameFoundation.UI.NotificationKind.Negative); return; }
+            globalMap.GetComponent<PortalPopupView>()?.CompleteDepartureHint();
             router.EnterRun();
         }
         private void Message(string value, GameFoundation.UI.NotificationKind kind = GameFoundation.UI.NotificationKind.Normal)
@@ -300,7 +306,12 @@ namespace GameFoundation.Base
             button.onClick.RemoveAllListeners();
             button.onClick.AddListener(action);
         }
-        public void OpenMap() { Refresh(); Show(globalMap, true); }
+        public void OpenMap()
+        {
+            Refresh();
+            Show(globalMap, true);
+            if (globalMap != null && globalMap.activeInHierarchy) openPortalHint?.Complete();
+        }
         public void OpenLaboratory() => Show(laboratory, true);
         public void OpenSettings() => Show(settings, true);
         public void OpenWarehouse()

@@ -12,6 +12,40 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 1da73c5c270bc0f4ca472348ea992ffa, type: 3}
   m_Name: AlarmDifficultyTable
   m_EditorClassIdentifier: Assembly-CSharp::AlarmDifficultyTable
+  encounterRoutes:
+  - danger: 1
+    stages: 01000000010000000200000002000000030000000200000003000000
+    boss: {fileID: 2351670428627621129, guid: 575eb9114e58e4e4fa5b88a50da7a6b5, type: 3}
+    escortLeader: {fileID: 2351670428627621129, guid: 575eb9114e58e4e4fa5b88a50da7a6b5, type: 3}
+  - danger: 2
+    stages: 01000000020000000300000002000000030000000400000003000000
+    boss: {fileID: 2351670428627621129, guid: 575eb9114e58e4e4fa5b88a50da7a6b5, type: 3}
+    escortLeader: {fileID: 2351670428627621129, guid: 575eb9114e58e4e4fa5b88a50da7a6b5, type: 3}
+  - danger: 3
+    stages: 01000000020000000300000004000000030000000500000004000000
+    boss: {fileID: 7405814665155350804, guid: 8d1520627aaf7f3428738abf176d5b98, type: 3}
+    escortLeader: {fileID: 7405814665155350804, guid: 8d1520627aaf7f3428738abf176d5b98, type: 3}
+  - danger: 4
+    stages: 01000000030000000500000004000000020000000300000005000000
+    boss: {fileID: 4929410714400224446, guid: b10869d19fc1457478e50ee36794d3e3, type: 3}
+    eliteBoss: {fileID: 4929410714400224446, guid: b10869d19fc1457478e50ee36794d3e3, type: 3}
+    escortLeader: {fileID: 7405814665155350804, guid: 8d1520627aaf7f3428738abf176d5b98, type: 3}
+  - danger: 5
+    stages: 01000000030000000500000006000000030000000600000004000000
+    boss: {fileID: 910065802983271625, guid: e56b70bc16f946841b22e9347236ab4b, type: 3}
+    escortLeader: {fileID: 7778425866933791397, guid: 9ac17e72cb0e9b440af3d78585d967e2, type: 3}
+  - danger: 6
+    stages: 01000000030000000500000006000000040000000700000004000000
+    boss: {fileID: 7481403077416324071, guid: 67d6ceb2dcee72d408ef9dabc8942e77, type: 3}
+    eliteBoss: {fileID: 4929410714400224446, guid: b10869d19fc1457478e50ee36794d3e3, type: 3}
+    escortLeader: {fileID: 7778425866933791397, guid: 9ac17e72cb0e9b440af3d78585d967e2, type: 3}
+  smallSpider: {fileID: 8907144826403829506, guid: a6e55f47559a486fa85d10b473b2ba41, type: 3}
+  scout: {fileID: 8907144826403829506, guid: 2e461cd1de7fdf14e9c4cac8b135c0b8, type: 3}
+  flyingScout: {fileID: 4180602446764337740, guid: 2a4b74073dba6ec4f97748108039961c, type: 3}
+  scoutSpacing: 2.8
+  streamSpacing: 0.55
+  frontSpacing: 1.2
+  spiderPackSize: 16
   forestWaves:
     extraPowerPercent: 50
     maximumCoreSize: 96
@@ -1584,3 +1618,12 @@ MonoBehaviour:
       minEnemiesPerWave: 15
       maxEnemiesPerWave: 15
       enemies: []
+  finalCountGrowth: 0.15
+  finalCountMultiplierLimit: 2
+  finalRanksPerRepeat: 2
+  finalHealthGrowth: 0.18
+  finalAliveLimit: 192
+  blockedReinforcementDamageGrowth: 0.18
+  quietGraceSeconds: 60
+  initialEliteChance: 0.02
+  finalEliteChance: 0.05

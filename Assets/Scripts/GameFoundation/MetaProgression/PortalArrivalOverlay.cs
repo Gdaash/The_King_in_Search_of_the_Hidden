@@ -7,6 +7,7 @@ namespace GameFoundation.MetaProgression
     public sealed class PortalArrivalOverlay : MonoBehaviour
     {
         [SerializeField] private SpriteRenderer overlay;
+        [SerializeField] private SpriteRenderer pavingOverlay;
         private float elapsed;
         private bool playing;
         private bool firstFramePending;
@@ -17,10 +18,8 @@ namespace GameFoundation.MetaProgression
         {
             elapsed=0;
             firstFramePending=true;
-            RenderPipelineManager.endCameraRendering+=OnCameraRendered;
             playing=overlay!=null && gameObject.scene.name=="World";
-            if(overlay==null)return;
-            overlay.enabled=playing;
+            if(playing) RenderPipelineManager.endCameraRendering+=OnCameraRendered;
             SetAlpha(playing?1:0);
         }
         private void Update()
@@ -30,8 +29,8 @@ namespace GameFoundation.MetaProgression
             // Scene loading and Unity's stale first-frame delta must not consume it.
             if(firstFramePending)return;
             elapsed=(float)(Time.realtimeSinceStartupAsDouble-startedAt);
+            playing=elapsed<TotalDuration;
             SetAlpha(AlphaAt(elapsed));
-            if(elapsed>=TotalDuration){playing=false;overlay.enabled=false;}
         }
         // The fade clock pauses during both flashes, so 2 s of fading + 0.4 s of flashes = 2.2 s.
         public static float AlphaAt(float time)
@@ -48,7 +47,26 @@ namespace GameFoundation.MetaProgression
             startedAt=Time.realtimeSinceStartupAsDouble;
             RenderPipelineManager.endCameraRendering-=OnCameraRendered;
         }
-        private void SetAlpha(float alpha){var color=overlay.color;color.a=alpha;overlay.color=color;}
-        private void OnDisable(){RenderPipelineManager.endCameraRendering-=OnCameraRendered;playing=false;if(overlay!=null)overlay.enabled=false;}
+        private void SetAlpha(float alpha)
+        {
+            SetLayer(overlay, alpha, playing);
+            SetLayer(pavingOverlay, alpha, playing);
+        }
+
+        private static void SetLayer(SpriteRenderer layer, float alpha, bool visible)
+        {
+            if (!layer) return;
+            var color = layer.color;
+            color.a = alpha;
+            layer.color = color;
+            layer.enabled = visible;
+        }
+
+        private void OnDisable()
+        {
+            RenderPipelineManager.endCameraRendering-=OnCameraRendered;
+            playing=false;
+            SetAlpha(0);
+        }
     }
 }

@@ -96,6 +96,7 @@ public class HumanUnit : MonoBehaviour, IEnemyAI
 
     private void Update()
     {
+        if (!_rb.simulated) return;
         if (TryGetComponent<Health>(out var health) && health.IsDead) return;
         if (_currentJob == null && !IsRecoveringCart && !_isReturningToWarehouse)
         {
@@ -185,7 +186,8 @@ public class HumanUnit : MonoBehaviour, IEnemyAI
     {
         if (_currentTarget == null) return;
 
-        if (Vector2.Distance(transform.position, _currentTarget.position) <= stopDistance)
+        float tolerance = _isReturningToWarehouse ? PortalUnitPassage.ArrivalTolerance : stopDistance;
+        if (Vector2.Distance(transform.position, _currentTarget.position) <= tolerance)
         {
             if (IsRecoveringCart)
             {

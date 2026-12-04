@@ -85,10 +85,7 @@ public static class CastleFeatureSetup
         Text title = CreateText("Title", root, new Vector2(0f, 285f), new Vector2(620f, 52f), font, 32);
         SetLocalized(title.gameObject, "base.castle_popup.title");
 
-        Button cautiousButton = CreateDecreeCard(root, source, font, "Cautious Warriors Card", new Vector2(0f, 120f),
-            "base.castle_popup.decree.cautious.name", "base.castle_popup.decree.cautious.description",
-            out Text cautiousButtonLabel, out Text cautiousState);
-        Button finishOffButton = CreateDecreeCard(root, source, font, "Finish Off Enemies Card", new Vector2(0f, -150f),
+        Button finishOffButton = CreateDecreeCard(root, source, font, "Finish Off Enemies Card", new Vector2(0f, 0f),
             "base.castle_popup.decree.finish_off.name", "base.castle_popup.decree.finish_off.description",
             out Text finishOffButtonLabel, out Text finishOffState);
 
@@ -104,9 +101,6 @@ public static class CastleFeatureSetup
 
         RoyalDecreePopupView view = root.gameObject.AddComponent<RoyalDecreePopupView>();
         SetObject(view, "closeButton", closeButton);
-        SetObject(view, "cautiousWarriorsButton", cautiousButton);
-        SetObject(view, "cautiousWarriorsButtonLabel", cautiousButtonLabel);
-        SetObject(view, "cautiousWarriorsState", cautiousState);
         SetObject(view, "finishOffEnemiesButton", finishOffButton);
         SetObject(view, "finishOffEnemiesButtonLabel", finishOffButtonLabel);
         SetObject(view, "finishOffEnemiesState", finishOffState);
@@ -201,8 +195,6 @@ public static class CastleFeatureSetup
         Add(table, "base.base_panel.castle.label", "Замок", "Castle");
         Add(table, "base.building.castle.description", "Позволяет издавать указы, меняющие работу систем.", "Issues decrees that change how game systems work.");
         Add(table, "base.castle_popup.title", "ЗАМОК", "CASTLE");
-        Add(table, "base.castle_popup.decree.cautious.name", "Не трус, а осторожный", "Not cowardly, but cautious");
-        Add(table, "base.castle_popup.decree.cautious.description", "Если здоровье воина упало ниже 10%, то воин бежит с поля боя в портал.", "If a warrior's health falls below 10%, they flee the battlefield through the portal.");
         Add(table, "base.castle_popup.decree.finish_off.name", "Бей раненых", "Finish off the wounded");
         Add(table, "base.castle_popup.decree.finish_off.description", "Лучники атакуют врагов с наименьшим процентом здоровья", "Archers attack enemies with the lowest health percentage.");
         Add(table, "base.castle.decree.enabled", "Указ включён", "Decree enabled");

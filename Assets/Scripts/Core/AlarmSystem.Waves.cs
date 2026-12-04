@@ -3,6 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
+using Formation = AlarmDifficultyTable.Formation;
 
 [Serializable]
 public sealed class AlarmWaveUnit
@@ -30,6 +31,7 @@ public partial class AlarmSystem
     public float WaveSecondsRemaining { get; private set; }
     public float WavePreparationDuration { get; private set; }
     public int WaveNumber { get; private set; }
+    public AlarmDifficultyTable.Formation CurrentFormation { get; private set; }
     public static int ProvokeRewardForSeconds(float seconds) => Mathf.FloorToInt(Mathf.Max(0, seconds) / 10f);
     public int ProvokeReward => CurrentWaveStage == WaveStage.Countdown ? ProvokeRewardForSeconds(WaveSecondsRemaining) * Mathf.Max(1, _activatedThresholds.Count) : 0;
     public bool CanProvoke => isActiveAndEnabled && CurrentWaveStage == WaveStage.Countdown && ProvokeReward > 0 && !GameFoundation.MetaProgression.WorldEscapeController.ResultsActive &&
@@ -53,6 +55,11 @@ public partial class AlarmSystem
     private readonly List<DirectedSpawnGroup> directedGroups = new();
     private Coroutine directedRoutine;
     private int directedWaveId;
+    private int stoppedWaveId;
+    private int finalWavesStarted;
+    private float blockedReinforcementSeconds;
+    public float ReinforcementDamageMultiplier { get; private set; } = 1f;
+    private readonly Dictionary<int, (int remaining, int tier)> uncompletedWaves = new();
     private bool continuousFirstRunWaves;
     private int pendingDirectedEnemies;
     private float nextTelegraphRefresh;
@@ -88,16 +95,27 @@ public partial class AlarmSystem
         {
             var threshold = CurrentWaveThreshold();
             if (threshold == null) { yield return null; continue; }
-            var composition = SelectComposition(threshold);
+            bool final = !continuousFirstRunWaves && threshold == thresholds[thresholds.Count - 1] && difficultyTable != null;
+            int waveDanger = thresholds.IndexOf(threshold) + 1;
+            compositionIndices.TryGetValue(threshold, out int repeat);
+            compositionIndices[threshold] = repeat + 1;
+            var composition = SelectComposition(threshold, repeat);
+            var route = difficultyTable?.encounterRoutes.Find(entry => entry.danger == expeditionDifficulty);
+            CurrentFormation = ChooseFormation(route, waveDanger, repeat);
+            composition = ShapeComposition(composition, route, waveDanger);
+            if (final && composition != null)
+            {
+                var larger = new AlarmWaveComposition { name = composition.name, groups = composition.groups };
+                foreach (var unit in composition.units)
+                    if (unit?.prefab != null && unit.count > 0)
+                        larger.units.Add(new AlarmWaveUnit { prefab = unit.prefab, count =
+                            IsLeader(unit.prefab, route) ? 1 : difficultyTable.FinalCount(unit.count, finalWavesStarted) });
+                composition = larger;
+            }
 #if UNITY_EDITOR
             composition = PrepareEditorWave(composition);
 #endif
             if (composition == null || composition.units.Count == 0) { yield return new WaitForSeconds(1); continue; }
-            if (!continuousFirstRunWaves)
-            {
-                directedCounts.Clear();
-                pendingDirectedEnemies = 0;
-            }
             foreach (var unit in composition.units)
             {
                 if (unit.prefab == null || unit.count <= 0) continue;
@@ -126,7 +144,9 @@ public partial class AlarmSystem
                 yield return null;
             }
             RefreshDirectedGroups();
-            int waveDanger = thresholds.IndexOf(threshold) + 1;
+            if (final) { finalWavesStarted++; RefreshEnemyLevel(); }
+            if (!continuousFirstRunWaves)
+                uncompletedWaves[directedWaveId] = (composition.units.Where(u => u.prefab != null).Sum(u => u.count), waveDanger);
             CurrentWaveStage = WaveStage.Attacking;
             GameSpeedControls.ResetForWave();
 #if UNITY_EDITOR
@@ -135,25 +155,35 @@ public partial class AlarmSystem
 #endif
             WaveChanged?.Invoke();
             CheckFirstWaveWeapon();
-            // A group appears together. Small batches only distribute initialization over frames.
             int ordinal = 0;
+            int planned = composition.units.Sum(entry => entry.count);
+            float eliteChance = continuousFirstRunWaves || difficultyTable == null ? 0f : difficultyTable.EliteChance(waveDanger, thresholds.Count);
             foreach (var unit in composition.units)
             {
                 if (unit.prefab == null) continue;
                 for (int i = 0; i < unit.count; i++)
                 {
+                    while (final && aliveEnemyCount >= difficultyTable.finalAliveLimit)
+                    {
+                        AdvanceBlockedReinforcements(Time.deltaTime);
+                        yield return null;
+                    }
+                    float delay = SpawnDelay(ordinal, planned);
+                    if (delay > 0) yield return new WaitForSeconds(delay);
                     var group = directedGroups[ordinal % directedGroups.Count];
-                    Vector2 offset = UnityEngine.Random.insideUnitCircle * waveClusterRadius;
-                    var instance = spawnPool.Rent(unit.prefab, group.position + (Vector3)offset, Quaternion.identity);
+                    Vector2 offset = FormationOffset(group, ordinal);
+                    var instance = spawnPool.Rent(unit.prefab, group.position + (Vector3)offset, Quaternion.identity,
+                        (CurrentFormation == AlarmDifficultyTable.Formation.Escort && IsLeader(unit.prefab, route)) ||
+                        (CurrentFormation == Formation.Boss && unit.prefab == route.eliteBoss) ||
+                        (CurrentFormation != AlarmDifficultyTable.Formation.Scouts && eliteChance > 0 && UnityEngine.Random.value < eliteChance));
                     RegisterSpawnedEnemy(unit.prefab, instance, directedWaveId);
                     if (++ordinal % 8 == 0) yield return null;
                 }
             }
             ClearDirectedGroups(animate: true);
-            // The first expedition keeps its 35-second cadence even if enemies survive.
-            if (continuousFirstRunWaves) continue;
-            while (pendingDirectedEnemies > 0) yield return null;
-            GameFoundation.MetaProgression.ExpeditionContracts.Record("wave", count: waveDanger);
+            // Final reinforcements and the introductory expedition use their own countdown regardless of survivors.
+            if (continuousFirstRunWaves || final) continue;
+            while (pendingDirectedEnemies > 0 && CurrentWaveThreshold() != thresholds[thresholds.Count - 1]) yield return null;
             CurrentWaveStage = WaveStage.Rest;
             WaveSecondsRemaining = 0;
             WaveChanged?.Invoke();
@@ -161,15 +191,13 @@ public partial class AlarmSystem
         }
     }
 
-    private AlarmWaveComposition SelectComposition(AlarmThreshold threshold)
+    private AlarmWaveComposition SelectComposition(AlarmThreshold threshold, int index)
     {
         if (usesForestWaves)
         {
             int alarmTier = thresholds.IndexOf(threshold) + 1;
             return difficultyTable.forestWaves.CreateWave(alarmTier, expeditionDifficulty);
         }
-        compositionIndices.TryGetValue(threshold, out int index);
-        compositionIndices[threshold] = index + 1;
         if (threshold.waves != null && threshold.waves.Count > 0)
             return threshold.waves[index % threshold.waves.Count];
         // Compatibility for existing authored/test tables until explicit compositions are set.
@@ -186,12 +214,116 @@ public partial class AlarmSystem
         return result;
     }
 
+    private Formation ChooseFormation(AlarmDifficultyTable.EncounterRoute route, int tier, int repeat)
+    {
+        if (route?.stages == null || route.stages.Length == 0) return Formation.Authored;
+        if (continuousFirstRunWaves || (expeditionDifficulty == 1 && WaveNumber < 2)) return Formation.Scouts;
+        int stage = Mathf.Clamp(tier - 1, 0, route.stages.Length - 1);
+        // Repeated alerts revisit the last two formations, including during the final siege.
+        int back = repeat % 4 == 1 ? 1 : repeat % 4 == 3 ? 2 : 0;
+        return route.stages[Mathf.Max(0, stage - back)];
+    }
+
+    private bool IsLeader(GameObject prefab, AlarmDifficultyTable.EncounterRoute route) => route != null &&
+        ((CurrentFormation == Formation.Boss && (prefab == route.boss || prefab == route.eliteBoss)) ||
+         (CurrentFormation == Formation.Escort && prefab == route.escortLeader));
+
+    private AlarmWaveComposition ShapeComposition(AlarmWaveComposition original, AlarmDifficultyTable.EncounterRoute route, int tier)
+    {
+        if (original == null || CurrentFormation == Formation.Authored) return original;
+        var wave = new AlarmWaveComposition { name = original.name };
+        int count = original.units.Sum(unit => unit.count);
+        void Add(GameObject prefab, int amount)
+        {
+            if (prefab && amount > 0) wave.units.Add(new AlarmWaveUnit { prefab = prefab, count = amount });
+        }
+        switch (CurrentFormation)
+        {
+            case Formation.Scouts:
+                GameObject scout = UnityEngine.Random.value < .35f ? difficultyTable.flyingScout : difficultyTable.scout;
+                int scouts = Mathf.Clamp(count, 2, 3 + expeditionDifficulty / 2);
+                Add(scout, scouts);
+                wave.groups = Mathf.Min(4, scouts);
+                break;
+            case Formation.Surround:
+                int swarm = Mathf.Clamp(count * 2, 12, 72);
+                Add(difficultyTable.scout, swarm / 2);
+                Add(difficultyTable.flyingScout, swarm - swarm / 2);
+                wave.groups = 6;
+                break;
+            case Formation.Spiders:
+                Add(difficultyTable.smallSpider, Mathf.Clamp(count, difficultyTable.spiderPackSize, 3 * difficultyTable.spiderPackSize));
+                break;
+            case Formation.Boss:
+                Add(tier >= route.stages.Length && route.eliteBoss ? route.eliteBoss : route.boss, 1);
+                break;
+            case Formation.Escort:
+                Add(route.escortLeader, 1);
+                foreach (var unit in original.units)
+                    if (unit.prefab != route.escortLeader) Add(unit.prefab, unit.count);
+                if (wave.units.Count == 1) Add(difficultyTable.scout, Mathf.Max(3, tier));
+                break;
+            default:
+                wave.units.AddRange(original.units);
+                break;
+        }
+        return wave.units.Count > 0 ? wave : original;
+    }
+
+    private float SpawnDelay(int index, int count)
+    {
+        if (index == 0) return 0;
+        return CurrentFormation switch
+        {
+            Formation.Scouts => difficultyTable.scoutSpacing,
+            Formation.Stream => Mathf.Min(difficultyTable.streamSpacing, 12f / count),
+            Formation.Front when index % 4 == 0 => Mathf.Min(difficultyTable.frontSpacing, 32f / count),
+            Formation.Spiders when index % difficultyTable.spiderPackSize == 0 => .8f,
+            _ => 0
+        };
+    }
+
+    private Vector2 FormationOffset(DirectedSpawnGroup group, int index)
+    {
+        Vector2 parallel = ((Vector2)group.position - (Vector2)GetMapCenter()).normalized;
+        Vector2 across = new Vector2(-parallel.y, parallel.x);
+        return CurrentFormation switch
+        {
+            Formation.Stream => across * UnityEngine.Random.Range(-.07f, .07f),
+            Formation.Front => across * ((index % 4 - 1.5f) * .55f),
+            Formation.Spiders => across * ((index % 4 - 1.5f) * .29f) +
+                parallel * ((index % difficultyTable.spiderPackSize / 4) * .28f),
+            Formation.Escort when index == 0 => Vector2.zero,
+            _ => UnityEngine.Random.insideUnitCircle * waveClusterRadius
+        };
+    }
+
+    private void AdvanceBlockedReinforcements(float seconds)
+    {
+        blockedReinforcementSeconds += seconds;
+        float interval = Mathf.Max(.1f, WavePreparationDuration);
+        int ticks = Mathf.FloorToInt(blockedReinforcementSeconds / interval);
+        if (ticks == 0) return;
+        blockedReinforcementSeconds -= ticks * interval;
+        ReinforcementDamageMultiplier = (float)Math.Min(1e20, ReinforcementDamageMultiplier *
+            Math.Pow(1.0 + difficultyTable.blockedReinforcementDamageGrowth, ticks));
+    }
+
     internal void RemoveDirectedWaveEnemy(int waveId, GameObject prefab)
     {
-        if ((continuousFirstRunWaves ? waveId <= 0 || waveId > directedWaveId : waveId != directedWaveId) ||
+        if (waveId <= stoppedWaveId || waveId > directedWaveId ||
             !directedCounts.TryGetValue(prefab, out int count) || count <= 0) return;
         directedCounts[prefab] = count - 1;
         pendingDirectedEnemies = Mathf.Max(0, pendingDirectedEnemies - 1);
+        if (uncompletedWaves.TryGetValue(waveId, out var wave))
+        {
+            if (wave.remaining > 1) uncompletedWaves[waveId] = (wave.remaining - 1, wave.tier);
+            else
+            {
+                uncompletedWaves.Remove(waveId);
+                GameFoundation.MetaProgression.ExpeditionContracts.Record("wave", count: wave.tier);
+            }
+        }
         WaveChanged?.Invoke();
     }
 
@@ -203,9 +335,10 @@ public partial class AlarmSystem
         else if (avoidPreviousSpawnPoints) waveDirectionAngle = Mathf.Repeat(waveDirectionAngle + UnityEngine.Random.Range(45f, 315f), 360f);
         hasWaveDirection = true;
         float angle = waveDirectionAngle;
-        for (int i = 0; i < Mathf.Clamp(count, 1, 3); i++)
+        count = Mathf.Clamp(count, 1, 6);
+        for (int i = 0; i < count; i++)
         {
-            float radians = (angle + i * 360f / Mathf.Clamp(count, 1, 3)) * Mathf.Deg2Rad;
+            float radians = (angle + i * 360f / count) * Mathf.Deg2Rad;
             var group = new DirectedSpawnGroup { direction = new Vector2(Mathf.Cos(radians), Mathf.Sin(radians)) };
             var go = new GameObject("Wave spawn telegraph");
             UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(go, gameObject.scene);
@@ -232,7 +365,8 @@ public partial class AlarmSystem
                 outerRadius = Mathf.Max(outerRadius, Mathf.Sqrt(distance));
                 if (!hex.IsBlocked || distance < .01f) continue;
 
-                int priority = Vector2.Dot(delta, group.direction) > 0 ? 0 : 2;
+                float alignment = Vector2.Dot(delta.normalized, group.direction);
+                int priority = alignment >= .86f ? 0 : alignment > 0 ? 1 : 2;
                 if (used.Contains(hex)) priority += 4;
                 if (priority > bestPriority || (priority == bestPriority && distance >= nearest)) continue;
                 best = hex;
@@ -267,8 +401,13 @@ public partial class AlarmSystem
         if (directedRoutine != null) StopCoroutine(directedRoutine);
         directedRoutine = null;
         continuousFirstRunWaves = false;
-        directedWaveId++;
+        stoppedWaveId = directedWaveId++;
         directedCounts.Clear();
+        compositionIndices.Clear();
+        uncompletedWaves.Clear();
+        finalWavesStarted = 0;
+        blockedReinforcementSeconds = 0;
+        ReinforcementDamageMultiplier = 1f;
         pendingDirectedEnemies = 0;
         hasWaveDirection = false;
         ClearDirectedGroups();

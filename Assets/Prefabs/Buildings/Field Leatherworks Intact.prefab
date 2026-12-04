@@ -108,7 +108,7 @@ MonoBehaviour:
   recipes:
   - id: LeatherArmor
     input: {fileID: 11400000, guid: bd28f47270b34f54adfd9cd60e4a1fe2, type: 2}
-    inputAmount: 1
+    inputAmount: 2
     secondaryInput: {fileID: 0}
     secondaryAmount: 0
     output: {fileID: 11400000, guid: a88213d329024a53b1f376a3a6995184, type: 2}
@@ -117,11 +117,14 @@ MonoBehaviour:
     rollSuccess: 0
     baseSuccessPercent: 100
     successUpgrade: 0
+    gearHealth: 22
+    gearArmor: 1
+    speedPenalty: 0
   - id: Sling
     input: {fileID: 11400000, guid: bd28f47270b34f54adfd9cd60e4a1fe2, type: 2}
     inputAmount: 1
-    secondaryInput: {fileID: 0}
-    secondaryAmount: 0
+    secondaryInput: {fileID: 11400000, guid: 284eb4cb90c74901b232ed4b4eb8d3c3, type: 2}
+    secondaryAmount: 1
     output: {fileID: 11400000, guid: 97bd517d1bb98ff4b9da0cfebb78104b, type: 2}
     outputAmount: 1
     seconds: 1.3

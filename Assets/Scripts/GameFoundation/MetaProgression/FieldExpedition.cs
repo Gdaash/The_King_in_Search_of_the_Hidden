@@ -7,7 +7,7 @@ using UnityEngine;
 
 namespace GameFoundation.MetaProgression
 {
-    public enum FieldSite { Empty, Apples, Chickens, Timber, Stone, Boars, Wheat, Iron, Coal, MagicOre, Silk, Ruins, Carts, Carpenter, Forge, Leatherworks, CharcoalPit, Mill, RefugeeCamp, Sawmill, Armory, Smelter, Tannery, Bakery }
+    public enum FieldSite { Empty, Apples, Chickens, Timber, Stone, Boars, Wheat, Iron, Coal, MagicOre, Silk, Ruins, Carts, Carpenter, Forge, Leatherworks, CharcoalPit, Mill, RefugeeCamp, Sawmill, Armory, Smelter, Tannery, Bakery, ParadiseGarden }
 
     [CreateAssetMenu(menuName = "Game Foundation/World/Field Expedition")]
     public sealed class FieldExpedition : ScriptableObject
@@ -72,6 +72,10 @@ namespace GameFoundation.MetaProgression
         public Sprite refugeeCampSurveyIcon;
         [Range(0, 1), Tooltip("Шанс естественного лагеря на каждый игровой гекс с четвёртого кольца, в процентах.")]
         public float refugeeCampPercent = .12f;
+        [Header("Райский сад")]
+        public GameObject paradiseGardenPrefab;
+        [Range(0, 1), Tooltip("Вероятность одного сада на лесную вылазку.")]
+        public float paradiseGardenChance = .08f;
         [Header("Награды за опасность")]
         [Min(1)] public float ruinQuantityAtMax = 2f, ruinChanceAtMax = 2.5f;
         [Range(0,1)] public float loadedCartChanceAtMax = .65f, premiumCargoRollAtMax = .65f;
@@ -155,6 +159,7 @@ namespace GameFoundation.MetaProgression
             SaveSlotPrefs.Save();
         }
         public static string Name(FieldSite kind) => GameFoundation.Localization.GameText.Get(kind switch {
+            FieldSite.ParadiseGarden => "Райский сад",
             FieldSite.Sawmill=>"Лесопилка",FieldSite.Armory=>"Оружейная мастерская",FieldSite.Smelter=>"Плавильня",
             FieldSite.Tannery=>"Дубильня",FieldSite.Bakery=>"Пекарня",FieldSite.Carpenter=>"Столярный цех",FieldSite.Forge=>"Кузница",FieldSite.Leatherworks=>"Кожевенная мастерская",
             FieldSite.CharcoalPit=>"Яма углежога",FieldSite.Mill=>"Мельница",FieldSite.RefugeeCamp=>"Лагерь беженцев",_=>kind.ToString()});
@@ -383,6 +388,19 @@ namespace GameFoundation.MetaProgression
                     if (old != null) old.source = trainingSite.source;
                     trainingSite.source = sources.First(s => s.site == target);
                     trainingSite.variantRoll = 1;
+                }
+            }
+            if (place?.LocationId == "forest" && paradiseGardenPrefab != null)
+            {
+                var gardenRandom = new System.Random(seed ^ 0x51AD);
+                if (gardenRandom.NextDouble() < paradiseGardenChance)
+                {
+                    var clearings = cells.Where(c => c.ring > 2 && c.source.site == FieldSite.Empty).ToList();
+                    if (clearings.Count > 0)
+                        clearings[gardenRandom.Next(clearings.Count)].source = new Source
+                        {
+                            site = FieldSite.ParadiseGarden, variants = new[] { paradiseGardenPrefab }
+                        };
                 }
             }
             float brokenChance = Mathf.Lerp(brokenWorkshopChance, brokenWorkshopChanceAtMax, DifficultyFraction(selected));

@@ -41,8 +41,7 @@ namespace GameFoundation.Base
         private LocalizationService language;
         private int selected;
         private RangeTrainingTabs rangeTraining;
-        private Button spearmenTab, slingersTab, knightsTab;
-        private bool slingersSelected;
+        private Button knightsTab;
 
         private void Awake()
         {
@@ -230,7 +229,6 @@ namespace GameFoundation.Base
                 button.onClick.AddListener(() => { selected = i; Refresh(); });
             }
 
-            AddBarracksTabs();
             AddFortTabs();
 
             heading = Label(details, titleTemplate, "Section title", new Vector2(1076, 42), new Vector2(0, 407), 24, TextAnchor.MiddleLeft);
@@ -281,6 +279,20 @@ namespace GameFoundation.Base
             foreach (string name in new[] { "Artwork Frame", "Title", "Close", "Available Caption", "Arm Cost", "Cost Caption", "Recruitment Recipe", "Food Per Warrior", "Squad Food", "Upgrade Details", "Deployment Hint" })
                 window.Find(name)?.gameObject.SetActive(false);
 
+            if (page == barracksPopup)
+            {
+                foreach (Transform child in window)
+                    child.gameObject.SetActive(child.name == "Equipment" || child.name == "Recruit Training");
+                if (window.Find("Equipment") == null)
+                {
+                    var equipment = FieldControls.Panel(window, "Barracks Equipment");
+                    equipment.name = "Equipment";
+                }
+                Move(window, "Equipment", 0, 0, 1076, 740);
+                Move(window, "Recruit Training", 263, -173, 472, 238);
+                return;
+            }
+
             Move(window, "Archers Tab", -422, TrainingTabCenter, 184, TrainingTabHeight);
             Move(window, "Slingers Tab", -226, TrainingTabCenter, 184, TrainingTabHeight);
             Move(window, "Stock", -324, 282, TrainingColumnWidth, 58);
@@ -308,41 +320,6 @@ namespace GameFoundation.Base
             foreach (RectTransform child in card)
                 child.anchoredPosition += Vector2.down * 10f;
             card.GetComponent<UnitDescriptionView>().UseFixedHeight();
-        }
-
-        private void AddBarracksTabs()
-        {
-            var view = barracksPopup.GetComponent<MilitaryTrainingView>();
-            GameFoundation.Quests.QuestTutorialArrow.Attach(view.ArmButton, () => slingersSelected == false &&
-                view.ArmButton.IsInteractable() && GameFoundation.Quests.RequiredTutorialProgress.NeedsRecruitment, pointFromLeft: true);
-            var definition = view.GetComponentInChildren<UnitDescriptionView>(true).Definition;
-            var spear = ResourceCatalog.Find("Spear");
-            var spearman = ResourceCatalog.Find("Spearman");
-            var window = view.transform.Find("Window");
-            var template = archeryRangePopup.transform.Find("Window/Archers Tab").GetComponent<Button>();
-            spearmenTab = AddTrainingTab(template, window, "base.barracks.spearmen", -422);
-            GameFoundation.Quests.QuestTutorialArrow.Attach(spearmenTab, () => slingersSelected && GameFoundation.Quests.RequiredTutorialProgress.NeedsRecruitment, pointFromLeft: true);
-            slingersTab = AddTrainingTab(template, window, "base.range.slingers", -226);
-            spearmenTab.onClick.AddListener(() =>
-            {
-                slingersSelected = false;
-                view.SelectUnit(spear, spearman, definition);
-                RefreshBarracksIndicators(view);
-            });
-            slingersTab.onClick.AddListener(() =>
-            {
-                slingersSelected = true;
-                rangeTraining.SelectSlinger(view);
-                RefreshBarracksIndicators(view);
-            });
-            spearmenTab.onClick.Invoke();
-        }
-
-        private void RefreshBarracksIndicators(MilitaryTrainingView view)
-        {
-            RangeTrainingTabs.Tint(spearmenTab, !slingersSelected,
-                view.CanArm(ResourceCatalog.Find("Spear"), ResourceCatalog.Find("Spearman")));
-            RangeTrainingTabs.Tint(slingersTab, slingersSelected, rangeTraining.CanTrainSlinger(view));
         }
 
         private void AddFortTabs()
@@ -388,7 +365,7 @@ namespace GameFoundation.Base
                 pages[i].SetActive(i == selected && !needsBuild);
             }
 
-            if (selected == 0) RefreshBarracksIndicators(barracksPopup.GetComponent<MilitaryTrainingView>());
+            if (selected == 0) barracksPopup.GetComponentInChildren<BarracksEquipmentView>(true)?.Refresh();
             if (selected == 1 && archeryRangePopup.activeInHierarchy) rangeTraining.RefreshIndicators();
             if (selected == 2) RangeTrainingTabs.Tint(knightsTab, true, fortPopup.GetComponent<MilitaryTrainingView>().CanArmWarrior);
             RefreshGarrison();

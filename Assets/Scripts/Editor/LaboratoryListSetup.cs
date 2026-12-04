@@ -52,8 +52,9 @@ public static class LaboratoryListSetup
         try
         {
             var view = root.GetComponent<LaboratoryUpgradeList>();
+            var groups = table.Levels.Select(e => e.GroupId).ToHashSet();
             foreach (var row in root.GetComponentsInChildren<LaboratoryUpgradeRow>(true))
-                if (!table.entries.Any(e => e.GroupId == row.groupId)) Object.DestroyImmediate(row.gameObject);
+                if (!groups.Contains(row.groupId)) Object.DestroyImmediate(row.gameObject);
             view.Refresh();
             PrefabUtility.SaveAsPrefabAsset(root, PopupPath);
         }
@@ -179,7 +180,7 @@ public static class LaboratoryListSetup
         var costTitle = Text("Price Caption", cost, "Стоимость", 220, 40, -110, 0, 22); Localize(costTitle, "laboratory.price");
         view.detailCostIcon = Image(Rect("Resource Icon", cost, 48, 48, 137, 0), Color.white);
         view.detailCost = Text("Amount", cost, "1", 64, 40, 201, 0, 26, TextAnchor.MiddleCenter);
-        view.detailStatus = Text("Purchase Hint", detail, "Нажмите на улучшение слева, чтобы изучить", 464, 62, 0, -269, 18);
+        view.detailStatus = Text("Purchase Hint", detail, string.Empty, 464, 62, 0, -269, 18);
         foreach (var g in table.entries.GroupBy(e => e.GroupId).OrderBy(g => g.First().requiredPurchases))
         {
             var row = (GameObject)PrefabUtility.InstantiatePrefab(view.rowPrefab.gameObject, content); row.name = g.Key;
@@ -254,7 +255,6 @@ public static class LaboratoryListSetup
         Add("laboratory.price", "Стоимость", "Cost");
         Add("laboratory.maximum", "Все уровни этого улучшения изучены", "All levels of this upgrade learned");
         Add("laboratory.unlock_hint", "Изучайте другие улучшения, чтобы открыть этот уровень", "Learn other upgrades to unlock this level");
-        Add("laboratory.buy_hint", "Нажмите на улучшение слева, чтобы изучить", "Click the upgrade on the left to learn it");
         var enNames = new Dictionary<string, string> { [ScientificUpgrades.PortalArrows] = "Magic arrows", [ScientificUpgrades.SharpAxes] = "Sharp axes",
             [ScientificUpgrades.QuietScouting] = "Quiet scouting", [ScientificUpgrades.StrongWalls] = "Strong walls", [ScientificUpgrades.FastHex] = "Hex exploration",
             [ScientificUpgrades.WarriorBaseRegen] = "Field infirmary", ["light_beams"] = "Light beams" };

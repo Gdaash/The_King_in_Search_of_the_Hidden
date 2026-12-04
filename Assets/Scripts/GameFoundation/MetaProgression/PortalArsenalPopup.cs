@@ -432,7 +432,7 @@ namespace GameFoundation.MetaProgression
                 weaponRing.rectTransform.sizeDelta = new Vector2(headingAreaWidth, 758);
                 weaponRing.raycastTarget = false;
                 lines = lines.Where(line => line.key is not ("energyPerMinute" or "echoDelay")).ToList();
-                weaponRing.Build(preview, icon, description.font != null ? description.font : Resources.Load<TMP_FontAsset>("Fonts/Pixellari Reading UI"), lines, key => StatIcon(key, damageType));
+                weaponRing.Build(preview, icon, description.font != null ? description.font : Resources.Load<TMP_FontAsset>("Fonts/Pixellari Reading UI"), lines, key => StatIcon(key, damageType), Balance.minimumRingAttackInterval, Balance.FindWeapon(preview));
                 CreateRingControls(weaponRing, lines, damageType);
             }
             SetRingLocked(detail, !unlocked);
@@ -803,9 +803,11 @@ namespace GameFoundation.MetaProgression
 
             var magicOre = ResourceCatalog.Find("MagicOre");
             var upgrade = ResourceControl(T("ring.upgrade", "Улучшить"), ring.UpgradePrice, 0, 0, 286, magicOre?.resourceIcon);
-            Hint(upgrade, () => GameFoundation.Base.EntityBalance.RingGrowthText(T("ring.upgrade_hint", "Базовая характеристика улучшается на 10% от исходного значения.\nЗначения во всех ячейках сектора увеличиваются на 100% от их исходных значений с сохранением знака.")), above: false);
-            var upgradeAmount = upgrade.transform.Find("Resource amount").GetComponent<TMP_Text>();
             int selectedSector = -1;
+            Hint(upgrade, () => ring.AtUpgradeLimit(selectedSector)
+                ? GameFoundation.Base.PortalPopupView.Tr("base.upgrade.max", "Максимум")
+                : GameFoundation.Base.EntityBalance.RingGrowthText(T("ring.upgrade_hint", "Базовая характеристика улучшается на 10% от исходного значения.\nЗначения во всех ячейках сектора увеличиваются на 100% от их исходных значений с сохранением знака.")), above: false);
+            var upgradeAmount = upgrade.transform.Find("Resource amount").GetComponent<TMP_Text>();
             upgrade.onClick.AddListener(() => { if (!ringLocked) { ring.Upgrade(selectedSector); Refresh(); } });
             GameFoundation.Quests.QuestTutorialArrow.Attach(upgrade, () => ring.Weapon == PortalTowerBalance.Weapon.Bolts && GameFoundation.Quests.RequiredTutorialProgress.RingUpgrade, pointFromLeft:true, stepId:"ring.upgrade");
             upgrade.gameObject.SetActive(false);
@@ -839,7 +841,7 @@ namespace GameFoundation.MetaProgression
                         int price = ring.UpgradePrice;
                         upgradeAmount.text = price.ToString();
                         upgradeAmount.color = ButtonVisualTheme.PriceColor(oreStock, price);
-                        upgrade.interactable = oreStock >= price;
+                        upgrade.interactable = oreStock >= price && ring.CanUpgradeSector(selectedSector);
                     }
                     unlockElapsed = ring.HasGeneratedRing ? Mathf.Min(1, unlockElapsed + Time.unscaledDeltaTime / .32f) : 0;
                     foreach (var (edit, button, shade, padlock) in edits)
@@ -923,7 +925,7 @@ namespace GameFoundation.MetaProgression
                 for (int i = 0; i < lines.Count; i++)
                 {
                     var line = lines[i];
-                    float final = WeaponRingDiagram.Resolve(line.key, line.amount, ring.OffsetFor(line.key));
+                    float final = ring.ValueFor(line.key, line.amount);
                     float baseline = WeaponRingDiagram.QuantizedBase(line.key, line.amount);
                     bool lowerIsBetter = WeaponRingDiagram.LowerIsBetter(line.key);
                     bool improved = lowerIsBetter ? final < baseline : final > baseline;

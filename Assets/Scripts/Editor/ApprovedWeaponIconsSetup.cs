@@ -40,7 +40,8 @@ public static class ApprovedWeaponIconsSetup
   var source=new Texture2D(2,2,TextureFormat.RGBA32,false);
   source.LoadImage(File.ReadAllBytes("Art/WeaponArtReview-20261020/redesign-v1.png"));
   int[] tops={53,229,403,559,733,907};
-  for(int i=0;i<Names.Length;i++)
+  // The first 16 icons are authored tower artwork from hex1 (17).psd.
+  for(int i=16;i<Names.Length;i++)
   {
    int cell=Cells[i],col=cell%8,row=cell/8;
    int x=9+col*175,y=tops[row]+6,w=156,h=(row==2?108:122);

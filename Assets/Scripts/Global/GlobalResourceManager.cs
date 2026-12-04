@@ -3,6 +3,7 @@ using UnityEngine;
 using System;
 using System.Collections.Generic;
 using GameFoundation.MetaProgression;
+using GameFoundation.Base;
 
 [System.Serializable]
 public class ResourceInitialValue
@@ -87,6 +88,8 @@ public class GlobalResourceManager : MonoBehaviour
         if (Application.isPlaying && Instance == this && GameFoundation.UI.BaseResourceFeedback.TryDeliver(type, delta)) return;
         if (Application.isPlaying && Instance == this)
             DayResourceLedger.RecordResourceChange(type, amount - GetResourceAmount(type));
+        if (delta < 0) MilitaryExperienceService.LimitResidents(type, amount);
+        EquipmentStock.Change(type, amount-delta, amount);
         PlayerPrefs.SetInt(saveKeyPrefix + type.Id, amount);
         PlayerPrefs.Save();
         if (Application.isPlaying && Instance == this)
@@ -172,7 +175,8 @@ public class GlobalResourceManager : MonoBehaviour
         if (!availableResources.Contains(resource)) availableResources.Add(resource);
     }
 
-    public void AddResource(ResourceType type, int amount)
+    public void AddResource(ResourceType type, int amount) => AddResource(type,amount,null);
+    public void AddResource(ResourceType type, int amount, EquipmentItem item)
     {
         using var save = PlayerPrefs.Batch();
         if (type == null) return;
@@ -181,11 +185,13 @@ public class GlobalResourceManager : MonoBehaviour
             if (amount < 0) { TrySpendResource(type, -amount); return; }
             type = ResourceCatalog.Find("Apple");
         }
-        if (GameFoundation.UI.BaseResourceFeedback.TryDeliver(type, amount)) return;
+        if (GameFoundation.UI.BaseResourceFeedback.TryDeliver(type, amount, item)) return;
         if (!_resourceAmounts.ContainsKey(type)) _resourceAmounts[type] = 0;
 
         GameFoundation.UI.BaseResourceFeedback.Changed(type, amount);
         DayResourceLedger.RecordResourceChange(type, amount);
+        if (amount < 0) MilitaryExperienceService.LimitResidents(type, _resourceAmounts[type]+amount);
+        EquipmentStock.Change(type,_resourceAmounts[type],_resourceAmounts[type]+amount,item);
         _resourceAmounts[type] += amount;
         SaveResource(type);
         OnResourceChanged?.Invoke(type, _resourceAmounts[type]);
@@ -204,6 +210,8 @@ public class GlobalResourceManager : MonoBehaviour
         {
             GameFoundation.UI.BaseResourceFeedback.Changed(type, -cost);
             DayResourceLedger.RecordResourceChange(type, -cost);
+            if (cost > 0) MilitaryExperienceService.LimitResidents(type, _resourceAmounts[type]-cost);
+            EquipmentStock.Change(type,_resourceAmounts[type],_resourceAmounts[type]-cost);
             _resourceAmounts[type] -= cost;
             SaveResource(type);
             OnResourceChanged?.Invoke(type, _resourceAmounts[type]);
@@ -217,7 +225,7 @@ public class GlobalResourceManager : MonoBehaviour
 
     public bool TryExchangeResources(ResourceType inputA, int inputAAmount,
         ResourceType inputB, int inputBAmount, ResourceType output, int outputAmount,
-        ResourceType inputC = null, int inputCAmount = 0)
+        ResourceType inputC = null, int inputCAmount = 0, EquipmentItem weapon = null, EquipmentItem armor = null, bool immediateOutput = false)
     {
         if (inputA == null || inputB == null || output == null ||
             inputAAmount < 0 || inputBAmount < 0 || inputCAmount < 0 || outputAmount < 0 ||
@@ -228,10 +236,10 @@ public class GlobalResourceManager : MonoBehaviour
         AddAmount(costs, inputA, inputAAmount);
         AddAmount(costs, inputB, inputBAmount);
         if (inputCAmount > 0) AddAmount(costs, inputC, inputCAmount);
-        return ApplyExchange(costs, output, outputAmount);
+        return ApplyExchange(costs, output, outputAmount, weapon, armor, immediateOutput);
     }
 
-    private bool ApplyExchange(Dictionary<ResourceType, int> costs, ResourceType output, int outputAmount)
+    private bool ApplyExchange(Dictionary<ResourceType, int> costs, ResourceType output, int outputAmount, EquipmentItem weapon = null, EquipmentItem armor = null, bool immediateOutput = false)
     {
         var group = ResourceCatalog.Find("Berry");
         if (group != null && costs.Remove(group, out int foodNeeded))
@@ -260,13 +268,15 @@ public class GlobalResourceManager : MonoBehaviour
         }
         if (output != null)
         {
-            if (GameFoundation.UI.BaseResourceFeedback.TryDeliver(output, outputAmount)) outputAmount = 0;
+            if (!immediateOutput && GameFoundation.UI.BaseResourceFeedback.TryDeliver(output, outputAmount)) outputAmount = 0;
             DayResourceLedger.RecordResourceChange(output, outputAmount);
             changes[output] = (changes.TryGetValue(output, out int remaining) ? remaining : GetResourceAmount(output)) + outputAmount;
         }
         foreach (var change in changes)
         {
             GameFoundation.UI.BaseResourceFeedback.Changed(change.Key, change.Value - GetResourceAmount(change.Key));
+            if (change.Value < GetResourceAmount(change.Key)) MilitaryExperienceService.LimitResidents(change.Key, change.Value);
+            EquipmentStock.Change(change.Key,GetResourceAmount(change.Key),change.Value, weapon?.type==change.Key.Id ? weapon : armor);
             _resourceAmounts[change.Key] = change.Value;
             PlayerPrefs.SetInt(saveKeyPrefix + change.Key.Id, change.Value);
         }

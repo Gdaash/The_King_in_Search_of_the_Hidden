@@ -10,6 +10,7 @@ public class Warehouse : MonoBehaviour
 
     [Header("Настройки склада")]
     [SerializeField] private Transform spawnPoint;
+    [SerializeField] private Material portalTravellerMaterial;
     public float checkRadius = 2f;
     [SerializeField] private GameObject humanPrefab;
     [SerializeField] private ResourceType humanResourceType;
@@ -50,13 +51,29 @@ public class Warehouse : MonoBehaviour
     public Vector3 GetSpawnPoint() => spawnPoint != null ? spawnPoint.position : transform.position;
     public Transform GetSpawnPointTransform() => spawnPoint != null ? spawnPoint : transform;
 
+    public GameObject SpawnTraveller(GameObject prefab)
+    {
+        var unit = CreateTraveller(prefab, GetSpawnPoint());
+        PortalUnitPassage.Play(unit, GetSpawnPointTransform(), portalTravellerMaterial, false);
+        return unit;
+    }
+
+    internal void ShowPortalEntry(GameObject unit) =>
+        PortalUnitPassage.Play(unit, GetSpawnPointTransform(), portalTravellerMaterial, true);
+
+    private GameObject CreateTraveller(GameObject prefab, Vector3 position)
+    {
+        var unit = Instantiate(prefab, position, Quaternion.identity);
+        PortalDoorwayDepth.Bind(unit, GetSpawnPointTransform());
+        return unit;
+    }
+
     public HumanUnit SpawnHumanForJob(ResourceRequester job, ResourceType resourceType, bool shouldReserve = true)
     {
         if (humanPrefab == null || resourceType == null || GlobalResourceManager.Instance == null) return null;
         if (GlobalResourceManager.Instance.GetResourceAmount(resourceType) <= 0) return null;
 
-        Vector3 spawnPos = GetSpawnPoint() + new Vector3(Random.Range(-0.5f, 0.5f), Random.Range(-0.5f, 0.5f), 0);
-        GameObject humanObj = Instantiate(humanPrefab, spawnPos, Quaternion.identity);
+        GameObject humanObj = SpawnTraveller(humanPrefab);
         HumanUnit human = humanObj.GetComponent<HumanUnit>();
         if (human != null) human.AssignTask(job, shouldReserve);
         return human;
@@ -67,7 +84,7 @@ public class Warehouse : MonoBehaviour
         if (cart == null || !cart.IsRecoverableCart || cart.isReserved || cart.gameObject.scene != gameObject.scene ||
             humanPrefab == null || porterPrefab == null || !porterPrefab.TryGetComponent<Porter>(out _) ||
             OrderManager.CountHumansAtPortal(humanResourceType) < 1) return false;
-        var worker = Instantiate(humanPrefab, GetSpawnPoint(), Quaternion.identity);
+        var worker = SpawnTraveller(humanPrefab);
         if (!worker.TryGetComponent<HumanUnit>(out var human))
         {
             Destroy(worker);
@@ -81,7 +98,7 @@ public class Warehouse : MonoBehaviour
     {
         if (human == null || cart == null || !cart.IsRecoverableCart || !cart.isReserved ||
             !cart.gameObject.activeInHierarchy || porterPrefab == null) return false;
-        var porterObject = Instantiate(porterPrefab, human.transform.position, Quaternion.identity);
+        var porterObject = CreateTraveller(porterPrefab, human.transform.position);
         if (!porterObject.TryGetComponent<Porter>(out var porter))
         {
             Destroy(porterObject);
@@ -102,6 +119,7 @@ public class Warehouse : MonoBehaviour
     {
         if (human == null) return;
         if (!human.TryCompletePortalReturn()) return;
+        ShowPortalEntry(human.gameObject);
         if (human.PortalCargo != null) DepositResource(human.PortalCargo);
     }
 
@@ -110,7 +128,7 @@ public class Warehouse : MonoBehaviour
     public bool SendHumanHomeFrom(Vector3 position, float healthFraction = 1f, ResourceType cargo = null)
     {
         if (humanPrefab == null) return false;
-        GameObject humanObject = Instantiate(humanPrefab, position, Quaternion.identity);
+        GameObject humanObject = CreateTraveller(humanPrefab, position);
         if (humanObject.TryGetComponent(out HumanUnit human))
         {
             human.PortalCargo = cargo;
@@ -138,8 +156,7 @@ public class Warehouse : MonoBehaviour
         if (!GlobalResourceManager.Instance.TrySpendResource(cartResourceType, 1))
             return null;
 
-        Vector3 spawnPos = GetSpawnPoint() + new Vector3(Random.Range(-0.5f, 0.5f), Random.Range(-0.5f, 0.5f), 0);
-        GameObject porterObj = Instantiate(porterPrefab, spawnPos, Quaternion.identity);
+        GameObject porterObj = SpawnTraveller(porterPrefab);
         var porter = porterObj.GetComponent<Porter>();
         porter.InitializeCart(cartResourceType);
         return porter;
@@ -152,6 +169,7 @@ public class Warehouse : MonoBehaviour
     {
         if (porter == null || cartResourceType == null || GlobalResourceManager.Instance == null) return;
         if (!porter.TryCompletePortalReturn()) return;
+        ShowPortalEntry(porter.gameObject);
         if (porter.RecoveredCart && gameObject.scene.name == "World")
             GameFoundation.MetaProgression.ExpeditionContracts.Record("cart");
         porter.gameObject.SetActive(false);
@@ -197,7 +215,7 @@ public class Warehouse : MonoBehaviour
         }
         if (GlobalResourceManager.Instance != null && type != null)
         {
-            GlobalResourceManager.Instance.AddResource(type, 1);
+            GlobalResourceManager.Instance.AddResource(type, 1, item?.Equipment);
             if (gameObject.scene.name == "World")
             {
                 GameFoundation.MetaProgression.ExpeditionContracts.Record("deliver", type.Id);

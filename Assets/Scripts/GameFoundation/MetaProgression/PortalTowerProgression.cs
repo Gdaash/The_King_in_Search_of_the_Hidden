@@ -45,7 +45,8 @@ namespace GameFoundation.MetaProgression
             RingStat(weapon, balance.FindWeapon(weapon)?.IsSupport == true ? "supportEnergy" : "energyCost", Profile(weapon).Cost(Mathf.Max(1, balance.FindWeapon(weapon)?.energyPerShot ?? 1))) * RunMultiplier(weapon, RunStat.Energy);
         internal float RingStat(PortalTowerBalance.Weapon weapon, string key, float value) =>
             UsesEnergyLoadout
-                ? WeaponRingDiagram.Resolve(key, value, WeaponRingDiagram.Bonus(weapon, key)) : value;
+                ? WeaponRingDiagram.Resolve(key, value, WeaponRingDiagram.Bonus(weapon, key),
+                    balance.minimumRingAttackInterval, balance.FindWeapon(weapon)) : value;
         private int NextShotCost(PortalTowerBalance.Weapon weapon) => Mathf.FloorToInt(ShotEnergy(weapon) + shotEnergyRemainders[(int)weapon] + .0001f);
         public bool CanPayForShot(PortalTowerBalance.Weapon weapon) => !UsesEnergyLoadout || (Energy > 0 && Energy >= NextShotCost(weapon));
         public bool TrySpendShot(PortalTowerBalance.Weapon weapon)
@@ -166,20 +167,27 @@ namespace GameFoundation.MetaProgression
 
         private void TryDropUpgradeCrystal(Vector3 position, int dangerLevel)
         {
+            var settings = GameFoundation.Base.EntityBalance.Ring;
             if (dangerLevel > highestDangerLevel)
             {
-                upgradeCrystalChance = Mathf.Min(100, upgradeCrystalChance + (GameFoundation.Base.EntityBalance.Ring?.upgradeCrystalChancePerDanger ?? 10) * (dangerLevel - highestDangerLevel));
+                upgradeCrystalChance = Mathf.Min(100, upgradeCrystalChance + (settings?.upgradeCrystalChancePerDanger ?? 10) * (dangerLevel - highestDangerLevel));
                 highestDangerLevel = dangerLevel;
             }
-            if (upgradeCrystalChance == 0 || UnityEngine.Random.Range(0, 100) >= upgradeCrystalChance) return;
-            Vector3Int weights = GameFoundation.Base.EntityBalance.Ring?.upgradeCrystalQualityWeights ?? new Vector3Int(50,35,15);
+            if (upgradeCrystalChance == 0) return;
+            int dropRoll = UnityEngine.Random.Range(0, 10000);
+            if (dropRoll >= upgradeCrystalChance * 100) return;
+            Vector3Int weights = settings?.upgradeCrystalQualityWeights ?? new Vector3Int(50,35,15);
             int total = Mathf.Max(0,weights.x)+Mathf.Max(0,weights.y)+Mathf.Max(0,weights.z);
             if(total<=0)return;
             int roll = UnityEngine.Random.Range(0, total);
             var quality = roll < Mathf.Max(0,weights.x) ? UpgradeCrystal.Green : roll < Mathf.Max(0,weights.x)+Mathf.Max(0,weights.y) ? UpgradeCrystal.Blue : UpgradeCrystal.Purple;
             var type = GetUpgradeCrystal(quality);
-            if (type == null || !SpawnGroundCrystal(type, position + (Vector3)(UnityEngine.Random.insideUnitCircle * .45f), true)) return;
-            upgradeCrystalChance = Mathf.Max(GameFoundation.Base.EntityBalance.Ring?.upgradeCrystalMinimumChance ?? 5, upgradeCrystalChance - (GameFoundation.Base.EntityBalance.Ring?.upgradeCrystalChanceDecrease ?? 5));
+            if (type == null) return;
+            Vector3 dropPosition = position + (Vector3)(UnityEngine.Random.insideUnitCircle * .45f);
+            bool drop = dropRoll < upgradeCrystalChance * (settings?.upgradeCrystalDropPercent ?? 50);
+            if (drop && !SpawnGroundCrystal(type, dropPosition, true)) return;
+            // Advance the danger curve on every eligible roll so skipped drops do not boost later drop rates.
+            upgradeCrystalChance = Mathf.Max(settings?.upgradeCrystalMinimumChance ?? 5, upgradeCrystalChance - (settings?.upgradeCrystalChanceDecrease ?? 5));
         }
 
         private void LateUpdate()
@@ -260,10 +268,11 @@ namespace GameFoundation.MetaProgression
             if (chosenCrystalUpgrades.Count == 0) return 0;
             var definition = balance.FindWeapon(weapon);
             if (definition == null) return 0;
+            var catalog = CombatUpgradeCatalog.All;
             float result = 0;
             foreach (var entry in chosenCrystalUpgrades)
             {
-                var upgrade = CombatUpgradeCatalog.All[entry.Key];
+                var upgrade = catalog[entry.Key];
                 if (!upgrade.Applies(definition)) continue;
                 if (upgrade.bonus == stat) result += upgrade.benefit;
                 if (upgrade.drawback == stat) result += upgrade.Penalty(entry.Value);
@@ -273,17 +282,7 @@ namespace GameFoundation.MetaProgression
 
         internal float RunMultiplier(PortalTowerBalance.Weapon weapon, RunStat stat)
         {
-            var definition = balance.FindWeapon(weapon);
-            if (definition == null) return 1;
-            float multiplier = 1;
-            // Each percentage modifies the current value. Two speed cards must never add up to a free 90% reduction.
-            foreach (var entry in chosenCrystalUpgrades)
-            {
-                var upgrade = CombatUpgradeCatalog.All[entry.Key];
-                if (!upgrade.Applies(definition)) continue;
-                if (upgrade.bonus == stat) multiplier *= 1 + upgrade.benefit / 100f;
-                if (upgrade.drawback == stat) multiplier *= 1 + upgrade.Penalty(entry.Value) / 100f;
-            }
+            float multiplier = 1f + RunAdjustment(weapon, stat) / 100f;
             return Mathf.Max(stat is RunStat.Energy or RunStat.Drain ? 1 : .1f, multiplier);
         }
 
@@ -426,8 +425,20 @@ namespace GameFoundation.MetaProgression
         public float AddedRange(PortalTowerBalance.Weapon w) => EffectTotal(PortalTowerBalance.Effect.Range, w);
         public float WeaponRange(PortalTowerBalance.Weapon w, float bonus = 0) =>
             RingStat(w, "range", Mathf.Max(0, ((balance.FindWeapon(w)?.range ?? 0) * Profile(w).Range + bonus + AddedRange(w)) )) * RunMultiplier(w, RunStat.Range);
-        public float AttackInterval(PortalTowerBalance.Weapon w, float flatReduction = 0) => RingStat(w, balance.FindWeapon(w)?.IsSupport == true ? "supportInterval" : "interval", Mathf.Max(PortalTowerBalance.MinimumInterval, ((balance.FindWeapon(w)?.cooldown ?? 1) * Profile(w).Interval - flatReduction - (UsesEnergyLoadout ? PortalWeaponEnhancements.IntervalReduction(w) : 0)) * (1 - Mathf.Clamp01(EffectTotal(PortalTowerBalance.Effect.AttackInterval, w))) )) * RunMultiplier(w, RunStat.Interval);
-        public float TickInterval(PortalTowerBalance.Weapon w) => Mathf.Max(PortalTowerBalance.MinimumInterval, RingStat(w, "tick", Mathf.Max(1, balance.FindWeapon(w)?.damageTickInterval ?? 1) * (1 - Mathf.Clamp01(EffectTotal(PortalTowerBalance.Effect.TickInterval, w)))) * RunMultiplier(w, RunStat.Tick));
+        public float AttackInterval(PortalTowerBalance.Weapon w, float flatReduction = 0)
+        {
+            var definition = balance.FindWeapon(w);
+            float seconds = (definition?.cooldown ?? 1f) * Profile(w).Interval - flatReduction;
+            if (UsesEnergyLoadout) seconds -= PortalWeaponEnhancements.IntervalReduction(w);
+            if (UsesEnergyLoadout)
+            {
+                string stat = definition?.IsSupport == true ? "supportInterval" : "interval";
+                seconds = RingStat(w, stat, Mathf.Max(PortalTowerBalance.MinimumInterval, seconds));
+            }
+            seconds *= 1f - Mathf.Clamp01(EffectTotal(PortalTowerBalance.Effect.AttackInterval, w));
+            return Mathf.Max(PortalTowerBalance.MinimumInterval, seconds) * RunMultiplier(w, RunStat.Interval);
+        }
+        public float TickInterval(PortalTowerBalance.Weapon w) => Mathf.Max(PortalTowerBalance.MinimumInterval, RingStat(w, "tick", Mathf.Max(PortalTowerBalance.MinimumInterval, balance.FindWeapon(w)?.damageTickInterval ?? 1) * (1 - Mathf.Clamp01(EffectTotal(PortalTowerBalance.Effect.TickInterval, w)))) * RunMultiplier(w, RunStat.Tick));
         internal float ScaledRingStat(PortalTowerBalance.Weapon weapon, string key, float value, PortalTowerBalance.Effect effect, RunStat stat)
         {
             float run = RunMultiplier(weapon, stat);
@@ -478,7 +489,7 @@ namespace GameFoundation.MetaProgression
 
         public float AverageAttackCount(PortalTowerBalance.Weapon weapon)
         {
-            if (weapon is PortalTowerBalance.Weapon.FrostSeal or PortalTowerBalance.Weapon.Rings) return 1;
+            if (weapon is PortalTowerBalance.Weapon.FrostSeal or PortalTowerBalance.Weapon.Rings or PortalTowerBalance.Weapon.ElectricOrb) return 1;
             var definition = balance.FindWeapon(weapon);
             var effect = definition != null && definition.deliveryMethod == PortalTowerBalance.DeliveryMethod.InstantHit
                 ? PortalTowerBalance.Effect.Targets : PortalTowerBalance.Effect.Projectiles;
@@ -488,18 +499,11 @@ namespace GameFoundation.MetaProgression
                 PortalTowerBalance.DeliveryMethod.Area => "areas",
                 _ => "projectiles"
             };
-            float count = weapon == PortalTowerBalance.Weapon.ElectricOrb ? 1f : RingStat(weapon, key, (definition?.count ?? 1) + EffectTotal(effect, weapon));
-            if (definition == null) return count;
-            foreach (var entry in chosenCrystalUpgrades)
-            {
-                var upgrade = CombatUpgradeCatalog.All[entry.Key];
-                if (!upgrade.Applies(definition)) continue;
-                if (upgrade.bonus == RunStat.Projectiles) count += upgrade.benefit;
-                if (upgrade.drawback == RunStat.Projectiles) count += upgrade.Penalty(entry.Value);
-                if (upgrade.bonus == RunStat.ProjectileMultiplier) count *= 1 + upgrade.benefit / 100f;
-                if (upgrade.drawback == RunStat.ProjectileMultiplier) count *= 1 + upgrade.Penalty(entry.Value) / 100f;
-            }
-            return Mathf.Max(1, count);
+            float baseCount = RingStat(weapon, key, (definition?.count ?? 1) + EffectTotal(effect, weapon));
+            if (definition == null) return baseCount;
+            float extraShots = RunAdjustment(weapon, RunStat.Projectiles);
+            float percentShots = baseCount * RunAdjustment(weapon, RunStat.ProjectileMultiplier) / 100f;
+            return Mathf.Max(1, baseCount + extraShots + percentShots);
         }
         public bool ExpeditionEnded => expeditionEnded;
         private void Awake()

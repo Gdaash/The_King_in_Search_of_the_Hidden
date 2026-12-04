@@ -31,7 +31,7 @@ namespace GameFoundation.Base
                     ResetConstruction(CraftQuarterLayout.LeatherShop);
                     ResetConstruction(CraftQuarterLayout.CharcoalPit);
                     CraftProduction.Reset();
-                    EquipmentUpgrades.ResetBlacksmithUpgrades();
+                    EquipmentUpgrades.SetLevel(EquipmentKind.LeatherProduction, 0);
                     break;
                 case "laboratory":
                     if (laboratory?.UpgradeTable != null) laboratory.ResetLaboratoryResearch();
@@ -40,8 +40,7 @@ namespace GameFoundation.Base
                     PortalArsenalProgress.ResetUnlocks();
                     break;
                 case "castle":
-                    foreach (var idToDisable in new[] { RoyalDecreeService.CautiousWarriors,
-                        RoyalDecreeService.FinishOffEnemies, RoyalDecreeService.ForestForaging })
+                    foreach (var idToDisable in new[] { RoyalDecreeService.FinishOffEnemies, RoyalDecreeService.ForestForaging })
                         RoyalDecreeService.SetEnabled(idToDisable, false);
                     break;
                 case "refugees":

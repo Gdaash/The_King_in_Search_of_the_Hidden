@@ -58,7 +58,7 @@ public class EnemyAI : MonoBehaviour, IEnemyAI
     public float BaseAttackRange => combat!=null?combat.RangeBeforeLevel:attackRange;
     public float BaseAttackCooldown => combat!=null?combat.IntervalBeforeLevel:baseAttackCooldown;
     public float CooldownVariation => cooldownVariation;
-    public float DetectionRange => detectionRange;
+    public float DetectionRange => detectionRange * EnemyLevel.EliteFactor(this);
     public bool HasVisibleCombatTarget => _target != null && _target.CompareTag("Enemy1") &&
         CombatTargetRegistry.IsAlive(_target) && ((Vector2)(_target.position - transform.position)).sqrMagnitude <= DetectionRange * DetectionRange;
 

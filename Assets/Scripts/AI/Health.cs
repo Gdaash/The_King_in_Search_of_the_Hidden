@@ -65,7 +65,8 @@ public partial class Health : MonoBehaviour
         OnHealthChanged?.Invoke(NormalizedHealth);
         return true;
     }
-    public float MaxHealth => (GetComponent<Combatant>()?.HealthBeforeLevel ?? (stats != null ? stats.TotalMaxHealth : fallbackMaximumHealth)) * MilitaryExperience.Multiplier(this);
+    public float MaxHealth => (GetComponent<Combatant>()?.HealthBeforeLevel ?? (stats != null ? stats.TotalMaxHealth : fallbackMaximumHealth)) * MilitaryExperience.Multiplier(this)
+        * (GetComponent<EnemyLevel>()?.WaveHealthMultiplier ?? 1f);
     public float CurrentHealth => _cur;
     public GlobalStats Stats => stats;
     public SpriteRenderer BodyRenderer => targetSprite;
@@ -164,20 +165,23 @@ public partial class Health : MonoBehaviour
     public void TakeDamage(float amount, DamageType presentation, Transform attacker = null) =>
         TakeDamage(amount, presentation, attacker, GameFoundation.Combat.CombatHitEffects.LightningJumpChance);
 
-    internal void TakeDamage(float amount, DamageType presentation, Transform attacker, float lightningJumpChance, GameFoundation.MetaProgression.PortalTowerBalance.Weapon? sourceWeapon = null)
+    internal void TakeDamage(float amount, DamageType presentation, Transform attacker, float lightningJumpChance, GameFoundation.MetaProgression.PortalTowerBalance.Weapon? sourceWeapon = null, CombatWeapon attackWeapon = null)
     {
         if (TowerDarkness.Blocks(attacker)) return;
         if (_dead || amount <= 0 || !isActiveAndEnabled) return;
-        float final = CombatDamage.Calculate(amount, Armor);
+        var portal = PortalTowerProgression.FromAttack(attacker);
+        float armor = Armor;
+        if (sourceWeapon == PortalTowerBalance.Weapon.Rings && portal != null && TryGetComponent<Combatant>(out var target))
+            armor = Mathf.Max(armor, portal.Balance.ForceRingArmorFloor(target.knockbackWeight));
+        float final = CombatDamage.Calculate(amount, armor);
         if (bestiaryIdentity != null) final *= GameFoundation.Bestiary.BestiaryService.DamageMultiplier(bestiaryIdentity);
         float chainDamage = final;
-        var portal = GameFoundation.MetaProgression.PortalTowerProgression.FromAttack(attacker);
         if (presentation == DamageType.Electric && portal != null)
             final *= portal.RunMultiplier(GameFoundation.MetaProgression.PortalTowerBalance.Weapon.Lightning,
                 GameFoundation.MetaProgression.CombatUpgradeCatalog.Stat.FirstHit);
         ApplyResolvedDamage(final, attacker, Color.red);
-        if (final > 0 && (!_dead || presentation == DamageType.Electric))
-            ApplyHitEffect(presentation, presentation == DamageType.Electric ? chainDamage : final, attacker, lightningJumpChance, sourceWeapon);
+        if (final > 0 && (!_dead || presentation == DamageType.Electric || sourceWeapon == PortalTowerBalance.Weapon.Beam))
+            ApplyHitEffect(presentation, presentation == DamageType.Electric ? chainDamage : final, attacker, lightningJumpChance, sourceWeapon, attackWeapon);
     }
 
     internal void TakeChainLightningDamage(float damage, Transform attacker)

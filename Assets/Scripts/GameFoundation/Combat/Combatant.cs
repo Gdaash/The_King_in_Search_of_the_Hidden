@@ -17,23 +17,48 @@ namespace GameFoundation.Combat
         [Header("Upgrade modifiers only")]
         public GlobalStats modifiers;
         public GameFoundation.Base.EquipmentKind equipment;
-        public float HealthBeforeLevel => (modifiers != null ? modifiers.ApplyHealthModifiers(baseHealth) : baseHealth) *
+        internal static float UnarmoredHealth => EntityBalance.Progression?.unarmoredHealth ?? 68f;
+        internal static float WarriorHealthAndDamageMultiplier => EntityBalance.Progression?.warriorHealthAndDamageMultiplier
+            ?? EntityBalanceSettings.MilitaryProgression.DefaultWarriorHealthAndDamageMultiplier;
+        private bool UsesTroopWeapon => equipment is EquipmentKind.Sword or EquipmentKind.Bow or EquipmentKind.Spear or EquipmentKind.Crossbow or EquipmentKind.Sling;
+        private MilitaryProfile wearer;
+        internal void BindEquipment(MilitaryProfile profile) => wearer=profile;
+        public float HealthBeforeLevel => HealthFor(wearer);
+        internal static float ArmorHealthBonus(EquipmentItem armor) => armor?.Valid == true
+            ? armor.health * EquipmentUpgrades.Multiplier(armor.type == "IronArmor" ? EquipmentKind.IronArmor : EquipmentKind.LeatherArmor)
+            : 0f;
+        internal float HealthFor(MilitaryProfile profile)
+        {
+            float troopMultiplier = UsesTroopWeapon ? WarriorHealthAndDamageMultiplier : 1f;
+            if(profile?.weaponItem?.Valid==true)
+            {
+                float health = UnarmoredHealth + ArmorHealthBonus(profile.armorItem);
+                return (modifiers != null ? modifiers.ApplyHealthModifiers(health) : health) * troopMultiplier;
+            }
+            return (modifiers != null ? modifiers.ApplyHealthModifiers(baseHealth) : baseHealth) *
             (equipment switch
             {
                 EquipmentKind.Bow => EquipmentUpgrades.Multiplier(EquipmentKind.LeatherArmor),
                 EquipmentKind.Sword or EquipmentKind.IronArmor or EquipmentKind.Crossbow => EquipmentUpgrades.Multiplier(EquipmentKind.IronArmor),
                 _ => 1f
-            });
-        public float SpeedBeforeLevel => Mathf.Max(.1f,baseSpeed+(modifiers!=null?modifiers.bonusSpeed:0)) * (equipment == GameFoundation.Base.EquipmentKind.Cart ? GameFoundation.Base.EquipmentUpgrades.Multiplier(equipment) : 1);
-        public float DamageBeforeLevel => (weapon!=null?Mathf.Max(0,weapon.damage+(modifiers!=null?modifiers.UnifiedBonusDamage:0)):0) *
-            (equipment is EquipmentKind.Sword or EquipmentKind.Bow or EquipmentKind.Spear or EquipmentKind.Crossbow or EquipmentKind.Sling ? GameFoundation.Base.EquipmentUpgrades.Multiplier(equipment) : 1);
-        public float IntervalBeforeLevel => Mathf.Max(.05f,(weapon!=null?weapon.interval:1.5f)-(modifiers!=null?modifiers.bonusAttackSpeed:0));
+            }) * troopMultiplier;
+        }
+        public float SpeedBeforeLevel => SpeedFor(wearer);
+        internal float SpeedFor(MilitaryProfile profile) => Mathf.Max(.1f,baseSpeed+(modifiers!=null?modifiers.bonusSpeed:0)) *
+            (profile?.armorItem?.Valid==true?profile.armorItem.speed:1) * (equipment == EquipmentKind.Cart ? EquipmentUpgrades.Multiplier(equipment) : 1);
+        public float DamageBeforeLevel => DamageFor(wearer);
+        internal float DamageFor(MilitaryProfile profile) => (profile?.weaponItem?.Valid==true?profile.weaponItem.damage:1) * (weapon!=null?Mathf.Max(0,weapon.damage+(modifiers!=null?modifiers.UnifiedBonusDamage:0)):0) *
+            (UsesTroopWeapon ? EquipmentUpgrades.Multiplier(equipment) * WarriorHealthAndDamageMultiplier : 1f);
+        public float IntervalBeforeLevel => IntervalFor(wearer);
+        internal float IntervalFor(MilitaryProfile profile) => Mathf.Max(.05f,((weapon!=null?weapon.interval:1.5f)-(modifiers!=null?modifiers.bonusAttackSpeed:0)) * (profile?.weaponItem?.Valid==true?profile.weaponItem.interval:1));
+        internal float PushMultiplier => wearer?.weaponItem?.Valid==true?wearer.weaponItem.push:1;
         public float RangeBeforeLevel => Mathf.Max(0,(weapon!=null?weapon.range:0)+(modifiers!=null?modifiers.bonusAttackRange:0));
-        public float Damage => DamageBeforeLevel*MilitaryExperience.Multiplier(this);
+        public float Damage => DamageBeforeLevel * MilitaryExperience.DamageMultiplier(this);
         public float Interval => IntervalBeforeLevel/MilitaryExperience.Multiplier(this);
         public float Range => RangeBeforeLevel*MilitaryExperience.Multiplier(this);
-        public float ArmorForLevel(int level) => Mathf.Max(0,baseArmor*(1+(Mathf.Clamp(level,1,50)-1)*(EntityBalance.Progression?.enemyArmorGrowthPerRank ?? .025f))+(modifiers!=null?modifiers.bonusArmor:0));
-        public float Armor => ArmorForLevel(GetComponent<EnemyLevel>()?.Level??1);
+        public float ArmorForLevel(int level) => ArmorFor(wearer,level);
+        internal float ArmorFor(MilitaryProfile profile,int level) => Mathf.Max(0,(profile?.weaponItem?.Valid==true?(profile.armorItem?.Valid==true?profile.armorItem.armor:0):baseArmor)*(1+(Mathf.Clamp(level,1,50)-1)*(EntityBalance.Progression?.enemyArmorGrowthPerRank ?? .025f))+(modifiers!=null?modifiers.bonusArmor:0));
+        public float Armor => TryGetComponent<EnemyLevel>(out var enemy) ? ArmorForLevel(enemy.Level) * enemy.EliteMultiplier : ArmorForLevel(1);
         public float ResistanceMultiplier(DamageType type)
         {
             return 1f;
@@ -81,7 +106,7 @@ namespace GameFoundation.Combat
             var spear=GetComponent<SpearmanTactics>();
             float before=target.CurrentHealth;
             float shieldBefore = target.ShieldHealth;
-            target.TakeDamage(Damage,weapon.damageType,transform);
+            target.TakeDamage(Damage, weapon.damageType, transform, CombatHitEffects.LightningJumpChance, attackWeapon: weapon);
             if (target.CurrentHealth < before) CombatImpactBurst.Spawn(target.HitEffectPosition, DamagePalette.For(weapon.damageType));
             if (spear != null && (target.CurrentHealth < before || target.ShieldHealth < shieldBefore))
                 spear.OnHit(target);

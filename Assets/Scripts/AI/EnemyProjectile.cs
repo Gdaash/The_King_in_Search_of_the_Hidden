@@ -11,6 +11,16 @@ public class EnemyProjectile : MonoBehaviour
     [SerializeField] private float flightRotationSpeed;
     [SerializeField] private bool collapseOnImpact;
     [SerializeField, Min(.01f)] private float deathDuration = .2f;
+    [SerializeField] private bool preserveArtColors;
+    [SerializeField] private ParticleSystem flightTrail;
+    private Vector3 volleyLane;
+    private float laneProgress;
+    public void OpenVolleyLane(Vector3 offset)
+    {
+        volleyLane = offset;
+        laneProgress = 0;
+    }
+
     private SpriteRenderer[] visualSprites;
     private Color[] visualColors;
     private Collider2D[] hitColliders;
@@ -39,6 +49,7 @@ public class EnemyProjectile : MonoBehaviour
     private bool singleDamage;
     private float hitDamage;
     private DamageType hitType;
+    private GameFoundation.Combat.CombatWeapon attackWeapon;
     private DamageType visualDamageType;
     private GameFoundation.Combat.CombatWeapon.TargetMode targetMode;
     private readonly HashSet<Health> impactTargets = new();
@@ -46,6 +57,7 @@ public class EnemyProjectile : MonoBehaviour
     private void ApplyDamagePalette(DamageType type)
     {
         visualDamageType = type;
+        if (preserveArtColors) return;
         var material = DamagePalette.MaterialFor(type);
         if (material != null) foreach (var sprite in visualSprites) sprite.sharedMaterial = material;
     }
@@ -62,6 +74,7 @@ public class EnemyProjectile : MonoBehaviour
         _hasHit = false;
         dying = false; deathAge = 0;
         singleDamage=false;
+        attackWeapon = null;
         targetMode = GameFoundation.Combat.CombatWeapon.TargetMode.SingleTarget;
         _targetTag = targetTag;
         _damageData = damageData;
@@ -83,12 +96,13 @@ public class EnemyProjectile : MonoBehaviour
 
     public void SetupHit(Vector3 dir,string targetTag,float damage,DamageType type,Transform owner,float speedMultiplier=1,float minimumLifetime=0,
         GameFoundation.Combat.CombatWeapon.TargetMode mode=GameFoundation.Combat.CombatWeapon.TargetMode.SingleTarget,
-        GameFoundation.MetaProgression.PortalTowerBalance.Weapon? weapon=null)
+        GameFoundation.MetaProgression.PortalTowerBalance.Weapon? weapon=null, GameFoundation.Combat.CombatWeapon firingWeapon=null)
     {
         Setup(dir,targetTag,null,owner,1,speedMultiplier,minimumLifetime);
         singleDamage=true;hitDamage=damage;hitType=type;
         targetMode = mode;
         sourceWeapon = weapon;
+        attackWeapon = firingWeapon;
         ApplyDamagePalette(type);
     }
 
@@ -137,6 +151,12 @@ public class EnemyProjectile : MonoBehaviour
         {
             if (lobbed) { UpdateLob(delta); return; }
             transform.position += _direction * speed * _speedMultiplier * delta;
+            if (volleyLane != Vector3.zero && laneProgress < 1f)
+            {
+                float next = Mathf.Min(1f, laneProgress + delta / .1f);
+                transform.position += volleyLane * (next - laneProgress);
+                laneProgress = next;
+            }
             remainingLifetime -= delta;
             if (remainingLifetime <= 0) BeginDeath();
             return;
@@ -155,6 +175,12 @@ public class EnemyProjectile : MonoBehaviour
     public void BeginDeath()
     {
         if (dying) return;
+        if (flightTrail != null)
+        {
+            flightTrail.transform.SetParent(null, true);
+            flightTrail.Stop(true, ParticleSystemStopBehavior.StopEmitting);
+            flightTrail = null;
+        }
         dying = true; _hasHit = true; deathAge = 0;
         visualScale = animatedVisual.localScale;
         foreach (var collider in hitColliders) if (collider != null) collider.enabled = false;
@@ -238,7 +264,7 @@ public class EnemyProjectile : MonoBehaviour
     private void DamageTarget(Health target)
     {
         if (target == null || target.IsDead) return;
-        if (singleDamage) target.TakeDamage(hitDamage, hitType, _owner != null ? _owner : transform, GameFoundation.Combat.CombatHitEffects.LightningJumpChance, sourceWeapon);
+        if (singleDamage) target.TakeDamage(hitDamage, hitType, _owner != null ? _owner : transform, GameFoundation.Combat.CombatHitEffects.LightningJumpChance, sourceWeapon, attackWeapon);
         else if (_damageData != null)
         {
             float total = 0; foreach (var damage in _damageData) total += damage.TotalDamage;

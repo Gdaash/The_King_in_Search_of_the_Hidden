@@ -1,3 +1,4 @@
+using System.Linq;
 using UnityEngine;
 using UnityEngine.UI;
 using GameFoundation.MetaProgression;
@@ -44,7 +45,7 @@ namespace GameFoundation.Base
         private string alignedDeployment, alignedRules;
         private float alignedRulesY = float.NaN;
 
-        private static ResourceType ArmorFor(ResourceType unit) => EntityBalance.Recruitment(unit) is { } configured ? configured.armor : unit?.Id switch
+        internal static ResourceType ArmorFor(ResourceType unit) => EntityBalance.Recruitment(unit) is { } configured ? configured.armor : unit?.Id switch
         {
             "Archer" => ResourceCatalog.Find("LeatherArmor"),
             "Swordsman" or "Crossbowman" => ResourceCatalog.Find("IronArmor"),
@@ -198,14 +199,25 @@ namespace GameFoundation.Base
             if (!CanArmWarrior) return;
             var armor = ArmorFor(warrior);
             weapon = EquipmentFor(warrior, weapon);
-            var recruit = RecruitTraining.PrepareRecruit(warrior, GlobalResourceManager.Instance.GetResourceAmount(warrior));
+            var stock = GlobalResourceManager.Instance;
+            MilitaryExperienceService.GetStored(warrior, stock.GetResourceAmount(warrior));
+            var weaponItem = EquipmentItem.Supported(weapon?.Id) ? EquipmentStock.Items(weapon)[0] : null;
+            var armorItem = EquipmentItem.IsArmor(armor?.Id) ? EquipmentStock.Items(armor)[0] : null;
+            var residents = MilitaryExperienceService.TrainedResidents();
+            var trained = residents.Count >= CraftProduction.FreeResidents(human) ? residents.FirstOrDefault() : null;
+            var recruit = trained ?? MilitaryExperienceService.CreateRecruit(warrior, RecruitTraining.StartingLevel(warrior),weaponItem,armorItem);
+            if (trained != null) MilitaryExperienceService.ChangeRole(trained, warrior.Id, weaponItem, armorItem);
             bool armed = false;
             try
             {
                 armed = GlobalResourceManager.Instance?.TryExchangeResources(human, 1, weapon ?? human,
-                    weapon != null ? WeaponCost(warrior) : 0, warrior, 1, armor, armor != null ? ArmorCost(warrior) : 0) == true;
+                    weapon != null ? WeaponCost(warrior) : 0, warrior, 1, armor, armor != null ? ArmorCost(warrior) : 0,weaponItem,armorItem, immediateOutput: true) == true;
             }
-            finally { if (!armed) MilitaryExperienceService.Remove(recruit); }
+            finally
+            {
+                if (!armed && trained != null) MilitaryExperienceService.ChangeRole(trained, "Human", null, null);
+                else if (!armed) MilitaryExperienceService.Remove(recruit);
+            }
             if (armed)
             {
                 if (warrior?.Id == "Spearman" && GlobalResourceManager.Instance.GetResourceAmount(warrior) >= 2)
@@ -223,10 +235,11 @@ namespace GameFoundation.Base
             Refresh();
         }
 
-        internal static void SetDisarmHint(Button button, ResourceType unit, ResourceType equipment)
+        internal static void SetDisarmHint(Button button, ResourceType unit, ResourceType equipment, MilitaryProfile profile = null)
         {
             BaseDisabledButtonHint.SetRefund(button, BaseDisabledButtonHint.Reason.Warriors,
-                GameText.Get("Вернётся в запас"), (ResourceCatalog.Find("Human"), 1), (EquipmentFor(unit, equipment), WeaponCost(unit)), (ArmorFor(unit), ArmorCost(unit)));
+                GameText.Get("Вернётся в запас"), (ResourceCatalog.Find("Human"), 1), (EquipmentFor(unit, equipment), WeaponCost(unit)),
+                (profile?.weaponItem?.Valid==true ? (profile.armorItem?.Valid==true ? ResourceCatalog.Find(profile.armorItem.type) : null) : ArmorFor(unit), ArmorCost(unit)));
         }
 
         internal static void DisarmStored(ResourceType unit, ResourceType equipment, MilitaryProfile profile)
@@ -235,15 +248,27 @@ namespace GameFoundation.Base
             using var notification = GameNotifications.BeginAction();
             var manager = GlobalResourceManager.Instance;
             var resident = ResourceCatalog.Find("Human");
-            if (manager == null || unit == null || resident == null ||
-                !manager.TrySpendResource(unit, 1)) return;
-            manager.AddResource(resident, 1);
+            if(manager!=null && unit!=null && profile==null)
+                foreach(var stored in MilitaryExperienceService.GetStored(unit,manager.GetResourceAmount(unit)))
+                    if(profile==null || stored.experience<profile.experience)profile=stored;
+            if (manager == null || unit == null || resident == null || profile == null || profile.type != unit.Id ||
+                !EquipmentStock.Available(profile)) return;
+            var weaponItem = profile.weaponItem;
+            var armorItem = profile.armorItem;
+            MilitaryExperienceService.ChangeRole(profile, "Human", null, null);
+            if (!manager.TryExchangeResources(unit, 1, unit, 0, resident, 1, immediateOutput: true))
+            {
+                MilitaryExperienceService.ChangeRole(profile, unit.Id, weaponItem, armorItem);
+                return;
+            }
             equipment = EquipmentFor(unit, equipment);
-            if (equipment != null) manager.AddResource(equipment, WeaponCost(unit));
-            var armor = ArmorFor(unit);
-            if (armor != null) manager.AddResource(armor, ArmorCost(unit));
-            if (profile != null) MilitaryExperienceService.Remove(profile);
-            else MilitaryExperienceService.RemoveStored(unit);
+            var exact = weaponItem?.Valid == true;
+            if (exact) equipment = ResourceCatalog.Find(weaponItem.type);
+            if (equipment != null) manager.AddResource(equipment, exact?1:WeaponCost(unit),weaponItem);
+            var armor = exact ? (armorItem?.Valid==true?ResourceCatalog.Find(armorItem.type):null) : ArmorFor(unit);
+            if (armor != null) manager.AddResource(armor,exact?1:ArmorCost(unit),armorItem);
+            if (profile.experience == 0 && profile.combatSecondsRemainder <= 0f && profile.healthPercent >= 1f)
+                MilitaryExperienceService.Remove(profile);
             GameNotifications.Post(GameText.Get("Воин разоружён"), NotificationKind.Normal, unit.resourceIcon);
             GameFoundation.Audio.GameAudioController.PlayUI(GameFoundation.Audio.GameAudioCue.DisarmWarrior, .6f);
             BuildingUpgradeService.NotifyChanged();

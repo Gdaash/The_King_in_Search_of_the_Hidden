@@ -19,7 +19,7 @@ namespace GameFoundation.MetaProgression
                 Mathf.Max(PortalTowerBalance.MinimumInterval, w.cooldown * profile.Interval - (stats?.bonusAttackSpeed ?? 0) - PortalWeaponEnhancements.IntervalReduction(w.weapon));
             float range = p != null ? p.WeaponRange(w.weapon, stats?.bonusAttackRange ?? 0) :
                 Mathf.Max(0, w.range * profile.Range + (stats?.bonusAttackRange ?? 0));
-            float tick = p != null ? p.TickInterval(w.weapon) : Mathf.Max(1, w.damageTickInterval);
+            float tick = p != null ? p.TickInterval(w.weapon) : Mathf.Max(PortalTowerBalance.MinimumInterval, w.damageTickInterval);
             float cost = p != null ? p.ShotEnergy(w.weapon) : profile.Cost(Mathf.Max(1, w.energyPerShot));
             float count = p?.AverageAttackCount(w.weapon) ?? Mathf.Max(1, w.count);
             float area = p?.Multiplier(w.weapon, PortalTowerBalance.Effect.Area) ?? profile.Area;
@@ -54,7 +54,8 @@ namespace GameFoundation.MetaProgression
             if (w.HasTicks) Add("tick", "Интервал урона", tick);
             if (w.HasDuration) Add("duration", "Длительность области", w.duration * (p?.Multiplier(w.weapon, PortalTowerBalance.Effect.Duration) ?? profile.Duration));
             if (!w.continuous && w.weapon is not (PortalTowerBalance.Weapon.FrostSeal or PortalTowerBalance.Weapon.Rings or PortalTowerBalance.Weapon.ElectricOrb)) Add(w.deliveryMethod == PortalTowerBalance.DeliveryMethod.InstantHit ? "targets" : w.deliveryMethod == PortalTowerBalance.DeliveryMethod.Projectile ? "projectiles" : "areas", w.deliveryMethod == PortalTowerBalance.DeliveryMethod.InstantHit ? "Целей за атаку" : "Объектов за атаку", count);
-            if (w.deliveryMethod == PortalTowerBalance.DeliveryMethod.Area)
+            if (w.weapon == PortalTowerBalance.Weapon.FrostSeal) Add("chillDuration", "Остаточный холод, с", w.frostExitSeconds);
+            else if (w.deliveryMethod == PortalTowerBalance.DeliveryMethod.Area)
             {
                 float radius = w.radius * area;
                 Add(w.weapon == PortalTowerBalance.Weapon.Rings ? "ringWidth" : "radius", w.weapon == PortalTowerBalance.Weapon.Rings ? "Ширина кольца" : "Радиус области", w.weapon == PortalTowerBalance.Weapon.Rings ? radius * 2 : radius);

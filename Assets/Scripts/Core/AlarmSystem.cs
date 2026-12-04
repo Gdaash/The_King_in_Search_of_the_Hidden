@@ -105,11 +105,15 @@ public partial class AlarmSystem : MonoBehaviour
     public float ExpeditionActionMultiplier { get; private set; } = 1f;
     private int reportedEnemyLevel = 1;
     private float passiveAlarmElapsed;
+    private float quietElapsed;
     public const float PassiveAlarmInterval = 5f;
     public const int MaximumEnemyLevel = 50;
     public const float AlarmPerEnemyLevel = 10f;
     public int ActiveDangerLevel => _activatedThresholds.Count;
-    public int EnemyLevel => LevelForAlarm(currentAlarm, maximumAlarm);
+    public int EnemyLevel => Mathf.Max(LevelForAlarm(currentAlarm, maximumAlarm),
+        Mathf.Min(MaximumEnemyLevel, 1 + FinalRepeat * (difficultyTable != null ? difficultyTable.finalRanksPerRepeat : 0)));
+    private int FinalRepeat => Mathf.Max(0, finalWavesStarted - 1);
+    public float SpawnHealthMultiplier => difficultyTable != null ? difficultyTable.FinalHealthMultiplier(FinalRepeat) : 1f;
     public static int LevelForAlarm(float alarm, float maximum) => Mathf.Clamp(
         1 + Mathf.FloorToInt((Mathf.Max(0f, alarm - maximum) + .0001f) / AlarmPerEnemyLevel), 1, MaximumEnemyLevel);
     public event Action<int> EnemyLevelChanged;
@@ -132,6 +136,7 @@ public partial class AlarmSystem : MonoBehaviour
 
     // Scene-local registry. Counts change on actual spawning, death and removal, not on wave planning.
     private readonly Dictionary<GameObject, int> _aliveEnemyCounts = new();
+    private int aliveEnemyCount;
     public event Action<GameObject, int> EnemyCountChanged;
     public bool HasSpawnedEnemies { get; private set; }
     public IEnumerable<GameObject> SpawnedEnemyTypes => _aliveEnemyCounts.Keys;
@@ -153,7 +158,9 @@ public partial class AlarmSystem : MonoBehaviour
     internal void ChangeEnemyCount(GameObject prefab, int delta)
     {
         if (prefab == null) return;
-        int count = Mathf.Max(0, GetAliveEnemyCount(prefab) + delta);
+        int before = GetAliveEnemyCount(prefab);
+        int count = Mathf.Max(0, before + delta);
+        aliveEnemyCount += count - before;
         _aliveEnemyCounts[prefab] = count;
         if (delta > 0) HasSpawnedEnemies = true;
         EnemyCountChanged?.Invoke(prefab, count);
@@ -331,10 +338,16 @@ public partial class AlarmSystem : MonoBehaviour
 
     private void AdvancePassiveAlarm(float deltaTime)
     {
-        if (currentAlarm < maximumAlarm || currentAlarm >= MaximumTotalAlarm)
+        if (thresholds.Count == 0 || currentAlarm >= MaximumTotalAlarm)
         { passiveAlarmElapsed = 0f; return; }
         if (deltaTime <= 0f || GameFoundation.MetaProgression.WorldEscapeController.ResultsActive ||
             (GameFoundation.MetaProgression.PortalTowerProgression.Instance != null && GameFoundation.MetaProgression.PortalTowerProgression.Instance.ExpeditionEnded)) return;
+        if (currentAlarm < maximumAlarm)
+        {
+            float waiting = Mathf.Min(deltaTime, Mathf.Max(0, (difficultyTable?.quietGraceSeconds ?? 60f) - quietElapsed));
+            quietElapsed += waiting;
+            deltaTime -= waiting;
+        }
         passiveAlarmElapsed += deltaTime;
         int ticks = Mathf.FloorToInt(passiveAlarmElapsed / PassiveAlarmInterval);
         if (ticks == 0) return;
@@ -345,6 +358,7 @@ public partial class AlarmSystem : MonoBehaviour
         currentAlarm = Mathf.Min(MaximumTotalAlarm, currentAlarm + amount);
         RefreshEnemyLevel();
         OnAlarmChanged?.Invoke(currentAlarm);
+        EvaluateThresholds();
     }
 
     private void OnDisable()
@@ -409,6 +423,7 @@ public partial class AlarmSystem : MonoBehaviour
     /// <summary>Устанавливает абсолютное значение тревоги.</summary>
     public void SetAlarm(float value)
     {
+        quietElapsed = 0;
         passiveAlarmElapsed = 0f;
         alarmRevision++;
         currentAlarm = Mathf.Clamp(value, 0f, MaximumTotalAlarm);
@@ -422,6 +437,7 @@ public partial class AlarmSystem : MonoBehaviour
 
     public void ResetAlarm()
     {
+        quietElapsed = 0;
         passiveAlarmElapsed = 0f;
         _actionAlarmReservations.Clear();
         _pausedActionAlarmSources.Clear();
@@ -887,6 +903,7 @@ public partial class AlarmSystem : MonoBehaviour
 
     private void CommitIncomingAlarm(float amount)
     {
+        if (amount > 0 && currentAlarm < maximumAlarm) { quietElapsed = 0; passiveAlarmElapsed = 0; }
         _pendingAlarm = Mathf.Max(0f, _pendingAlarm - amount);
         currentAlarm = Mathf.Clamp(currentAlarm + amount, 0f, MaximumTotalAlarm);
         float value = Mathf.Clamp01(currentAlarm / maximumAlarm);

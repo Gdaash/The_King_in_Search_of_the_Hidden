@@ -18,7 +18,8 @@ public sealed class FieldWorkshop : MonoBehaviour
     internal int Remaining { get; private set; }
     internal bool Teaching => (kind == FieldSite.Armory || kind == FieldSite.Sawmill) && GameFoundation.Quests.RequiredTutorialProgress.CraftPractice;
     private EntityBalanceSettings.Recipe next;
-    private int nextCount;
+    private int nextCount, nextCrystals;
+    public int Crystals { get; private set; }
     private HexMagnet tile;
     private TextMeshPro marker;
     internal bool CanReplaceUnstartedOrder => !production.IsProcessing && production.requirements.All(r=>
@@ -59,19 +60,23 @@ public sealed class FieldWorkshop : MonoBehaviour
             if(shop.Ready && (shop.tile!=null?shop.tile.IsPointOverMagnet(point):((Vector2)shop.transform.position-point).sqrMagnitude<1.6f) && !WorldHexFog.BlocksWork(shop.transform.position)) return shop;
         return null;
     }
-    public void Order(EntityBalanceSettings.Recipe recipe,int cycles)
+    public void Order(EntityBalanceSettings.Recipe recipe,int cycles) => Order(recipe, cycles, 0);
+    public void Order(EntityBalanceSettings.Recipe recipe,int cycles,int crystals)
     {
         if(!Ready || recipe?.input==null || recipe.output==null || !Recipes.Contains(recipe) || cycles==0 || cycles < -1)return;
+        crystals = EquipmentItem.Supported(recipe.output.Id) ? Mathf.Clamp(crystals,0,10) : 0;
+        if (crystals > 0 && PortalTowerProgression.Instance?.ExperienceCrystalResource == null) return;
         if(Current!=null && !CanReplaceUnstartedOrder)
         {
             next=recipe;
             nextCount=cycles;
+            nextCrystals=crystals;
             Remaining=1;
             production.SetOrderCycles(Remaining);
             return;
         }
         next=null;
-        Begin(recipe,cycles);
+        Begin(recipe,cycles,crystals);
     }
     internal void StopAfterCycle()
     {
@@ -85,10 +90,11 @@ public sealed class FieldWorkshop : MonoBehaviour
         production.enabled=false;
         production.UpdateIndicator();
     }
-    private void Begin(EntityBalanceSettings.Recipe recipe,int cycles)
+    private void Begin(EntityBalanceSettings.Recipe recipe,int cycles,int crystals)
     {
         Current=recipe;Remaining=cycles;
-        production.ConfigureFieldRecipe(recipe);
+        Crystals=crystals;
+        production.ConfigureFieldRecipe(recipe,crystals);
         production.SetOrderCycles(cycles);
         timer.SetRecipeDuration(recipe.seconds);
         production.enabled=true;
@@ -105,7 +111,7 @@ public sealed class FieldWorkshop : MonoBehaviour
         if(Remaining!=0)return;
         production.ReleaseWorkshopInputs();
         Current=null;production.enabled=false;
-        if(next!=null){var recipe=next;next=null;Begin(recipe,nextCount);}
+        if(next!=null){var recipe=next;next=null;Begin(recipe,nextCount,nextCrystals);}
 
     }
 }

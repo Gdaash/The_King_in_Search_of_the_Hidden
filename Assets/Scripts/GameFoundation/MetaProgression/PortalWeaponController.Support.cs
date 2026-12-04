@@ -17,6 +17,7 @@ namespace GameFoundation.MetaProgression
         private readonly Dictionary<Weapon, float> supportCooldowns = new();
         private Light2D defenseField;
         private Health defenseTarget;
+        private float nextDefenseSearch;
         private FlashlightController defenseBeam;
         private GameObject defenseBeamRoot;
         private ParticleSystem defenseShields;
@@ -32,6 +33,11 @@ namespace GameFoundation.MetaProgression
         {
             if (!defenseField || !defenseField.isActiveAndEnabled || !IsSupportTarget(target)) return 0;
             Vector2 point = defenseField.transform.InverseTransformPoint(target.transform.position);
+            return InsideDefenseOutline(point) ? SupportAmount(Weapon.DefenseField) : 0;
+        }
+
+        private bool InsideDefenseOutline(Vector2 point)
+        {
             bool inside = false;
             for (int i = 0, previous = defenseOutline.Count - 1; i < defenseOutline.Count; previous = i++)
             {
@@ -41,7 +47,7 @@ namespace GameFoundation.MetaProgression
                     point.x < a.x + (b.x - a.x) * (point.y - a.y) / (b.y - a.y))
                     inside = !inside;
             }
-            return inside ? SupportAmount(Weapon.DefenseField) : 0;
+            return inside;
         }
 
         private bool IsSupportTarget(Health target) =>
@@ -181,29 +187,6 @@ namespace GameFoundation.MetaProgression
                 return;
             }
 
-            Vector2 center = tower.transform.position;
-            float rangeSquared = Range(Weapon.DefenseField) * Range(Weapon.DefenseField);
-            if (!IsSupportTarget(defenseTarget) ||
-                ((Vector2)defenseTarget.transform.position - center).sqrMagnitude > rangeSquared)
-            {
-                defenseTarget = null;
-                float farthest = -1;
-                CombatTargetRegistry.CollectHealth("Player", supportTargets);
-                foreach (var ally in supportTargets)
-                {
-                    if (!IsSupportTarget(ally)) continue;
-                    float distance = ((Vector2)ally.transform.position - center).sqrMagnitude;
-                    if (distance <= farthest || distance > rangeSquared) continue;
-                    defenseTarget = ally;
-                    farthest = distance;
-                }
-            }
-            if (!defenseTarget)
-            {
-                ClearDefenseField();
-                return;
-            }
-
             if (!defenseField)
             {
                 if (!beamPrefab) return;
@@ -238,6 +221,19 @@ namespace GameFoundation.MetaProgression
             }
 
             defenseField.transform.localScale = Vector3.one * (2 * Radius(Weapon.DefenseField) / defenseOutlineWidth);
+            float range = Range(Weapon.DefenseField);
+            bool lost = defenseTarget && (!IsSupportTarget(defenseTarget) ||
+                Vector2.Distance(tower.transform.position, defenseTarget.transform.position) > range);
+            if (lost || Time.time >= nextDefenseSearch)
+            {
+                nextDefenseSearch = Time.time + .25f;
+                defenseTarget = FindDefenseGroup(range);
+            }
+            if (!defenseTarget)
+            {
+                ClearDefenseField();
+                return;
+            }
             defenseField.transform.position = defenseTarget.transform.position;
             if (!defenseField.gameObject.activeSelf) defenseField.gameObject.SetActive(true);
             if (!defenseShields.isPlaying) defenseShields.Play();
@@ -313,6 +309,28 @@ namespace GameFoundation.MetaProgression
             renderer.sortingOrder = 152;
             renderer.alignment = ParticleSystemRenderSpace.World;
             return particles;
+        }
+
+        private Health FindDefenseGroup(float range)
+        {
+            CombatTargetRegistry.CollectHealth("Player", supportTargets);
+            supportTargets.RemoveAll(unit => !IsSupportTarget(unit) || !unit.TryGetComponent<MilitaryExperience>(out _));
+            int bestCount = 0;
+            Health best = null;
+            foreach (var anchor in supportTargets)
+            {
+                if (Vector2.Distance(anchor.transform.position, tower.transform.position) > range) continue;
+                int count = 0;
+                foreach (var ally in supportTargets)
+                {
+                    Vector2 offset = defenseField.transform.InverseTransformVector(ally.transform.position - anchor.transform.position);
+                    if (InsideDefenseOutline(offset)) count++;
+                }
+                if (count < bestCount || (count == bestCount && anchor != defenseTarget)) continue;
+                bestCount = count;
+                best = anchor;
+            }
+            return best;
         }
 
         private void ClearDefenseField()

@@ -30,7 +30,8 @@ public sealed class EntityBalanceSettingsInspector : Editor
         var settingsObject = (EntityBalanceSettings)target;
         void Field(string name) => EditorGUILayout.PropertyField(serializedObject.FindProperty(name), true);
         Field("entityId");Field("building");
-        if (settingsObject.recipes.Count > 0 || settingsObject.entityId is "blacksmith" or "craft_smithy" or "craft_leather_shop" or "craft_charcoal_pit") { Field("recipes");Field("improvements"); }
+        if (settingsObject.recipes.Count > 0 || settingsObject.entityId is "blacksmith" or "craft_smithy" or "craft_leather_shop" or "craft_charcoal_pit") Field("recipes");
+        if (settingsObject.improvements.Count > 0 || settingsObject.entityId == "laboratory") Field("improvements");
         if (settingsObject.recruits.Count > 0) Field("recruits");
         if (settingsObject.trainingPrices.Count > 0) Field("trainingPrices");
         if (settingsObject.entityId == "magic_library") { Field("ring");Field("crystalUpgrades"); }

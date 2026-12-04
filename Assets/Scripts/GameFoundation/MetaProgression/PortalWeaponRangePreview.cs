@@ -42,10 +42,9 @@ namespace GameFoundation.MetaProgression
         public float Radius { get; private set; }
         public PortalTowerBalance.Weapon DisplayedWeapon { get; private set; }
 
-        private void Awake() => tint = new MaterialPropertyBlock();
-
         internal void Initialize(ArcherTower source, PortalWeaponController controller, Material material)
         {
+            tint = new MaterialPropertyBlock();
             tower = source;
             weapons = controller;
             health = source.GetComponent<Health>();

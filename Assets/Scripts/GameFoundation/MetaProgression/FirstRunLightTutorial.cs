@@ -27,7 +27,7 @@ namespace GameFoundation.MetaProgression
         enum Step { Inactive, Activate, Scout, Opening, Drag, Workers, Supplies, EmergencyReturn, Complete, Mining, Carriers, Delivery, LegacyCrystalIntro, FoodWarning, Activating, Military, MilitaryIntro, EnergyCrystalIntro, WeaponIntro, WeaponOn, WeaponReady, AlarmIntro, IncomingWave, AlarmSettling, FirstHarvest, EnergyDepleted, SecondBeam, SecondBeamLost, SilkIntro, SilkDarkness, CrystalChoice, RecallWaiting }
         private Step step;
         private string instructionSource, instructionScheme;
-        private SpriteRenderer beamGuide;
+        private GameFoundation.UI.TutorialArrowVisual beamGuide;
         private SpiderForest silkForest;
         private const string SilkLessonKey = "foundation.tutorial.silk_darkness.completed";
 
@@ -394,13 +394,8 @@ namespace GameFoundation.MetaProgression
             }
             if (beamGuide == null)
             {
-                var sprite = Resources.Load<Sprite>("UI/Tutorial Arrow");
-                if (sprite == null) return;
-                beamGuide = new GameObject("Tutorial arrow – light frame", typeof(SpriteRenderer)).GetComponent<SpriteRenderer>();
-                beamGuide.transform.SetParent(transform, false);
-                beamGuide.sprite = sprite;
-                beamGuide.sortingLayerName = "OverLight";
-                beamGuide.sortingOrder = 30000;
+                beamGuide = GameFoundation.UI.TutorialArrowVisual.Create(transform, inWorld: true);
+                if (beamGuide == null) return;
             }
             beamGuide.enabled = true;
             var bounds = frame.bounds;
@@ -409,7 +404,7 @@ namespace GameFoundation.MetaProgression
             guideTransform.localScale = Vector3.one;
             float length = .55f;
             var scale = guideTransform.lossyScale;
-            guideTransform.localScale = Vector3.one * (length / (beamGuide.sprite.bounds.size.y * Mathf.Abs(scale.y)));
+            guideTransform.localScale = Vector3.one * (length / (beamGuide.Anchor.rect.height * Mathf.Abs(scale.y)));
             float frameLeft = bounds.center.x - Mathf.Min(bounds.extents.x, .55f);
             guideTransform.position = new Vector3(frameLeft - length * .5f - .08f + .04f * Mathf.Sin(Time.unscaledTime * 3),
                 bounds.center.y, bounds.center.z);

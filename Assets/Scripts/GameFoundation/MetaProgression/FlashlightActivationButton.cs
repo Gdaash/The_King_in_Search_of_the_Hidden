@@ -25,7 +25,7 @@ namespace GameFoundation.MetaProgression
         private Color originalLabelColor;
         private Color displayedBackgroundColor;
         private Color displayedLabelColor;
-        private SpriteRenderer tutorialArrow;
+        private GameFoundation.UI.TutorialArrowVisual tutorialArrow;
 
         public void Bind(WorldFlashlightAvailability owner)
         {
@@ -67,22 +67,14 @@ namespace GameFoundation.MetaProgression
             bool show = availability != null && availability.CanActivateLights && FirstRunLightTutorial.AllowsLightActivation &&
                 !GameFoundation.Quests.QuestTutorialArrow.TooltipShowing;
             if (show && tutorialArrow == null && background != null)
-            {
-                var sprite = Resources.Load<Sprite>("UI/Tutorial Arrow");
-                if (sprite == null) return;
-                tutorialArrow = new GameObject("Tutorial arrow").AddComponent<SpriteRenderer>();
-                tutorialArrow.transform.SetParent(transform, false);
-                tutorialArrow.sprite = sprite;
-                tutorialArrow.sortingLayerID = background.sortingLayerID;
-                tutorialArrow.sortingOrder = background.sortingOrder + 2;
-            }
+                tutorialArrow = GameFoundation.UI.TutorialArrowVisual.Create(transform, inWorld: true);
             if (tutorialArrow == null) return;
             tutorialArrow.enabled = show;
             if (show)
             {
                 var local = transform.InverseTransformPoint(background.bounds.center + Vector3.up * background.bounds.extents.y);
                 tutorialArrow.transform.localPosition = local +
-                    Vector3.up * (tutorialArrow.sprite.bounds.extents.y + .06f + .04f * Mathf.Sin(Time.unscaledTime * 3));
+                    Vector3.up * (tutorialArrow.Anchor.rect.height * .5f + .06f + .04f * Mathf.Sin(Time.unscaledTime * 3));
             }
         }
 

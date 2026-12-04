@@ -22,17 +22,17 @@ namespace GameFoundation.Combat
             Health previous = initial;
             int jumps = 0;
             var portal = PortalTowerProgression.FromAttack(attacker);
-            // These run upgrades apply to both electrical weapons, including a sphere already in flight.
             var electric = (sourceWeapon ?? portal?.ActiveWeapon) == PortalTowerBalance.Weapon.ElectricOrb
                 ? PortalTowerBalance.Weapon.ElectricOrb : PortalTowerBalance.Weapon.Lightning;
-            bool firstGuaranteed = portal?.RunAdjustment(electric, Stat.Chain) > 0;
+            float guaranteedFirstJump = Mathf.Clamp01(portal?.RunAdjustment(electric, Stat.Chain) ?? 0);
             chance = Mathf.Clamp01((portal?.RingStat(electric, "chainChance", chance * 100) ?? chance * 100) / 100 + (portal?.RunAdjustment(electric, Stat.ChainChance) ?? 0) / 100f);
+            float firstChance = Mathf.Lerp(chance, 1f, guaranteedFirstJump);
             float retention = Mathf.Clamp01((portal?.RingStat(electric, "chainDamage", CombatHitEffects.LightningDamageFraction * 100) ?? CombatHitEffects.LightningDamageFraction * 100) / 100 +
                 (portal?.RunAdjustment(electric, Stat.ChainRetention) ?? 0) / 100f);
             int limit = portal != null ? portal.ConsumeChainCount(electric) : CombatHitEffects.MaximumLightningJumps;
             for (int i = 0; i < limit; i++)
             {
-                if (!(firstGuaranteed && i == 0) && !CombatHitEffects.Procs(roll != null ? roll() : UnityEngine.Random.value, chance)) break;
+                if (!(i == 0 && guaranteedFirstJump >= 1f) && !CombatHitEffects.Procs(roll != null ? roll() : UnityEngine.Random.value, i == 0 ? firstChance : chance)) break;
                 Health nearest = null;
                 float distance = float.PositiveInfinity;
                 foreach (var target in candidates)

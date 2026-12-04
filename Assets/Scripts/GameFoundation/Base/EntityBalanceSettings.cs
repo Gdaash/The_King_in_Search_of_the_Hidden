@@ -20,6 +20,9 @@ namespace GameFoundation.Base
             [InspectorName("Есть шанс неудачи")] public bool rollSuccess;
             [InspectorName("Начальный шанс успеха (%)"), Range(0, 100)] public int baseSuccessPercent = 100;
             [InspectorName("Улучшение шанса")] public EquipmentKind successUpgrade;
+            [Min(0), InspectorName("Здоровье от доспехов")] public float gearHealth;
+            [Min(0), InspectorName("Защита от доспехов")] public float gearArmor;
+            [Range(0,90), InspectorName("Замедление от доспехов (%)")] public float speedPenalty;
         }
         [Serializable] public sealed class Improvement
         {
@@ -50,6 +53,8 @@ namespace GameFoundation.Base
             [Min(.01f)] public float energyPerDust = 10;
             [Min(0)] public int[] crystalDust = {5, 10, 15};
             [Range(0, 100)] public int upgradeCrystalChancePerDanger = 10, upgradeCrystalChanceDecrease = 5, upgradeCrystalMinimumChance = 5;
+            [Range(0, 100), Tooltip("Процент выпадений зелёных, синих и фиолетовых кристаллов, сохраняемых после броска тревоги.")]
+            public int upgradeCrystalDropPercent = 50;
             [Tooltip("Веса зелёного, синего и фиолетового кристаллов, соответственно.")] public Vector3Int upgradeCrystalQualityWeights = new(50, 35, 15);
             public int SectorPrice(int level)
             {
@@ -97,6 +102,10 @@ namespace GameFoundation.Base
         }
         [Serializable] public sealed class MilitaryProgression
         {
+            internal const float DefaultWarriorHealthAndDamageMultiplier = 1.4f;
+            [Min(.01f), InspectorName("Множитель здоровья и урона войск")]
+            public float warriorHealthAndDamageMultiplier = DefaultWarriorHealthAndDamageMultiplier;
+            [Min(1), InspectorName("Здоровье бойца без доспехов")] public float unarmoredHealth = 68f;
             [Min(1)] public int recruitFirstSeconds = 100, recruitIncrement = 20, veteranFirstSeconds = 600, veteranIncrement = 120;
             [Min(0)] public float statGrowthPerRank = .1f, enemyGrowthPerRank = .1f, enemyArmorGrowthPerRank = .025f;
         }
@@ -119,7 +128,7 @@ namespace GameFoundation.Base
         {
             public GameFoundation.MetaProgression.CombatUpgradeCatalog.Stat bonus, drawback;
             public float benefit;
-            public Vector3Int penalties;
+            public Vector3 penalties;
         }
         [Header("Сущность (постоянный ID, не переименовывать)")]
         public string entityId;

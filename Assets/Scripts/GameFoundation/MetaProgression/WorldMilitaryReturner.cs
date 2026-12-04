@@ -9,6 +9,7 @@ namespace GameFoundation.MetaProgression
         private Transform portal;
         private Action<GameObject> arrived;
         private Rigidbody2D body;
+        private Health health;
         private float speed;
         private float initialScaleX;
         private EnemyVisuals meleeVisuals;
@@ -20,6 +21,7 @@ namespace GameFoundation.MetaProgression
             arrived = onArrived;
             GetComponent<MilitaryExperience>()?.BeginRetreat();
             body = GetComponent<Rigidbody2D>();
+            health = GetComponent<Health>();
             initialScaleX = Mathf.Abs(transform.localScale.x);
             WorldMilitaryArrivalMover arrivalMover = GetComponent<WorldMilitaryArrivalMover>();
             if (arrivalMover != null)
@@ -44,9 +46,14 @@ namespace GameFoundation.MetaProgression
 
         private void FixedUpdate()
         {
-            if (portal == null || body == null) return;
+            if (portal == null || body == null || !body.simulated) return;
+            if (health != null && health.IsDead)
+            {
+                body.linearVelocity = Vector2.zero;
+                return;
+            }
             Vector2 delta = (Vector2)portal.position - body.position;
-            if (delta.sqrMagnitude <= 0.16f)
+            if (delta.sqrMagnitude <= PortalUnitPassage.ArrivalTolerance * PortalUnitPassage.ArrivalTolerance)
             {
                 body.linearVelocity = Vector2.zero;
                 Action<GameObject> callback = arrived;
@@ -56,7 +63,7 @@ namespace GameFoundation.MetaProgression
             }
 
             Vector2 moveDirection = PlayerHexNavigation.ResolveDirection(body.position, delta.normalized);
-            body.linearVelocity = moveDirection * speed;
+            body.linearVelocity = moveDirection * Mathf.Min(speed, delta.magnitude / Time.fixedDeltaTime);
             if (Mathf.Abs(body.linearVelocity.x) > 0.05f)
             {
                 float direction = body.linearVelocity.x > 0f ? 1f : -1f;

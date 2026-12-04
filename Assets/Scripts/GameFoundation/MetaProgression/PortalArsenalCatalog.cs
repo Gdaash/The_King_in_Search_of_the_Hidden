@@ -14,7 +14,8 @@ namespace GameFoundation.MetaProgression
             public string enemyId;
             [Min(1)] public int amount = 1;
             public ResourceType resource;
-            [Min(0)] public int requiredPortalLevel;
+            [Min(0), InspectorName("Ступени опасности после леса"), Tooltip("0 – лес, 1 – вторая локация и далее. Порог улучшений оружия задаётся в настройках вылазок.")]
+            public int requiredPortalLevel;
             public PortalTowerBalance.Weapon requiredWeapon;
             [Min(0)] public int requiredEnhancements;
             public List<PortalWeaponChallengeTable.KillRequirement> requiredKills = new();

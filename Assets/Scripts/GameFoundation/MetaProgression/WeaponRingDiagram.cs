@@ -19,16 +19,30 @@ namespace GameFoundation.MetaProgression
         private readonly Dictionary<int, float> offsets = new();
         private readonly Dictionary<(string key, int parity), float[]> cellMagnitudes = new();
         internal event System.Action MaskChanged;
-        internal static float Resolve(string key, float value, float delta) => key switch
+        private float minimumRingAttackInterval;
+        private PortalTowerBalance.WeaponDefinition definition;
+        private static bool IsAttackCadence(string key) => key is "interval" or "supportInterval" or "tick";
+        internal static float Resolve(string key, float value, float delta, float minimumRingAttackInterval = 0f,
+            PortalTowerBalance.WeaponDefinition definition = null)
         {
-            "interval" or "supportInterval" or "tick" or "burnTick" => Mathf.Max(PortalTowerBalance.MinimumInterval, value + delta),
-            "projectiles" or "areas" or "targets" => Mathf.Max(1, value + delta),
-            "energyCost" or "supportEnergy" => Mathf.Max(.25f, value + delta),
-            "damage" or "healing" or "shield" or "armor" or "range" or "projectileSpeed" or "speed" => Mathf.Max(1, value + delta),
-            "blastSize" or "radius" or "ringWidth" or "impactRadius" or "duration" or "burnDuration" or "chillDuration" or "stunDuration" or "energyPerSecond" => Mathf.Max(.25f, value + delta),
-            "echoChance" or "echoDamage" => Mathf.Clamp(value + delta, 0, 100),
-            _ => Mathf.Max(0, value + delta)
+            float limit = definition?.RingLimit(key) ?? 0;
+            float resolved = ResolveUncapped(key, value + delta, minimumRingAttackInterval);
+            if (limit <= 0) return resolved;
+            return LowerIsBetter(key) ? Mathf.Max(resolved, limit) : Mathf.Min(resolved, limit);
+        }
+        private static float ResolveUncapped(string key, float amount, float floor) => key switch
+        {
+            "interval" or "supportInterval" or "tick" => Mathf.Max(Mathf.Max(PortalTowerBalance.MinimumInterval, floor), amount),
+            "burnTick" => Mathf.Max(PortalTowerBalance.MinimumInterval, amount),
+            "projectiles" or "areas" or "targets" => Mathf.Max(1, amount),
+            "energyCost" or "supportEnergy" => Mathf.Max(.25f, amount),
+            "damage" or "healing" or "shield" or "armor" or "range" or "projectileSpeed" or "speed" => Mathf.Max(1, amount),
+            "blastSize" or "radius" or "ringWidth" or "impactRadius" or "duration" or "burnDuration" or "chillDuration" or "stunDuration" or "energyPerSecond" => Mathf.Max(.25f, amount),
+            "echoChance" or "echoDamage" => Mathf.Clamp(amount, 0, 100),
+            _ => Mathf.Max(0, amount)
         };
+        private float LimitFor(string key) => Mathf.Max(IsAttackCadence(key) ? minimumRingAttackInterval : 0, definition?.RingLimit(key) ?? 0);
+        private float SectorValue(string key,float value,float offset) => Resolve(key,value,offset,minimumRingAttackInterval,definition);
         internal static bool LowerIsBetter(string key) => key is "interval" or "supportInterval" or "tick" or "burnTick"
             or "energyCost" or "supportEnergy" or "energyPerSecond";
 
@@ -54,6 +68,20 @@ namespace GameFoundation.MetaProgression
         internal static float Bonus(PortalTowerBalance.Weapon weapon, string key) =>
             GameFoundation.Saves.SaveSlotPrefs.GetFloat(MaskKeyFor(weapon) + "." + key);
 
+        private static void MigrateFrostSector(PortalTowerBalance.Weapon weapon)
+        {
+            if (weapon != PortalTowerBalance.Weapon.FrostSeal) return;
+            string prefix = MaskKeyFor(weapon);
+            string oldRank = prefix + ".upgrade.radius";
+            if (GameFoundation.Saves.SaveSlotPrefs.HasKey(oldRank))
+            {
+                GameFoundation.Saves.SaveSlotPrefs.SetInt(prefix + ".upgrade.chillDuration", GameFoundation.Saves.SaveSlotPrefs.GetInt(oldRank));
+                GameFoundation.Saves.SaveSlotPrefs.DeleteKey(oldRank);
+            }
+            string order = GameFoundation.Saves.SaveSlotPrefs.GetString(prefix + ".order");
+            if (order.Contains("radius")) GameFoundation.Saves.SaveSlotPrefs.SetString(prefix + ".order", order.Replace("radius", "chillDuration"));
+        }
+
         internal static void RefreshSavedBonuses(PortalTowerBalance balance, ArcherTower tower)
         {
             if (balance?.arsenal == null) return;
@@ -63,6 +91,7 @@ namespace GameFoundation.MetaProgression
                 if (entry == null) continue;
                 var definition = balance.FindWeapon(entry.weapon);
                 if (definition == null) continue;
+                MigrateFrostSector(entry.weapon);
                 var stats = PortalWeaponDescription.Stats(null, definition, tower, PortalWeaponProfiles.Selected(entry.weapon));
                 stats.RemoveAll(stat => stat.key is "energyPerMinute" or "echoDelay");
                 string prefix = MaskKeyFor(entry.weapon);
@@ -91,8 +120,7 @@ namespace GameFoundation.MetaProgression
                             for (int cell = 0; cell < ring; cell++)
                                 if (openings.Contains(ring * 1000 + ((sector - turn + sectorCount) % sectorCount) * ring + cell))
                                 {
-                                    float magnitude = RoundCellValue(magnitudes[ring * (ring - 1) / 2 + cell - 1] * (1f + rank * (GameFoundation.Base.EntityBalance.Ring?.cellGrowthPercent ?? 100) * .01f));
-                                    sum += PositiveCell(sector, ring, cell) ? magnitude : -magnitude;
+                                    sum += CellDelta(magnitudes, sector, ring, cell, rank);
                                 }
                     }
                     GameFoundation.Saves.SaveSlotPrefs.SetFloat(prefix + "." + stat.key, sum);
@@ -343,6 +371,9 @@ namespace GameFoundation.MetaProgression
         internal static int SectorUpgradeCount(PortalTowerBalance.Weapon weapon) =>
             GameFoundation.Saves.SaveSlotPrefs.GetInt(MaskKeyFor(weapon) + ".upgrade.count");
 
+        internal static int FrostTileCount => 1 + Mathf.Clamp(GameFoundation.Saves.SaveSlotPrefs.GetInt(
+            MaskKeyFor(PortalTowerBalance.Weapon.FrostSeal) + ".upgrade.chillDuration"), 0, 2);
+
         internal static event System.Action SectorUpgradesChanged;
 
         internal int UpgradePrice
@@ -369,9 +400,38 @@ namespace GameFoundation.MetaProgression
         internal string SectorLabel(int sector) => sectorStats[sector].label;
         internal Vector2 UpgradePosition(int sector) => At(sector + .5f, 215);
 
+        internal bool AtUpgradeLimit(int sector)
+        {
+            if (sector < 0 || sector >= populated) return false;
+            var stat = sectorStats[sector];
+            float limit = LimitFor(stat.key);
+            return limit > 0 && Mathf.Approximately(SectorValue(stat.key, stat.amount, TotalOffset(sector)), limit);
+        }
+
+        internal bool CanUpgradeSector(int sector)
+        {
+            if (sector < 0 || sector >= populated || IsRotating) return false;
+            var stat = sectorStats[sector];
+            if (LimitFor(stat.key) <= 0) return true;
+
+            float current = ValueFor(stat.key, stat.amount);
+            if (Mathf.Approximately(current, LimitFor(stat.key))) return false;
+            int nextRank = SectorRank(stat.key) + 1;
+            float nextOffset = RoundedBaseOffset(stat.key, stat.amount, nextRank);
+            if (equipped)
+            {
+                var magnitudes = Magnitudes(stat.key, stat.amount, sector);
+                for (int ring = 2; ring <= RingCount; ring++)
+                    for (int cell = 0; cell < ring; cell++)
+                        if (Open(ring, sector, cell)) nextOffset += CellDelta(magnitudes, sector, ring, cell, nextRank);
+            }
+            float next = SectorValue(stat.key, stat.amount, nextOffset);
+            return !Mathf.Approximately(next, current) && (LowerIsBetter(stat.key) ? next < current : next > current);
+        }
+
         internal void Upgrade(int sector)
         {
-            if (sector < 0 || sector >= populated || rotationAnimation != null) return;
+            if (!CanUpgradeSector(sector)) return;
             bool lesson = Weapon == PortalTowerBalance.Weapon.Bolts && GameFoundation.Quests.RequiredTutorialProgress.RingUpgrade;
             if (lesson && sector != TutorialRangeSector) return;
             int price = UpgradePrice;
@@ -452,10 +512,10 @@ namespace GameFoundation.MetaProgression
         private System.Func<string, Sprite> getStatIcon;
         private string OrderKey => MaskKey + ".order";
 
-        internal float OffsetFor(string key)
+        internal float ValueFor(string key, float amount)
         {
             int sector = keys.IndexOf(key);
-            return sector < 0 ? 0 : TotalOffset(sector);
+            return SectorValue(key, amount, sector < 0 ? 0 : TotalOffset(sector));
         }
 
         internal bool CanShuffle => rotationAnimation == null && sectorStats != null && populated >= 2;
@@ -513,18 +573,23 @@ namespace GameFoundation.MetaProgression
             if (ring == 1)
             {
                 float upgradedBase = RoundedBaseValue(stat.key, stat.amount, SectorRank(stat.key));
-                return (FormatCellNumber(upgradedBase) + unit, Gold, 0);
+                return (FormatCellNumber(SectorValue(stat.key, upgradedBase, 0)) + unit, Gold, 0);
             }
-            bool positive = PositiveCell(sector, ring, cell);
-            float delta = RoundCellValue(Magnitudes(stat.key, stat.amount, sector)[ring * (ring - 1) / 2 + cell - 1] *
-                (1f + SectorRank(stat.key) * (GameFoundation.Base.EntityBalance.Ring?.cellGrowthPercent ?? 100) * .01f));
-            string value = delta <= .0001f ? "–" :
-                (positive ? "+" : "−") + FormatCellNumber(delta) + unit;
-            return (value, ModifierColor(stat.key, positive), positive ? delta : -delta);
+            float delta = CellDelta(Magnitudes(stat.key, stat.amount, sector), sector, ring, cell, SectorRank(stat.key));
+            string value = Mathf.Abs(delta) <= .0001f ? "–" :
+                (delta > 0 ? "+" : "−") + FormatCellNumber(Mathf.Abs(delta)) + unit;
+            return (value, ModifierColor(stat.key, PositiveCell(sector, ring, cell)), delta);
         }
 
         private static bool PositiveCell(int sector, int ring, int cell) =>
             (sector * ring + cell + (ring == 5 ? 1 : 0)) % 2 == 0;
+
+        private static float CellDelta(float[] magnitudes, int sector, int ring, int cell, int rank)
+        {
+            float magnitude = RoundCellValue(magnitudes[ring * (ring - 1) / 2 + cell - 1] *
+                (1f + rank * (GameFoundation.Base.EntityBalance.Ring?.cellGrowthPercent ?? 100) * .01f));
+            return PositiveCell(sector, ring, cell) ? magnitude : -magnitude;
+        }
 
         private float[] Magnitudes(string key, float amount, int sector)
         {
@@ -579,9 +644,13 @@ namespace GameFoundation.MetaProgression
         }
 
         internal void Build(PortalTowerBalance.Weapon weaponType, Sprite weapon, TMP_FontAsset font,
-            List<(string key, string label, string value, float amount)> stats, System.Func<string, Sprite> statIcon)
+            List<(string key, string label, string value, float amount)> stats, System.Func<string, Sprite> statIcon, float minimumRingAttackInterval,
+            PortalTowerBalance.WeaponDefinition definition)
         {
             Weapon = weaponType;
+            this.minimumRingAttackInterval = minimumRingAttackInterval;
+            this.definition = definition;
+            MigrateFrostSector(weaponType);
             cellMagnitudes.Clear();
             sectorStats = new(stats);
             getStatIcon = statIcon;
@@ -696,7 +765,13 @@ namespace GameFoundation.MetaProgression
             string label = stat.label, key = stat.key;
             var sprite = getStatIcon(key);
             // Each individual cell is already quantized to tenths. Preserve that precision in the sum.
-            float delta = Mathf.Round(AddOpenCells(sector, 0) * 10f) / 10f;
+            float cells = AddOpenCells(sector, 0);
+            if (LimitFor(key) > 0)
+            {
+                float rankOffset = SectorUpgrade(key, stat.amount);
+                cells = SectorValue(key, stat.amount, rankOffset + cells) - SectorValue(key, stat.amount, rankOffset);
+            }
+            float delta = Mathf.Round(cells * 10f) / 10f;
             contribution.enabled = delta != 0;
             float contributionSpace = 0;
             if (contribution.enabled)

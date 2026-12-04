@@ -32,6 +32,14 @@ namespace GameFoundation.Quests
         }
         [Tooltip("Stable save identifier. Do not change after publishing the quest.")]
         public string id;
+        public GameFoundation.Tutorials.TutorialStep[] hintsOnAccept;
+        internal void StartHints()
+        {
+            if (hintsOnAccept == null || hintsOnAccept.Length == 0) return;
+            using var batch = GameFoundation.Saves.SaveSlotPrefs.Batch();
+            foreach (var hint in hintsOnAccept)
+                if (hint != null) hint.Begin();
+        }
         public string title;
         [TextArea] public string description;
         public string inProgressStatus = "Доставьте ресурсы в портал";

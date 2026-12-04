@@ -6,7 +6,6 @@ namespace GameFoundation.Base
     /// <summary>Persistent, slot-specific settings selected in the Castle.</summary>
     public static class RoyalDecreeService
     {
-        public const string CautiousWarriors = "cautious_warriors";
         public const string FinishOffEnemies = "finish_off_enemies";
         public const string ForestForaging = "forest_foraging";
         private const string Prefix = "foundation.decree.";
@@ -22,7 +21,7 @@ namespace GameFoundation.Base
             if (IsEnabled(decreeId) == enabled) return;
             SaveSlotPrefs.SetInt(Prefix + decreeId, enabled ? 1 : 0);
             SaveSlotPrefs.Save();
-            string title = decreeId == CautiousWarriors ? GameFoundation.Localization.GameText.Get("Не трус, а осторожный") : decreeId == FinishOffEnemies ? GameFoundation.Localization.GameText.Get("Бей раненых") : decreeId == ForestForaging ? GameFoundation.Localization.GameText.Get("Поиски еды в лесу") : GameFoundation.Localization.GameText.Get("Указ");
+            string title = decreeId == FinishOffEnemies ? GameFoundation.Localization.GameText.Get("Бей раненых") : decreeId == ForestForaging ? GameFoundation.Localization.GameText.Get("Поиски еды в лесу") : GameFoundation.Localization.GameText.Get("Указ");
             GameFoundation.UI.GameNotifications.Post((enabled ? GameFoundation.Localization.GameText.Get("Указ включён: ") : GameFoundation.Localization.GameText.Get("Указ выключен: ")) + title);
             Changed?.Invoke(decreeId, enabled);
         }

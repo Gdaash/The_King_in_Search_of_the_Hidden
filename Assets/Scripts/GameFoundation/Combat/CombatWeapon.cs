@@ -9,6 +9,11 @@ namespace GameFoundation.Combat
         public TargetMode targetMode;
         [Tooltip("Сектор ближнего удара: 180 – впереди, 360 – вокруг атакующего.")]
         [Range(1, 360)] public float meleeArc = 180;
+        public enum PhysicalImpact { UseDefault, None, Stun }
+        [Tooltip("Эффект физического попадания. По умолчанию используются общие настройки боя.")]
+        public PhysicalImpact physicalImpact;
+        [Range(0, 1), Tooltip("Вероятность оглушения за попадание при выбранном эффекте Stun.")]
+        public float stunChance = .3f;
         public string title,englishTitle;
         // Legacy serialized visual theme; it does not select a damage formula.
         [InspectorName("Attack effect and visual theme")] public DamageType damageType;

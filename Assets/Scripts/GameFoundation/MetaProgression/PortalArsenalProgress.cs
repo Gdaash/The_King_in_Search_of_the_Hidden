@@ -60,8 +60,18 @@ namespace GameFoundation.MetaProgression
             };
         }
         public static int RemainingEnhancements(PortalArsenalCatalog.Entry entry) => entry == null ? 0 : Mathf.Max(0, entry.requiredEnhancements - WeaponRingDiagram.SectorUpgradeCount(entry.requiredWeapon));
+        private static bool HasArsenalTier(int tier, out (int upgrades, int requiredUpgrades) progress)
+        {
+            progress = default;
+            if (tier <= 0 || FieldExpedition.UnlockedDanger > tier || PortalProgression.BalancePreviewAllLocations || PortalProgression.Level >= tier)
+                return true;
+
+            progress = FieldExpedition.Settings.UnlockProgress(tier + 1);
+            return progress.upgrades >= progress.requiredUpgrades;
+        }
+
         public static bool MeetsPrerequisites(PortalArsenalCatalog.Entry entry) => entry != null &&
-            (PortalProgression.BalancePreviewAllLocations || PortalProgression.Level >= entry.requiredPortalLevel) && RemainingEnhancements(entry) == 0 &&
+            HasArsenalTier(entry.requiredPortalLevel, out _) && RemainingEnhancements(entry) == 0 &&
             (entry.requiredKills == null || entry.requiredKills.TrueForAll(k => PortalWeaponEnhancements.Kills(k.enemyId) >= k.count));
         public static string PrerequisiteHint(PortalArsenalCatalog.Entry entry)
         {
@@ -71,11 +81,11 @@ namespace GameFoundation.MetaProgression
             {
                 var definition = Resources.Load<PortalTowerBalance>("World/PortalTowerBalance").FindWeapon(entry.requiredWeapon);
                 string title = PortalArsenalPopup.T("weapon." + entry.requiredWeapon, definition.title);
-                lines.Add(string.Format(PortalArsenalPopup.T("enhance.unlock", "РЈСЃРёР»РёС‚СЊ {0}: {1}/{2}"), title,
+                lines.Add(string.Format(PortalArsenalPopup.T("enhance.unlock", "Усилить {0}: {1}/{2}"), title,
                     Mathf.Min(entry.requiredEnhancements, WeaponRingDiagram.SectorUpgradeCount(entry.requiredWeapon)), entry.requiredEnhancements));
             }
-            if (!PortalProgression.BalancePreviewAllLocations && entry.requiredPortalLevel > PortalProgression.Level)
-                lines.Add(string.Format(GameFoundation.Base.PortalPopupView.Tr("base.portal.requires_level", "РЈР»СѓС‡С€РёС‚Рµ РїРѕСЂС‚Р°Р» РґРѕ СѓСЂ. {0}"), entry.requiredPortalLevel));
+            if (!HasArsenalTier(entry.requiredPortalLevel, out var progress))
+                lines.Add(string.Format(GameFoundation.Base.PortalPopupView.Tr("field.danger.upgrades", "Улучшения оружия башни: {0} / {1}"), progress.upgrades, progress.requiredUpgrades));
             if (entry.requiredKills != null) foreach (var k in entry.requiredKills) lines.Add(PortalWeaponEnhancements.KillText(k));
             return string.Join("\n", lines);
         }

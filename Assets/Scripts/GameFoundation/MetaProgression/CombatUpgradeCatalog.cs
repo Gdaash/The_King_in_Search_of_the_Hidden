@@ -19,19 +19,13 @@ namespace GameFoundation.MetaProgression
         {
             public readonly Stat bonus, drawback;
             public readonly float benefit;
-            private readonly Vector3Int penalties;
+            private readonly Vector3 penalties;
 
-            public Upgrade(Stat bonus, int benefit, Stat drawback, int green, int blue, int purple)
-            {
-                this.bonus = bonus;
-                this.benefit = bonus == Stat.Chain ? benefit : benefit * 1.2f;
-                this.drawback = drawback;
-                penalties = new Vector3Int(Mathf.RoundToInt(green * .7f),
-                    Mathf.RoundToInt(blue * .7f), Mathf.RoundToInt(purple * .7f));
-            }
+            public Upgrade(Stat bonus, float benefit, Stat drawback, float green, float blue, float purple)
+                : this(bonus, benefit, drawback, new Vector3(green, blue, purple)) { }
 
-            public int Penalty(PortalTowerProgression.UpgradeCrystal quality) => penalties[(int)quality];
-            public Upgrade(Stat bonus, float benefit, Stat drawback, Vector3Int penalties)
+            public float Penalty(PortalTowerProgression.UpgradeCrystal quality) => penalties[(int)quality];
+            public Upgrade(Stat bonus, float benefit, Stat drawback, Vector3 penalties)
             { this.bonus = bonus; this.benefit = benefit; this.drawback = drawback; this.penalties = penalties; }
             public bool Applies(Definition weapon) => Supports(weapon, bonus) && Supports(weapon, drawback);
             public Stat OfferType => bonus is Stat.ChainChance or Stat.ChainRetention or Stat.ChainLimit ? Stat.Chain : bonus;
@@ -50,41 +44,41 @@ namespace GameFoundation.MetaProgression
         }
         private static readonly IReadOnlyList<Upgrade> defaults = new Upgrade[]
         {
-            new(Stat.Projectiles, 1, Stat.Energy, 75, 50, 35),
-            new(Stat.Damage, 80, Stat.Interval, 80, 60, 40),
-            new(Stat.Interval, -30, Stat.Energy, 60, 40, 25),
-            new(Stat.Area, 35, Stat.Damage, -35, -25, -15),
-            new(Stat.Area, 50, Stat.Interval, 60, 45, 30),
-            new(Stat.Range, 60, Stat.Damage, -35, -25, -15),
-            new(Stat.Duration, 70, Stat.Interval, 60, 45, 30),
-            new(Stat.Control, 75, Stat.Damage, -35, -25, -15),
-            new(Stat.Chain, 1, Stat.FirstHit, -50, -35, -25),
-            new(Stat.Support, 80, Stat.Interval, 80, 55, 35),
-            new(Stat.Armor, 2, Stat.Drain, 100, 70, 50),
-            new(Stat.Projectiles, 1, Stat.Range, -40, -30, -20),
-            new(Stat.Projectiles, 2, Stat.Damage, -60, -50, -40),
-            new(Stat.Projectiles, 2, Stat.Interval, 100, 75, 50),
-            new(Stat.Damage, 60, Stat.Range, -45, -35, -25),
-            new(Stat.Damage, 70, Stat.Energy, 100, 75, 50),
-            new(Stat.Damage, 70, Stat.Area, -45, -35, -25),
-            new(Stat.Damage, 60, Stat.Speed, -45, -35, -25),
-            new(Stat.Interval, -25, Stat.Damage, -25, -18, -10),
-            new(Stat.Interval, -35, Stat.Range, -45, -35, -25),
-            new(Stat.Area, 50, Stat.Range, -40, -30, -20),
-            new(Stat.Area, 60, Stat.Energy, 80, 55, 35),
-            new(Stat.Range, 70, Stat.Interval, 60, 45, 30),
-            new(Stat.Speed, 80, Stat.Range, -40, -30, -20),
-            new(Stat.Speed, 100, Stat.Energy, 40, 25, 15),
-            new(Stat.Duration, 80, Stat.Area, -40, -30, -20),
-            new(Stat.Tick, -30, Stat.Area, -40, -30, -20),
-            new(Stat.Control, 75, Stat.Energy, 60, 40, 25),
-            new(Stat.Support, 70, Stat.Range, -40, -30, -20),
-            new(Stat.Armor, 2, Stat.Area, -40, -30, -20),
-            new(Stat.ChainChance, 35, Stat.Energy, 45, 30, 20),
-            new(Stat.ChainRetention, 30, Stat.FirstHit, -25, -18, -10),
-            new(Stat.ChainLimit, 2, Stat.Interval, 25, 15, 10),
-            new(Stat.ChainChance, 20, Stat.ChainRetention, -15, -10, -5),
-            new(Stat.ChainLimit, 1, Stat.ChainChance, -8, -5, -3)
+            new(Stat.Projectiles, 0.6f, Stat.Energy, 26, 17.5f, 12),
+            new(Stat.Damage, 48, Stat.Interval, 28, 21, 14),
+            new(Stat.Interval, -18, Stat.Energy, 21, 14, 9),
+            new(Stat.Area, 21, Stat.Damage, -12, -9, -5),
+            new(Stat.Area, 30, Stat.Interval, 21, 16, 10.5f),
+            new(Stat.Range, 36, Stat.Damage, -12, -9, -5),
+            new(Stat.Duration, 42, Stat.Interval, 21, 16, 10.5f),
+            new(Stat.Control, 45, Stat.Damage, -12, -9, -5),
+            new(Stat.Chain, 0.5f, Stat.FirstHit, -17.5f, -12, -9),
+            new(Stat.Support, 48, Stat.Interval, 28, 19, 12),
+            new(Stat.Armor, 1.2f, Stat.Drain, 35, 24.5f, 17.5f),
+            new(Stat.Projectiles, 0.6f, Stat.Range, -14, -10.5f, -7),
+            new(Stat.Projectiles, 1.2f, Stat.Damage, -21, -17.5f, -14),
+            new(Stat.Projectiles, 1.2f, Stat.Interval, 35, 26, 17.5f),
+            new(Stat.Damage, 36, Stat.Range, -16, -12, -9),
+            new(Stat.Damage, 42, Stat.Energy, 35, 26, 17.5f),
+            new(Stat.Damage, 42, Stat.Area, -16, -12, -9),
+            new(Stat.Damage, 36, Stat.Speed, -16, -12, -9),
+            new(Stat.Interval, -15, Stat.Damage, -9, -6.5f, -3.5f),
+            new(Stat.Interval, -21, Stat.Range, -16, -12, -9),
+            new(Stat.Area, 30, Stat.Range, -14, -10.5f, -7),
+            new(Stat.Area, 36, Stat.Energy, 28, 19, 12),
+            new(Stat.Range, 42, Stat.Interval, 21, 16, 10.5f),
+            new(Stat.Speed, 48, Stat.Range, -14, -10.5f, -7),
+            new(Stat.Speed, 60, Stat.Energy, 14, 9, 5),
+            new(Stat.Duration, 48, Stat.Area, -14, -10.5f, -7),
+            new(Stat.Tick, -18, Stat.Area, -14, -10.5f, -7),
+            new(Stat.Control, 45, Stat.Energy, 21, 14, 9),
+            new(Stat.Support, 42, Stat.Range, -14, -10.5f, -7),
+            new(Stat.Armor, 1.2f, Stat.Area, -14, -10.5f, -7),
+            new(Stat.ChainChance, 21, Stat.Energy, 16, 10.5f, 7),
+            new(Stat.ChainRetention, 18, Stat.FirstHit, -9, -6.5f, -3.5f),
+            new(Stat.ChainLimit, 1.2f, Stat.Interval, 9, 5, 3.5f),
+            new(Stat.ChainChance, 12, Stat.ChainRetention, -5, -3.5f, -2),
+            new(Stat.ChainLimit, 0.6f, Stat.ChainChance, -3, -2, -1)
         };
 
         internal static bool IsFlat(Stat stat) => stat is Stat.Projectiles or Stat.Chain or Stat.Armor or Stat.ChainLimit;
@@ -94,12 +88,13 @@ namespace GameFoundation.MetaProgression
         {
             Stat.Damage => !w.IsSupport,
             Stat.Interval => !w.continuous,
-            Stat.Area => w.deliveryMethod == PortalTowerBalance.DeliveryMethod.Area ||
-                w.combat != null && w.combat.targetMode == CombatWeapon.TargetMode.Area,
+            Stat.Area => w.weapon != Weapon.FrostSeal && (w.deliveryMethod == PortalTowerBalance.DeliveryMethod.Area ||
+                w.combat != null && w.combat.targetMode == CombatWeapon.TargetMode.Area),
             Stat.Range => w.range > 0,
             Stat.Duration => w.HasDuration,
-            Stat.ProjectileMultiplier => !w.continuous && !w.IsSupport,
-            Stat.Speed or Stat.Projectiles => w.deliveryMethod == PortalTowerBalance.DeliveryMethod.Projectile && !w.IsSupport,
+            Stat.ProjectileMultiplier => !w.continuous && !w.IsSupport && w.weapon != Weapon.ElectricOrb,
+            Stat.Projectiles => w.deliveryMethod == PortalTowerBalance.DeliveryMethod.Projectile && !w.IsSupport && w.weapon != Weapon.ElectricOrb,
+            Stat.Speed => w.deliveryMethod == PortalTowerBalance.DeliveryMethod.Projectile && !w.IsSupport,
             Stat.Energy => w.energyPerSecond <= 0,
             Stat.Control => !w.IsSupport && w.damageType is DamageType.Ice or DamageType.Physical,
             Stat.Chain or Stat.FirstHit or Stat.ChainChance or Stat.ChainRetention or Stat.ChainLimit

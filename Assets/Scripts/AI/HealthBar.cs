@@ -25,12 +25,16 @@ public class HealthBar : MonoBehaviour
     private bool unitBar, portalBar, subscribed;
     private RectTransform frame;
     private Image shieldBar;
+    private Image eliteSkull;
+    private bool elite;
     private readonly Vector3[] corners = new Vector3[4];
 
     private void OnEnable()
     {
         owner = GetComponentInParent<Health>();
         if (owner == null) return;
+        elite = owner.TryGetComponent<GameFoundation.MetaProgression.EnemyLevel>(out var rank) && rank.IsElite;
+        RefreshEliteSkull();
         owner.OnHealthChanged ??= new UnityEngine.Events.UnityEvent<float>();
         bool authored = false;
         for (int i = 0; i < owner.OnHealthChanged.GetPersistentEventCount(); i++)
@@ -63,13 +67,14 @@ public class HealthBar : MonoBehaviour
         if (Camera.main != null)
             _mainCameraTransform = Camera.main.transform;
         initialized = true;
+        RefreshEliteSkull();
     }
 
     private void Start()
     {
         SetProgress(owner != null ? owner.NormalizedHealth : 1f);
         if (bufferBar) bufferBar.fillAmount = _targetProgress;
-        _canvasGroup.alpha = (_targetProgress > 0 && _targetProgress < 1) || (owner != null && owner.ShieldHealth > 0) ? 1 : 0;
+        _canvasGroup.alpha = (_targetProgress > 0 && (_targetProgress < 1 || elite)) || (owner != null && owner.ShieldHealth > 0) ? 1 : 0;
     }
 
     public void ResetForSpawn()
@@ -110,6 +115,13 @@ public class HealthBar : MonoBehaviour
             var body = owner.BodyRenderer;
             float gap = body.sprite != null ? 2f / body.sprite.pixelsPerUnit * Mathf.Abs(body.transform.lossyScale.y) : .0625f;
             transform.position = new Vector3(body.bounds.center.x, body.bounds.max.y + gap + UnitHeight * .5f, owner.transform.position.z);
+            if (elite && eliteSkull != null)
+            {
+                Vector3 frameScale = frame.lossyScale;
+                eliteSkull.rectTransform.localScale = new Vector3(1f / (64f * Mathf.Max(.0001f, Mathf.Abs(frameScale.x))),
+                    1f / (64f * Mathf.Max(.0001f, Mathf.Abs(frameScale.y))), 1f);
+                eliteSkull.rectTransform.anchoredPosition = Vector2.up * (2f / (32f * Mathf.Max(.0001f, Mathf.Abs(frameScale.y))));
+            }
         }
         else if (portalBar && frame != null)
         {
@@ -131,7 +143,7 @@ public class HealthBar : MonoBehaviour
         _targetProgress = shielded ? owner.CurrentHealth / capacity : Mathf.Clamp01(progress);
         if (mainBar != null) mainBar.fillAmount = _targetProgress;
         UpdateShieldBar(shielded, capacity);
-        bool show = shielded || (_targetProgress > 0 && _targetProgress < .99999f);
+        bool show = shielded || (_targetProgress > 0 && (elite || _targetProgress < .99999f));
         // Parent Awake (EnemyLevel) may publish health before this child's Awake.
         if (!initialized || !isActiveAndEnabled)
         {
@@ -140,6 +152,22 @@ public class HealthBar : MonoBehaviour
             return;
         }
         ToggleVisibility(show);
+    }
+
+    private void RefreshEliteSkull()
+    {
+        if (elite && frame != null && eliteSkull == null && Resources.Load<Sprite>("Effects/Elite Alarm Skull") is Sprite skull)
+        {
+            eliteSkull = new GameObject("Elite alarm skull", typeof(RectTransform), typeof(Image)).GetComponent<Image>();
+            var rect = eliteSkull.rectTransform;
+            rect.SetParent(frame, false);
+            rect.anchorMin = rect.anchorMax = new Vector2(.5f, 1);
+            rect.pivot = new Vector2(.5f, 0);
+            rect.sizeDelta = skull.rect.size * 2;
+            eliteSkull.sprite = skull;
+            eliteSkull.raycastTarget = false;
+        }
+        if (eliteSkull != null) eliteSkull.gameObject.SetActive(elite);
     }
 
     private void UpdateShieldBar(bool shielded, float capacity)
@@ -171,7 +199,7 @@ public class HealthBar : MonoBehaviour
         }
 
         if ((owner == null || owner.ShieldHealth <= 0) &&
-            ((_targetProgress >= .99999f && bufferBar.fillAmount >= .999f) || _targetProgress <= 0))
+            ((!elite && _targetProgress >= .99999f && bufferBar.fillAmount >= .999f) || _targetProgress <= 0))
         {
             if (_canvasGroup.alpha > 0) ToggleVisibility(false);
         }

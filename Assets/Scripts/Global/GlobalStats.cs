@@ -4,6 +4,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using GameFoundation.MetaProgression;
+using GameFoundation.Base;
 
 [CreateAssetMenu(fileName = "NewGlobalStats", menuName = "Game/Global Stats")]
 public class GlobalStats : ScriptableObject
@@ -88,15 +89,21 @@ public class GlobalStats : ScriptableObject
     private GlobalStats ScientificSource => scientificProgressStats != null ? scientificProgressStats : this;
     public ScientificUpgradeTable UpgradeTable => ScientificSource.scientificUpgradeTable;
     public int PurchasedUpgradeCount => UpgradeTable == null ? 0 :
-        UpgradeTable.entries.Where(e => e != null && HasUpgrade(e.id)).Select(e => e.id).Distinct().Count();
+        UpgradeTable.entries.Where(e => e != null && HasUpgrade(e.id)).Select(e => e.id).Distinct().Count()
+        + EquipmentUpgrades.LaboratoryResearch.Sum(e => EquipmentUpgrades.Level(e.equipment));
 
     public bool IsUpgradeUnlocked(ScientificUpgradeTable.Entry entry)
     {
-        if (entry == null || !entry.IsAvailable || UpgradeTable == null || PurchasedUpgradeCount < entry.requiredPurchases) return false;
+        if (entry == null || !entry.IsAvailable || UpgradeTable == null) return false;
+        if (entry.equipment != EquipmentKind.None) return entry.level <= EquipmentUpgrades.Level(entry.equipment) + 1;
+        if (entry.requiredPurchases > 0 && PurchasedUpgradeCount < entry.requiredPurchases) return false;
         return UpgradeTable.entries.All(e => e.GroupId != entry.GroupId || e.level >= entry.level || HasUpgrade(e.id));
     }
 
-    public bool CanPurchaseUpgrade(ScientificUpgradeTable.Entry entry) => entry != null && !HasUpgrade(entry.id) &&
+    public bool HasUpgrade(ScientificUpgradeTable.Entry entry) => entry.equipment == EquipmentKind.None
+        ? HasUpgrade(entry.id) : EquipmentUpgrades.Level(entry.equipment) >= entry.level;
+
+    public bool CanPurchaseUpgrade(ScientificUpgradeTable.Entry entry) => entry != null && !HasUpgrade(entry) &&
         IsUpgradeUnlocked(entry) && (entry.cost <= 0 || (entry.costResource != null && GlobalResourceManager.Instance != null &&
         GlobalResourceManager.Instance.GetResourceAmount(entry.costResource) >= entry.cost));
 
@@ -105,8 +112,16 @@ public class GlobalStats : ScriptableObject
         using var notification = GameFoundation.UI.GameNotifications.BeginAction();
         var entry = FindUpgradeDefinition(id);
         if (!CanPurchaseUpgrade(entry)) return false;
-        if (entry.cost > 0 && !GlobalResourceManager.Instance.TrySpendResource(entry.costResource, entry.cost)) return false;
-        UnlockUpgrade(id);
+        if (entry.equipment != EquipmentKind.None)
+        {
+            if (!EquipmentUpgrades.TryBuy(entry.equipment, entry.costResource)) return false;
+            ScientificSource.OnStatsUpdated?.Invoke();
+        }
+        else
+        {
+            if (entry.cost > 0 && !GlobalResourceManager.Instance.TrySpendResource(entry.costResource, entry.cost)) return false;
+            UnlockUpgrade(id);
+        }
         GameFoundation.UI.GameNotifications.Post(GameFoundation.Localization.GameText.Get("Изучено: ") + GameFoundation.Localization.GameText.Get(entry.title), GameFoundation.UI.NotificationKind.Positive);
         return true;
     }
@@ -147,6 +162,8 @@ public class GlobalStats : ScriptableObject
     {
         if (string.IsNullOrEmpty(id)) return false;
         if (ScientificSource != this) return ScientificSource.HasUpgrade(id);
+        if (id.StartsWith("equipment.", StringComparison.Ordinal))
+            return FindUpgradeDefinition(id) is { } equipment && HasUpgrade(equipment);
         if (PlayerPrefs.GetInt(id + "_Purchased", 0) == 1) return true;
         for (int i = 0; i < ScientificUpgrades.Flashlights.Length; i++)
             if (id == ScientificUpgrades.Flashlights[i])
@@ -158,8 +175,14 @@ public class GlobalStats : ScriptableObject
     {
         if (ScientificSource != this) { ScientificSource.UnlockUpgrade(id); return; }
         if (string.IsNullOrEmpty(id) || HasUpgrade(id)) return;
-        PlayerPrefs.SetInt(id + "_Purchased", 1);
         var definition = FindUpgradeDefinition(id);
+        if (definition != null && definition.equipment != EquipmentKind.None)
+        {
+            EquipmentUpgrades.SetLevel(definition.equipment, definition.level);
+            OnStatsUpdated?.Invoke();
+            return;
+        }
+        PlayerPrefs.SetInt(id + "_Purchased", 1);
         if (definition?.grantsUnlock != null) GameFoundation.Quests.ContentUnlocks.Grant(definition.grantsUnlock);
         PlayerPrefs.Save();
         if (definition?.grantsUnlock != null) GameFoundation.Quests.ContentUnlocks.NotifyChanged();
@@ -169,6 +192,7 @@ public class GlobalStats : ScriptableObject
     internal void ResetLaboratoryResearch()
     {
         if (ScientificSource != this) { ScientificSource.ResetLaboratoryResearch(); return; }
+        EquipmentUpgrades.ResetLaboratoryUpgrades();
         foreach (var entry in UpgradeTable.entries)
         {
             if (entry == null || string.IsNullOrEmpty(entry.id)) continue;

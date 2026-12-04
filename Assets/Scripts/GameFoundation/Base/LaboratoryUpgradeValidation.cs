@@ -24,9 +24,9 @@ namespace GameFoundation.Base
             ui.OpenLaboratory();
             var view = UnityEngine.Object.FindFirstObjectByType<LaboratoryUpgradeList>();
             var stats = view.stats;
-            var entries = stats.UpgradeTable.entries;
+            var entries = stats.UpgradeTable.Levels.Where(e => e.IsAvailable).ToList();
             Check(stats.PurchasedUpgradeCount == 0, "fresh test save expected");
-            Check(view.content.childCount == entries.Select(e => e.GroupId).Distinct().Count(), "one authored row per group");
+            Check(view.content.GetComponentsInChildren<LaboratoryUpgradeRow>().Length == entries.Select(e => e.GroupId).Distinct().Count(), "one visible row per group");
             Check(view.GetComponentsInChildren<LaboratoryPanZoom>(true).Length == 0, "tree navigation removed");
             var manager = GlobalResourceManager.Instance;
             foreach (var e in entries) manager.SetResourceAmount(e.costResource, 0);
@@ -43,17 +43,15 @@ namespace GameFoundation.Base
                 Check(next != null, "no softlock at " + stats.PurchasedUpgradeCount + " purchases");
                 int count = stats.PurchasedUpgradeCount, balance = manager.GetResourceAmount(next.costResource);
                 var row = view.content.GetComponentsInChildren<LaboratoryUpgradeRow>().Single(r => r.Entry.id == next.id);
-                ExecuteEvents.Execute<IPointerEnterHandler>(row.gameObject, new PointerEventData(EventSystem.current), ExecuteEvents.pointerEnterHandler);
-                Check(view.detailTitle.text == view.Title(next), "hover description follows the row");
                 row.purchaseButton.onClick.Invoke();
+                Check(view.detailTitle.text == view.Title(next), "selection opens the research details");
+                view.researchButton.onClick.Invoke();
                 Check(stats.PurchasedUpgradeCount == count + 1 && stats.HasUpgrade(next.id), "each purchased level counts once");
                 Check(manager.GetResourceAmount(next.costResource) == balance - next.cost, "exact resource cost");
                 Check(!view.Purchase(next.id) && manager.GetResourceAmount(next.costResource) == balance - next.cost, "no repeat charge");
-                var gates = view.content.GetComponentsInChildren<LaboratoryUpgradeRow>().Select(r => r.Entry.requiredPurchases).ToArray();
-                Check(gates.SequenceEqual(gates.OrderBy(x => x)), "rows remain sorted after level changes");
             }
             Check(stats.CrystalEfficiencyRank == 5, "all five crystal efficiency levels purchased");
-            Check(view.content.GetComponentsInChildren<LaboratoryUpgradeRow>().All(r => r.IsComplete && !r.purchaseButton.interactable && r.price.activeSelf), "all rows have purchased state and a visible price");
+            Check(view.content.GetComponentsInChildren<LaboratoryUpgradeRow>().All(r => r.IsComplete && r.purchaseButton.interactable && !r.CanPurchase), "completed rows can be inspected without buying again");
             GameSaveService.ResetCache();
             Check(stats.PurchasedUpgradeCount == entries.Count && entries.All(e => stats.HasUpgrade(e.id)), "all levels reload from the save envelope");
 

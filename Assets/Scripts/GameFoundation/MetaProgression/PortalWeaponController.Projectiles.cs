@@ -48,11 +48,12 @@ namespace GameFoundation.MetaProgression
                 float angle = count <= 1 ? 0 : spread * (i / (float)(count - 1) - .5f);
                 Vector3 shotDirection = Quaternion.Euler(0, 0, angle) * direction;
                 Vector3 offset = definition.spreadAngle > 0 ? Vector3.zero : new Vector3(-direction.y, direction.x) * ((i - (count - 1) * .5f) * .14f);
-                var root = Instantiate(definition.projectilePrefab, origin + offset, Quaternion.identity);
+                var root = Instantiate(definition.projectilePrefab, origin, Quaternion.identity);
                 UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(root, tower.gameObject.scene);
                 root.transform.localScale *= definition.projectileScale * progression.Multiplier(weapon, PortalTowerBalance.Effect.Area);
                 if (root.TryGetComponent<EnemyProjectile>(out var projectile))
                 {
+                    projectile.OpenVolleyLane(offset);
                     float baseSpeed = Mathf.Max(.01f, projectile.BaseSpeed);
                     speed = progression.ScaledRingStat(weapon, "projectileSpeed", baseSpeed * definition.projectileSpeedMultiplier,
                         PortalTowerBalance.Effect.ExpansionSpeed, CombatUpgradeCatalog.Stat.Speed) / baseSpeed;

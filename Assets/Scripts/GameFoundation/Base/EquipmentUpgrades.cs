@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 using PlayerPrefs = GameFoundation.Saves.SaveSlotPrefs;
 
@@ -10,10 +11,29 @@ namespace GameFoundation.Base
     public static class EquipmentUpgrades
     {
         public static event Action Changed;
-        internal static void ResetBlacksmithUpgrades()
+        internal static IEnumerable<EntityBalanceSettings.Improvement> LaboratoryResearch
         {
-            foreach (var kind in new[] { EquipmentKind.Sword, EquipmentKind.Bow, EquipmentKind.Cart, EquipmentKind.Spear, EquipmentKind.LeatherArmor, EquipmentKind.IronArmor, EquipmentKind.Crossbow, EquipmentKind.LeatherProduction, EquipmentKind.Sling })
-                PlayerPrefs.SetInt(Key(kind), 0);
+            get
+            {
+                var laboratory = EntityBalance.Find("laboratory");
+                if (laboratory == null) yield break;
+                foreach (var entry in laboratory.improvements)
+                    if (entry?.resource != null && entry.prices?.Length > 0 &&
+                        (entry.equipment == EquipmentKind.Cart || EquipmentItem.Supported(entry.equipment.ToString())))
+                        yield return entry;
+            }
+        }
+
+        internal static void ResetLaboratoryUpgrades()
+        {
+            foreach (var research in LaboratoryResearch)
+                PlayerPrefs.SetInt(Key(research.equipment), 0);
+            Changed?.Invoke();
+        }
+        internal static void SetLevel(EquipmentKind kind, int level)
+        {
+            PlayerPrefs.SetInt(Key(kind), level);
+            PlayerPrefs.Save();
             Changed?.Invoke();
         }
         public static string Key(EquipmentKind kind) => "blacksmith.upgrade." + kind;
@@ -46,8 +66,7 @@ namespace GameFoundation.Base
             if (!CanBuy(kind, resource)) return false;
             int next = Level(kind) + 1;
             if (!GlobalResourceManager.Instance.TrySpendResource(resource, Cost(kind))) return false;
-            PlayerPrefs.SetInt(Key(kind), next); PlayerPrefs.Save();
-            Changed?.Invoke();
+            SetLevel(kind, next);
             GameFoundation.Audio.GameAudioController.PlayUI(GameFoundation.Audio.GameAudioCue.ContentUnlock);
             return true;
         }

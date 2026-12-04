@@ -24,7 +24,7 @@ namespace GameFoundation.UI
         private static RectTransform actionSource;
         private static int quiet;
         private const string DeliveriesKey = "foundation.ui.resource_deliveries";
-        [Serializable] private sealed class Delivery { public string id, resource; public int amount, slot; }
+        [Serializable] private sealed class Delivery { public string id, resource; public int amount, slot; public GameFoundation.Base.EquipmentItem gear; }
         [Serializable] private sealed class Deliveries { public List<Delivery> items = new(); }
         private static Deliveries Read() => JsonUtility.FromJson<Deliveries>(SaveSlotPrefs.GetString(DeliveriesKey, "{}")) ?? new Deliveries();
         internal static bool HasPendingPartyDelivery() => Read().items?.Exists(
@@ -77,16 +77,16 @@ namespace GameFoundation.UI
         }
         public static void Changed(ResourceType resource, int delta)
         { if (ActionAvailable && delta != 0) Fly(resource, delta, Source); }
-        public static bool TryDeliver(ResourceType resource, int value) => TryDeliver(resource != null ? resource.Id : null, resource, value, false);
+        public static bool TryDeliver(ResourceType resource, int value, GameFoundation.Base.EquipmentItem gear = null) => TryDeliver(resource != null ? resource.Id : null, resource, value, false, gear);
         public static bool TryDeliverDust(int value) => TryDeliver("$dust", null, value, true);
-        private static bool TryDeliver(string id, ResourceType resource, int value, bool dust)
+        private static bool TryDeliver(string id, ResourceType resource, int value, bool dust, GameFoundation.Base.EquipmentItem gear = null)
         {
             if (!ActionAvailable || value <= 0 || id == null || Prefab == null) return false;
             var target = Endpoint(resource, dust); var sprite = dust ? Resources.Load<Sprite>("UI/Crystal Dust") : resource.resourceIcon;
             if (target == null || sprite == null) return false;
             using var batch = SaveSlotPrefs.Batch();
             var state = Read(); state.items ??= new List<Delivery>();
-            var delivery = new Delivery { id = Guid.NewGuid().ToString("N"), resource = id, amount = value, slot = SaveSlotPrefs.SelectedSlot };
+            var delivery = new Delivery { id = Guid.NewGuid().ToString("N"), resource = id, amount = value, slot = SaveSlotPrefs.SelectedSlot, gear = gear };
             state.items.Add(delivery); SaveSlotPrefs.SetString(DeliveriesKey, JsonUtility.ToJson(state));
             Spawn(sprite, target, Source, value, () => Complete(delivery.id, delivery.slot));
             return true;
@@ -100,7 +100,7 @@ namespace GameFoundation.UI
             using var silent = At(null, true);
             state.items.Remove(paid); SaveSlotPrefs.SetString(DeliveriesKey, JsonUtility.ToJson(state));
             if (paid.resource == "$dust") GameFoundation.MetaProgression.WeaponRingDiagram.AddDust(paid.amount);
-            else GlobalResourceManager.Instance.AddResource(ResourceCatalog.Find(paid.resource == "Iron" ? "IronOre" : paid.resource), paid.amount);
+            else GlobalResourceManager.Instance.AddResource(ResourceCatalog.Find(paid.resource == "Iron" ? "IronOre" : paid.resource), paid.amount, paid.gear);
         }
         public static void RecoverDeliveries(string resourceId = null)
         {

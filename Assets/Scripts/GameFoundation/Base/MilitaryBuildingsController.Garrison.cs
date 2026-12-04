@@ -174,7 +174,7 @@ namespace GameFoundation.Base
             if (definition != null) garrisonDetails.Show(definition, selection.Profile);
             garrisonDisarm.gameObject.SetActive(selection.Profile != null);
             garrisonDisarm.interactable = selection.Profile != null;
-            MilitaryTrainingView.SetDisarmHint(garrisonDisarm, selection.Unit, GarrisonEquipment(selection.Unit));
+            MilitaryTrainingView.SetDisarmHint(garrisonDisarm, selection.Unit, GarrisonEquipment(selection.Unit), selection.Profile);
             disarmLabel.text = GameText.Get("Разоружить");
             disarmLabel.color = garrisonDisarm.interactable ? new Color(.55f, .85f, .54f) : new Color(.64f, .59f, .68f);
         }

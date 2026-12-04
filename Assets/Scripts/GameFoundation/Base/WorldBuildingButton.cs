@@ -30,6 +30,19 @@ namespace GameFoundation.Base
         private Transform artwork;
         private bool residentHintVisible;
         public GameObject PointerTarget => !Built && constructionButton != null ? constructionButton.gameObject : gameObject;
+        internal bool TryGetVisibleBounds(out Bounds bounds)
+        {
+            bounds = default;
+            bool found = false;
+            foreach (var sprite in sprites)
+            {
+                if (sprite == null || !sprite.enabled || !sprite.gameObject.activeInHierarchy) continue;
+                if (found) bounds.Encapsulate(sprite.bounds);
+                else bounds = sprite.bounds;
+                found = true;
+            }
+            return found;
+        }
         internal bool AcceptsMapInput => construction == null || !construction.DistrictInterior;
         private bool Built => construction == null || construction.IsBuilt;
 

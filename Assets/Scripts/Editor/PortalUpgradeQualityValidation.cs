@@ -137,7 +137,7 @@ public static class PortalUpgradeQualityValidation
         ranks["all_range"]=1;values["all_range"]=2;Check(p.AddedRange(PortalTowerBalance.Weapon.Bolts)==2,"Range is flat world units");
         ranks["area_size"]=1;values["area_size"]=.35f;
         var controller=Object.FindFirstObjectByType<PortalWeaponController>();
-        Check(Mathf.Abs(controller.FrostRadius-b.FindWeapon(PortalTowerBalance.Weapon.FrostSeal).radius*1.35f)<.0001f,"Radius is linear, not square root");
+        Check(Mathf.Approximately(controller.FrostRadius,UnityEngine.Object.FindFirstObjectByType<HexMapGenerator>().TileHalfSize.x),"Frost stays exactly one tile");
         ranks["area_duration"]=1;values["area_duration"]=.2f;
         Check(p.Multiplier(PortalTowerBalance.Weapon.FrostSeal,PortalTowerBalance.Effect.Duration)==1.2f&&p.Multiplier(PortalTowerBalance.Weapon.Beam,PortalTowerBalance.Effect.Duration)==1,"Duration only affects temporary area");
         foreach(var u in b.upgrades)ranks[u.id]=u.maximumRank;

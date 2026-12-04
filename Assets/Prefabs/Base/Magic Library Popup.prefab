@@ -1733,6 +1733,7 @@ MonoBehaviour:
     upgradeCrystalChancePerDanger: 10
     upgradeCrystalChanceDecrease: 5
     upgradeCrystalMinimumChance: 5
+    upgradeCrystalDropPercent: 50
     upgradeCrystalQualityWeights: {x: 50, y: 35, z: 15}
   daily:
     extraHouseCapacity: 5
@@ -1795,144 +1796,144 @@ MonoBehaviour:
   crystalUpgrades:
   - bonus: 7
     drawback: 6
-    benefit: 1.2
-    penalties: {x: 52, y: 35, z: 24}
+    benefit: 0.6
+    penalties: {x: 26, y: 17.5, z: 12}
   - bonus: 0
     drawback: 1
-    benefit: 96
-    penalties: {x: 56, y: 42, z: 28}
+    benefit: 48
+    penalties: {x: 28, y: 21, z: 14}
   - bonus: 1
     drawback: 6
-    benefit: -36
-    penalties: {x: 42, y: 28, z: 18}
+    benefit: -18
+    penalties: {x: 21, y: 14, z: 9}
   - bonus: 2
     drawback: 0
-    benefit: 42
-    penalties: {x: -24, y: -18, z: -10}
+    benefit: 21
+    penalties: {x: -12, y: -9, z: -5}
   - bonus: 2
     drawback: 1
-    benefit: 60.000004
-    penalties: {x: 42, y: 32, z: 21}
+    benefit: 30
+    penalties: {x: 21, y: 16, z: 10.5}
   - bonus: 3
     drawback: 0
-    benefit: 72
-    penalties: {x: -24, y: -18, z: -10}
+    benefit: 36
+    penalties: {x: -12, y: -9, z: -5}
   - bonus: 4
     drawback: 1
-    benefit: 84
-    penalties: {x: 42, y: 32, z: 21}
+    benefit: 42
+    penalties: {x: 21, y: 16, z: 10.5}
   - bonus: 8
     drawback: 0
-    benefit: 90
-    penalties: {x: -24, y: -18, z: -10}
+    benefit: 45
+    penalties: {x: -12, y: -9, z: -5}
   - bonus: 9
     drawback: 10
-    benefit: 1
-    penalties: {x: -35, y: -24, z: -18}
+    benefit: 0.5
+    penalties: {x: -17.5, y: -12, z: -9}
   - bonus: 11
     drawback: 1
-    benefit: 96
-    penalties: {x: 56, y: 38, z: 24}
+    benefit: 48
+    penalties: {x: 28, y: 19, z: 12}
   - bonus: 12
     drawback: 13
-    benefit: 2.4
-    penalties: {x: 70, y: 49, z: 35}
-  - bonus: 7
-    drawback: 3
     benefit: 1.2
-    penalties: {x: -28, y: -21, z: -14}
+    penalties: {x: 35, y: 24.5, z: 17.5}
+  - bonus: 7
+    drawback: 3
+    benefit: 0.6
+    penalties: {x: -14, y: -10.5, z: -7}
   - bonus: 7
     drawback: 0
-    benefit: 2.4
-    penalties: {x: -42, y: -35, z: -28}
+    benefit: 1.2
+    penalties: {x: -21, y: -17.5, z: -14}
   - bonus: 7
     drawback: 1
-    benefit: 2.4
-    penalties: {x: 70, y: 52, z: 35}
+    benefit: 1.2
+    penalties: {x: 35, y: 26, z: 17.5}
   - bonus: 0
     drawback: 3
-    benefit: 72
-    penalties: {x: -32, y: -24, z: -18}
+    benefit: 36
+    penalties: {x: -16, y: -12, z: -9}
   - bonus: 0
-    drawback: 6
-    benefit: 84
-    penalties: {x: 70, y: 52, z: 35}
-  - bonus: 0
-    drawback: 2
-    benefit: 84
-    penalties: {x: -32, y: -24, z: -18}
-  - bonus: 0
-    drawback: 5
-    benefit: 72
-    penalties: {x: -32, y: -24, z: -18}
-  - bonus: 1
-    drawback: 0
-    benefit: -30.000002
-    penalties: {x: -18, y: -13, z: -7}
-  - bonus: 1
-    drawback: 3
-    benefit: -42
-    penalties: {x: -32, y: -24, z: -18}
-  - bonus: 2
-    drawback: 3
-    benefit: 60.000004
-    penalties: {x: -28, y: -21, z: -14}
-  - bonus: 2
-    drawback: 6
-    benefit: 72
-    penalties: {x: 56, y: 38, z: 24}
-  - bonus: 3
-    drawback: 1
-    benefit: 84
-    penalties: {x: 42, y: 32, z: 21}
-  - bonus: 5
-    drawback: 3
-    benefit: 96
-    penalties: {x: -28, y: -21, z: -14}
-  - bonus: 5
-    drawback: 6
-    benefit: 120.00001
-    penalties: {x: 28, y: 18, z: 10}
-  - bonus: 4
-    drawback: 2
-    benefit: 96
-    penalties: {x: -28, y: -21, z: -14}
-  - bonus: 14
-    drawback: 2
-    benefit: -36
-    penalties: {x: -28, y: -21, z: -14}
-  - bonus: 8
-    drawback: 6
-    benefit: 90
-    penalties: {x: 42, y: 28, z: 18}
-  - bonus: 11
-    drawback: 3
-    benefit: 84
-    penalties: {x: -28, y: -21, z: -14}
-  - bonus: 12
-    drawback: 2
-    benefit: 2.4
-    penalties: {x: -28, y: -21, z: -14}
-  - bonus: 15
     drawback: 6
     benefit: 42
-    penalties: {x: 32, y: 21, z: 14}
+    penalties: {x: 35, y: 26, z: 17.5}
+  - bonus: 0
+    drawback: 2
+    benefit: 42
+    penalties: {x: -16, y: -12, z: -9}
+  - bonus: 0
+    drawback: 5
+    benefit: 36
+    penalties: {x: -16, y: -12, z: -9}
+  - bonus: 1
+    drawback: 0
+    benefit: -15
+    penalties: {x: -9, y: -6.5, z: -3.5}
+  - bonus: 1
+    drawback: 3
+    benefit: -21
+    penalties: {x: -16, y: -12, z: -9}
+  - bonus: 2
+    drawback: 3
+    benefit: 30
+    penalties: {x: -14, y: -10.5, z: -7}
+  - bonus: 2
+    drawback: 6
+    benefit: 36
+    penalties: {x: 28, y: 19, z: 12}
+  - bonus: 3
+    drawback: 1
+    benefit: 42
+    penalties: {x: 21, y: 16, z: 10.5}
+  - bonus: 5
+    drawback: 3
+    benefit: 48
+    penalties: {x: -14, y: -10.5, z: -7}
+  - bonus: 5
+    drawback: 6
+    benefit: 60
+    penalties: {x: 14, y: 9, z: 5}
+  - bonus: 4
+    drawback: 2
+    benefit: 48
+    penalties: {x: -14, y: -10.5, z: -7}
+  - bonus: 14
+    drawback: 2
+    benefit: -18
+    penalties: {x: -14, y: -10.5, z: -7}
+  - bonus: 8
+    drawback: 6
+    benefit: 45
+    penalties: {x: 21, y: 14, z: 9}
+  - bonus: 11
+    drawback: 3
+    benefit: 42
+    penalties: {x: -14, y: -10.5, z: -7}
+  - bonus: 12
+    drawback: 2
+    benefit: 1.2
+    penalties: {x: -14, y: -10.5, z: -7}
+  - bonus: 15
+    drawback: 6
+    benefit: 21
+    penalties: {x: 16, y: 10.5, z: 7}
   - bonus: 16
     drawback: 10
-    benefit: 36
-    penalties: {x: -18, y: -13, z: -7}
+    benefit: 18
+    penalties: {x: -9, y: -6.5, z: -3.5}
   - bonus: 17
     drawback: 1
-    benefit: 2.4
-    penalties: {x: 18, y: 10, z: 7}
+    benefit: 1.2
+    penalties: {x: 9, y: 5, z: 3.5}
   - bonus: 15
     drawback: 16
-    benefit: 24
-    penalties: {x: -10, y: -7, z: -4}
+    benefit: 12
+    penalties: {x: -5, y: -3.5, z: -2}
   - bonus: 17
     drawback: 15
-    benefit: 1.2
-    penalties: {x: -6, y: -4, z: -2}
+    benefit: 0.6
+    penalties: {x: -3, y: -2, z: -1}
   sharedSettings:
   - {fileID: 11400000, guid: 0bef81e61464c4340a47f1e0213264fb, type: 2}
   - {fileID: 11400000, guid: 5bfc9c816c0e4a542aa70a7590b5f3f2, type: 2}

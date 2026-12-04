@@ -132,6 +132,7 @@ public sealed class QuestBuilderWindow : EditorWindow
         EditorGUILayout.HelpBox("Все цели выполняются совместно. Выберите условие из списка у каждой цели. Существующие ID связаны с сохранениями.", MessageType.Info);
         Q("id", "Постоянный ID"); Q("title", "Заголовок"); Q("inProgressStatus", "Краткий текст / статус"); Q("description", "Полное описание (необязательно)");
         GUILayout.Space(8); Q("requirements", "Цели задания");
+        Q("hintsOnAccept", "Подсказки при принятии");
     }
     private void DrawRewards()
     {

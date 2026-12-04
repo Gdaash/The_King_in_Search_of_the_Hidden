@@ -45,7 +45,7 @@ public sealed class WorldPooledObject : MonoBehaviour
         bars = GetComponentsInChildren<HealthBar>(true); body = GetComponent<Rigidbody2D>();
     }
 
-    internal void Prepare(Vector3 position, Quaternion rotation)
+    internal void Prepare(Vector3 position, Quaternion rotation, bool elite = false)
     {
         for (int i = 0; i < transforms.Length; i++) if (transforms[i] != null && transforms[i] != transform)
         { transforms[i].localPosition = positions[i]; transforms[i].localRotation = rotations[i]; transforms[i].localScale = scales[i]; }
@@ -54,7 +54,7 @@ public sealed class WorldPooledObject : MonoBehaviour
         for (int i = 0; i < colliders.Length; i++) if (colliders[i] != null) colliders[i].enabled = colliderEnabled[i];
         for (int i = 0; i < behaviours.Length; i++) if (behaviours[i] != null) behaviours[i].enabled = behaviourEnabled[i];
         if (body != null) { body.linearVelocity = Vector2.zero; body.angularVelocity = 0; body.position = position; }
-        if (level != null) level.ResetForSpawn(AlarmSystem.Instance != null ? AlarmSystem.Instance.EnemyLevel : 1);
+        if (level != null) level.ResetForSpawn(AlarmSystem.Instance != null ? AlarmSystem.Instance.EnemyLevel : 1, elite);
         if (health != null) health.ResetForSpawn();
         if (movement != null) movement.ResetForSpawn();
         if (melee != null) melee.ResetForSpawn();

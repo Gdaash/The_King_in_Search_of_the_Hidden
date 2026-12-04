@@ -39,14 +39,14 @@ namespace GameFoundation.MetaProgression
             var snow=go.AddComponent<ParticleSystem>();snow.Stop(true,ParticleSystemStopBehavior.StopEmittingAndClear);
             var main=snow.main;main.loop=true;main.playOnAwake=false;main.simulationSpace=ParticleSystemSimulationSpace.World;
             main.startLifetime=new ParticleSystem.MinMaxCurve(.65f,1.1f);main.startSpeed=0;main.startSize=new ParticleSystem.MinMaxCurve(.08f,.14f);main.maxParticles=16;main.cullingMode=ParticleSystemCullingMode.AlwaysSimulate;
-            main.startColor=new ParticleSystem.MinMaxGradient(new Color(.55f,.83f,1,.65f),new Color(.9f,.97f,1,.85f));
+            main.startColor=new ParticleSystem.MinMaxGradient(new Color(.88f,.97f,1,.8f),Color.white);
             var emission=snow.emission;emission.rateOverTime=6;
             var shape=snow.shape;shape.enabled=true;shape.shapeType=ParticleSystemShapeType.Mesh;shape.mesh=frostEmitterMesh;shape.meshShapeType=ParticleSystemMeshShapeType.Triangle;shape.scale=new Vector3(radius,radius*ratio,1);
             var velocity=snow.velocityOverLifetime;velocity.enabled=true;velocity.space=ParticleSystemSimulationSpace.World;
             velocity.x=new ParticleSystem.MinMaxCurve(-.08f,.08f);velocity.y=new ParticleSystem.MinMaxCurve(.3f,.55f);velocity.z=new ParticleSystem.MinMaxCurve(0,0);
             var color=snow.colorOverLifetime;color.enabled=true;var gradient=new Gradient();gradient.SetKeys(new[]{new GradientColorKey(Color.white,0),new GradientColorKey(Color.white,1)},new[]{new GradientAlphaKey(0,0),new GradientAlphaKey(1,.15f),new GradientAlphaKey(0,1)});color.color=gradient;
             var renderer=go.GetComponent<ParticleSystemRenderer>();renderer.renderMode=ParticleSystemRenderMode.Mesh;renderer.mesh=frostFlakeMesh;renderer.sharedMaterial=GameFoundation.Combat.CombatStatusVfx.PixelMaterial;
-            var tint=new MaterialPropertyBlock();tint.SetColor("_TintColor",DamagePalette.Ice);renderer.SetPropertyBlock(tint);renderer.sortingOrder=4;renderer.alignment=ParticleSystemRenderSpace.World;
+            var tint=new MaterialPropertyBlock();tint.SetColor("_TintColor",Color.white);renderer.SetPropertyBlock(tint);renderer.sortingLayerName="OverLight";renderer.sortingOrder=2;renderer.alignment=ParticleSystemRenderSpace.World;
             snow.Play();return snow;
         }
     }

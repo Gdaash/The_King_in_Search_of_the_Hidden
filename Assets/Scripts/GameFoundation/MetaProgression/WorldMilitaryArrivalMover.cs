@@ -55,7 +55,7 @@ namespace GameFoundation.MetaProgression
 
         private void FixedUpdate()
         {
-            if (body == null || interrupted) return;
+            if (body == null || !body.simulated || interrupted) return;
             if (TryGetComponent<Health>(out var health) && (health.IsDead || health.IsStunned))
             { body.linearVelocity = Vector2.zero; return; }
             Vector2 delta = destination - body.position;

@@ -21,6 +21,8 @@ namespace GameFoundation.MetaProgression
         public GameObject arsenalPopupPrefab;
         [Tooltip("Арсенал на базе, постоянные слоты и расходуемая энергия вместо боевых улучшений.")]
         public bool useEnergyLoadout;
+        [Min(MinimumInterval), Tooltip("Минимальный интервал применения оружия и периодического урона луча и печати после прокачки кольца, в секундах. Боевые карты применяются после кольца.")]
+        public float minimumRingAttackInterval = .5f;
         [Tooltip("Временный режим проверки баланса: все шесть направлений доступны без покупки портала.")]
         public bool openAllLocationsForBalanceTest;
         public GameObject weaponSlotsPrefab;
@@ -40,6 +42,25 @@ namespace GameFoundation.MetaProgression
             [Min(0), Tooltip("Базовый множитель урона этого оружия до усилений.")] public float baseDamageScale = .5f;
             public float BaseDamageScale(bool energyMode) => baseDamageScale * (energyMode ? energyModeDamageScale : 1f);
             public bool IsSupport => weapon == Weapon.HealingRay || weapon == Weapon.MagicShield || weapon == Weapon.DefenseField;
+            [Tooltip("Предел урона, лечения, щита или брони от постоянного кольца. 0 отключает предел.")]
+            [Min(0)] public float ringPowerLimit;
+            [Min(0)] public float ringVolleyLimit, ringAreaLimit, ringEnergyMinimum;
+            [Min(0), Tooltip("Минимальная перезарядка тяжёлого оружия в кольце. Используется вместе с общим пределом башни.")]
+            public float ringReloadMinimum;
+            [Range(0,100)] public float ringChainChanceLimit, ringChainRetentionLimit;
+            [Min(0)] public float ringChainJumpLimit;
+            public float RingLimit(string key) => key switch
+            {
+                "damage" or "healing" or "shield" or "armor" => ringPowerLimit,
+                "projectiles" or "targets" => ringVolleyLimit,
+                "radius" or "blastSize" or "ringWidth" => ringAreaLimit,
+                "energyCost" or "supportEnergy" or "energyPerSecond" => ringEnergyMinimum,
+                "chainChance" => ringChainChanceLimit,
+                "chainDamage" => ringChainRetentionLimit,
+                "chainCount" => ringChainJumpLimit,
+                "interval" => ringReloadMinimum,
+                _ => 0
+            };
             public DeliveryMethod deliveryMethod;
             public bool disabled;
             public string title, englishTitle;
@@ -52,8 +73,8 @@ namespace GameFoundation.MetaProgression
             public bool HasTicks => damageTickInterval > 0;
             public bool HasDuration => HasTicks && !continuous && deliveryMethod == DeliveryMethod.Area;
             [Range(0, .8f)] public float slowFraction;
-            [Tooltip("Смещение центра области по ходу движения цели, в долях базового радиуса.")]
-            [Range(0, .5f)] public float placementRadiusFraction = .25f;
+            [Min(.1f), Tooltip("Замедление после выхода из замёрзшего гекса, в секундах.")]
+            public float frostExitSeconds = .5f;
             public GameObject projectilePrefab;
             [Min(.01f)] public float projectileSpeedMultiplier = 1;
             [Min(.1f)] public float projectileScale = 1;
@@ -101,6 +122,21 @@ namespace GameFoundation.MetaProgression
         public Sprite levelPointIcon;
         public List<Upgrade> upgrades = new();
         public List<WeaponDefinition> weapons = new();
+        [Header("Кольца силы")]
+        [Min(0), Tooltip("Минимальная броня средней цели против одной волны колец.")]
+        public float forceRingMediumArmor = 12f;
+        [Min(0), Tooltip("Минимальная броня тяжёлой цели против одной волны колец.")]
+        public float forceRingHeavyArmor = 40f;
+        [Header("Переход горения выжигающего луча")]
+        [Min(0)] public float beamBurnSpreadRange = 1.25f;
+        [Range(0, 10)] public int beamBurnSpreadHops = 3;
+
+        public float ForceRingArmorFloor(UnitKnockback.Weight weight) => weight switch
+        {
+            UnitKnockback.Weight.Medium => forceRingMediumArmor,
+            UnitKnockback.Weight.Heavy => forceRingHeavyArmor,
+            _ => 0f
+        };
         public WeaponDefinition FindWeapon(Weapon weapon) => weapons.Find(w => w.weapon == weapon);
         public bool IsWeaponEnabled(Weapon weapon) => weapon==Weapon.None || (FindWeapon(weapon)!=null && !FindWeapon(weapon).disabled);
         public int RequiredExperience(int level) => Mathf.Max(1, firstLevelExperience + (Mathf.Max(1, level) - 1) * experienceIncreasePerLevel);

@@ -6,6 +6,7 @@ public class ResourceItem : MonoBehaviour
         LogisticFlag.Illuminates(transform.position);
     internal bool IsRecoverableCart { get; private set; }
     internal ResourceType CartCargo { get; private set; }
+    public GameFoundation.Base.EquipmentItem Equipment { get; internal set; }
     internal bool FromScoutedHex { get; set; }
     internal static void DropScoutedResource(ResourceType resource, Vector3 position, UnityEngine.SceneManagement.Scene scene)
     {

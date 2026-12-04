@@ -65,14 +65,14 @@ public sealed class WorldSpawnPool : MonoBehaviour
         return member;
     }
 
-    public GameObject Rent(GameObject prefab, Vector3 position, Quaternion rotation)
+    public GameObject Rent(GameObject prefab, Vector3 position, Quaternion rotation, bool elite = false)
     {
         if (!available.TryGetValue(prefab, out var queue)) available[prefab] = queue = new();
         WorldPooledObject member = null;
         while (queue.Count > 0 && member == null) member = queue.Pop();
         if (member == null) { Create(prefab); member = queue.Pop(); }
         member.Queued = false;
-        member.Prepare(position, rotation);
+        member.Prepare(position, rotation, elite);
         member.gameObject.SetActive(true);
         return member.gameObject;
     }

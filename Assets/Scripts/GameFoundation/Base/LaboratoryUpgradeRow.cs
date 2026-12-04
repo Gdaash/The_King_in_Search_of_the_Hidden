@@ -51,11 +51,17 @@ namespace GameFoundation.Base
             lockIcon.color = unlocked || IsComplete ? new Color(.85f, .77f, .55f) : new Color(.64f, .59f, .68f);
             requirementLabel.text = (portal != null ? bought : entry.requiredPurchases).ToString();
             if (portal != null) ResourceIconSizing.Apply(lockIcon, upgrade.icon);
+            if (entry.equipment != EquipmentKind.None)
+            {
+                ResourceIconSizing.Apply(lockIcon, entry.icon);
+                lockIcon.color = Color.white;
+                requirementLabel.gameObject.SetActive(false);
+            }
             titleLabel.text = owner.Title(entry) + "  " + LaboratoryUpgradeList.Tr("laboratory.level", GameFoundation.Localization.GameText.Get("ур.")) + entry.level;
             titleLabel.color = IsComplete ? purchasedColor : unlocked ? new Color(.94f, .91f, .82f) : new Color(.64f, .60f, .67f);
             (statusLabel.text, statusLabel.color) = PopupChoiceRowStyle.PurchaseStatus(IsComplete, !unlocked, affordable);
             if (total > 1 || total == 0) statusLabel.text += "  ·  " + bought + "/" + (total == 0 ? "∞" : total.ToString());
-            price.SetActive(true);
+            price.SetActive(!IsComplete || entry.equipment == EquipmentKind.None);
             ResourceIconSizing.Apply(costIcon, portal != null ? portal.Balance.levelPointIcon : entry.costResource != null ? entry.costResource.resourceIcon : null);
             costIcon.enabled = costIcon.sprite != null;
             costLabel.text = entry.cost.ToString();
@@ -81,7 +87,7 @@ namespace GameFoundation.Base
                     var card = border.rectTransform;
                     card.offsetMin = new Vector2(9, card.offsetMin.y);
                 }
-                MoveInside(lockIcon.rectTransform, new Vector2(34, 15));
+                MoveInside(lockIcon.rectTransform, new Vector2(34, Entry.equipment == EquipmentKind.None ? 15 : 0));
                 MoveInside(requirementLabel.rectTransform, new Vector2(34, -16));
                 foreach (var rect in new[] { titleLabel.rectTransform, statusLabel.rectTransform })
                 {

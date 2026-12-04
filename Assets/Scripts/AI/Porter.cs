@@ -117,7 +117,7 @@ public class Porter : MonoBehaviour, IEnemyAI
         _isReturningToWarehouse = false;
         _isDeliveringToWarehouse = false;
         _isGoingToResource = false;
-        _currentTarget = Warehouse.Instance.transform;
+        _currentTarget = Warehouse.Instance.GetSpawnPointTransform();
         
         _currentJob.ReserveResource(_targetResourceType);
         if (_rb != null) _rb.WakeUp();
@@ -139,7 +139,7 @@ public class Porter : MonoBehaviour, IEnemyAI
 
     void Update() 
     {
-        if (_portalReturnCompleted) return;
+        if (_portalReturnCompleted || !_rb.simulated) return;
         if (TryGetComponent<Health>(out var health) && health.IsDead) return;
         if (!_hasResourceInHands && _isGoingToResource && _currentTarget != null &&
             _currentTarget.TryGetComponent<ResourceItem>(out var targetItem) && !targetItem.IsIlluminated)
@@ -175,7 +175,9 @@ public class Porter : MonoBehaviour, IEnemyAI
     private void CheckArrival() 
     {
         if (_currentTarget == null) return;
-        if (Vector2.Distance(transform.position, _currentTarget.position) <= stopDistance) 
+        bool atPortal = _isGoingToWarehouse || _isReturningToWarehouse || _isDeliveringToWarehouse;
+        float tolerance = atPortal ? PortalUnitPassage.ArrivalTolerance : stopDistance;
+        if (Vector2.Distance(transform.position, _currentTarget.position) <= tolerance)
         {
             if (_isGoingToWarehouse) ArriveAtWarehouse();
             else if (_isGoingToResource) PickUp();
@@ -235,9 +237,13 @@ public class Porter : MonoBehaviour, IEnemyAI
         // Если носильщик пришёл С РЕСУРСОМ — сдаём его в хранилище
         if (_hasResourceInHands && _targetResourceType != null)
         {
-            Warehouse.Instance.DepositResource(_targetResourceType, _carriedResourceItem);
+            var warehouse = Warehouse.Instance;
+            // Capture the loaded cart at the doorway before clearing its cargo sprite.
+            if (OwnsCart) warehouse.DespawnPorter(this);
+            warehouse.DepositResource(_targetResourceType, _carriedResourceItem);
             if (_carriedResourceItem != null) Destroy(_carriedResourceItem.gameObject);
             ClearHands();
+            if (_portalReturnCompleted) return;
         }
 
         _isReturningToWarehouse = false;
@@ -266,7 +272,7 @@ public class Porter : MonoBehaviour, IEnemyAI
             {
                 _isGoingToResource = false;
                 _isDeliveringToWarehouse = true;
-                _currentTarget = Warehouse.Instance.transform;
+                _currentTarget = Warehouse.Instance.GetSpawnPointTransform();
             }
             else if (!_isDeliveringToWarehouse && _currentJob != null)
             {

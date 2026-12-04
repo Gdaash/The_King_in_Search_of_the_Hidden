@@ -55,6 +55,7 @@ namespace GameFoundation.MetaProgression
                 if(t.GetStats()!=null && t.GetStats().IsPortalTower){tower=t;break;}
             if (tower != null && progression != null && progression.UsesEnergyLoadout)
                 WeaponRingDiagram.RefreshSavedBonuses(progression.Balance, tower);
+            frostGrid = FindFirstObjectByType<HexMapGenerator>();
             effectMaterial=new Material(Shader.Find("Sprites/Default"));
             if (tower != null && progression != null)
             {
@@ -141,7 +142,8 @@ namespace GameFoundation.MetaProgression
                 beamTime=Time.time+progression.TickInterval(PortalTowerBalance.Weapon.Beam);
                 bool hit=false;
                 foreach(var h in enemies)if(Enemy(h) && Vector2.Distance(h.transform.position,aim)<=BeamRadius)
-                {h.TakeDamage(Damage(PortalTowerBalance.Weapon.Beam),Def(PortalTowerBalance.Weapon.Beam).damageType,tower.transform);hit=true;}
+                {h.TakeDamage(Damage(PortalTowerBalance.Weapon.Beam),Def(PortalTowerBalance.Weapon.Beam).damageType,tower.transform,
+                    GameFoundation.Combat.CombatHitEffects.LightningJumpChance, sourceWeapon: PortalTowerBalance.Weapon.Beam);hit=true;}
                 if(hit)GameAudioController.PlayAt(GameAudioCue.MagicAttack,aim);
             }
         }
@@ -233,7 +235,7 @@ namespace GameFoundation.MetaProgression
             var hit=new HashSet<Health>();float radius=0,previous=0;
             float speed=progression.ScaledRingStat(w, "speed", Def(w).expansionSpeed, PortalTowerBalance.Effect.ExpansionSpeed, CombatUpgradeCatalog.Stat.Speed);
             float range=Range(w),thickness=Radius(w),damage=Damage(w);
-            line.startWidth = line.endWidth = thickness * 2;
+            line.startWidth = line.endWidth = thickness;
             while(radius<range && !progression.ExpeditionEnded)
             {
                 if(Time.timeScale<=0){yield return null;continue;}
@@ -246,7 +248,12 @@ namespace GameFoundation.MetaProgression
                 foreach(var h in enemies)if(Enemy(h) && !hit.Contains(h))
                 {
                     float d=Vector2.Distance(origin,h.transform.position);
-                    if(d>=previous-thickness && d<=radius+thickness){hit.Add(h);h.TakeDamage(damage,Def(w).damageType,tower.transform);}
+                    if (d >= previous - thickness && d <= radius + thickness)
+                    {
+                        hit.Add(h);
+                        h.TakeDamage(damage, Def(w).damageType, tower.transform,
+                            GameFoundation.Combat.CombatHitEffects.LightningJumpChance, sourceWeapon: w);
+                    }
                 }
                 line.startColor=line.endColor=new Color(.65f,.55f,1,Mathf.Lerp(.85f,.2f,radius/range));
                 yield return null;
@@ -293,8 +300,7 @@ namespace GameFoundation.MetaProgression
             go.transform.position=new Vector3(Mathf.Round(end.x*32)/32,Mathf.Round((end.y+height*.5f)*32)/32,end.z);
             if(Random.value>.5f)renderer.flipX=true;
             var glow=go.AddComponent<Light2D>();glow.lightType=Light2D.LightType.Point;
-            renderer.sharedMaterial=DamagePalette.MaterialFor(DamageType.Electric) ?? effectMaterial;
-            glow.color=DamagePalette.Electric;glow.intensity=1.5f;glow.pointLightOuterRadius=1.2f;
+            glow.color=new Color(1, .78f, .27f);glow.intensity=1.5f;glow.pointLightOuterRadius=1.2f;
             float duration=Mathf.Max(.3f,Def(w).duration*progression.Multiplier(w,PortalTowerBalance.Effect.Duration));
             int targetVersion=target!=null?target.SpawnVersion:-1;
             float elapsed=0;

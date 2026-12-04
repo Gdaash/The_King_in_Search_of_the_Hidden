@@ -22,6 +22,8 @@ namespace GameFoundation.MetaProgression
         }
 
         [SerializeField] private Transform portal;
+        private Warehouse portalWarehouse;
+        private Transform Doorway => portalWarehouse != null ? portalWarehouse.GetSpawnPointTransform() : portal;
         [SerializeField, Min(0f)] private float departureMinRadius = 0.65f;
         [SerializeField, Min(0.1f)] private float departureMaxRadius = 1.25f;
         [Header("Автоматический выход и улучшения")]
@@ -35,6 +37,7 @@ namespace GameFoundation.MetaProgression
 
         private void Awake()
         {
+            portalWarehouse = portal != null ? portal.GetComponentInParent<Warehouse>() : null;
             RegisterEngineers();
             var crossbowman = ResourceCatalog.Find("Crossbowman");
             var crossbowmanPrefab = Resources.Load<GameObject>("Units/Crossbowman");
@@ -86,7 +89,7 @@ namespace GameFoundation.MetaProgression
         private void Bind(UnitControl control)
         {
             // The controls are kept as optional legacy references so old prefabs remain valid.
-            // Deployment is now automatic and returning happens only through escape or a retreat upgrade.
+            // Deployment is automatic. Warriors return on evacuation or at the expedition's health threshold.
             if (control.summonButton != null) control.summonButton.gameObject.SetActive(false);
             if (control.recallButton != null) control.recallButton.gameObject.SetActive(false);
         }
@@ -146,11 +149,13 @@ namespace GameFoundation.MetaProgression
                 GlobalResourceManager.Instance == null ||
                 !GlobalResourceManager.Instance.TrySpendResource(control.resource, 1)) return;
 
-            var unit = Instantiate(control.prefab, portal.position, Quaternion.identity);
+            var unit = portalWarehouse != null ? portalWarehouse.SpawnTraveller(control.prefab) :
+                Instantiate(control.prefab, portal.position, Quaternion.identity);
             GameAudioController.PlayAt(GameAudioCue.Portal, portal.position, 0.72f, 0.96f, 1.04f, 0.08f);
             unit.name = control.prefab.name;
             control.deployed.Add(unit);
             ConfigureWarrior(unit, control, profile);
+            if (unit.TryGetComponent<WorldMilitaryReturner>(out _)) return;
             Vector2 direction = UnityEngine.Random.insideUnitCircle.normalized;
             if (direction.sqrMagnitude < 0.01f) direction = Vector2.right;
             float maxRadius = Mathf.Max(departureMinRadius, departureMaxRadius);
@@ -168,7 +173,7 @@ namespace GameFoundation.MetaProgression
             MilitaryExperience experience = unit.GetComponent<MilitaryExperience>() ?? unit.AddComponent<MilitaryExperience>();
             experience.Initialize(profile);
             WorldMilitaryLowHealthRetreat retreat = unit.GetComponent<WorldMilitaryLowHealthRetreat>() ?? unit.AddComponent<WorldMilitaryLowHealthRetreat>();
-            retreat.Initialize(this, scientificStats);
+            retreat.Initialize(this);
             WorldMilitaryBaseRegen regeneration = unit.GetComponent<WorldMilitaryBaseRegen>() ?? unit.AddComponent<WorldMilitaryBaseRegen>();
             regeneration.Initialize(portal, scientificStats, baseRecoveryRadius);
             Health health = unit.GetComponent<Health>();
@@ -194,7 +199,7 @@ namespace GameFoundation.MetaProgression
             unit.GetComponent<WorldEngineer>()?.LeaveBallista();
             WorldMilitaryReturner returner = unit.AddComponent<WorldMilitaryReturner>();
             GameAudioController.PlayAt(GameAudioCue.Portal, portal.position, 0.55f, 0.94f, 1.02f, 0.08f);
-            returner.Begin(portal, returnedUnit => CompleteRecall(control, returnedUnit));
+            returner.Begin(Doorway, returnedUnit => CompleteRecall(control, returnedUnit));
             Refresh();
         }
 
@@ -221,7 +226,7 @@ namespace GameFoundation.MetaProgression
             control.deployed.Clear();
         }
 
-        /// <summary>Called by a deployed warrior when an active decree requests a low-health retreat.</summary>
+        /// <summary>Send a wounded deployed warrior back to the portal.</summary>
         public bool RequestLowHealthRetreat(GameObject unit)
         {
             if (unit == null || portal == null || unit.GetComponent<WorldMilitaryReturner>() != null) return false;
@@ -229,7 +234,7 @@ namespace GameFoundation.MetaProgression
             if (control == null) return false;
             unit.GetComponent<WorldEngineer>()?.LeaveBallista();
             WorldMilitaryReturner returner = unit.AddComponent<WorldMilitaryReturner>();
-            returner.Begin(portal, returnedUnit => CompleteRecall(control, returnedUnit));
+            returner.Begin(Doorway, returnedUnit => CompleteRecall(control, returnedUnit));
             Refresh();
             return true;
         }
@@ -250,14 +255,15 @@ namespace GameFoundation.MetaProgression
             {
                 if (unit == null || unit.GetComponent<WorldMilitaryReturner>() != null) continue;
                 unit.GetComponent<WorldEngineer>()?.LeaveBallista();
-            WorldMilitaryReturner returner = unit.AddComponent<WorldMilitaryReturner>();
-                returner.Begin(portal, returnedUnit => CompleteRecall(control, returnedUnit));
+                WorldMilitaryReturner returner = unit.AddComponent<WorldMilitaryReturner>();
+                returner.Begin(Doorway, returnedUnit => CompleteRecall(control, returnedUnit));
             }
         }
 
         private void CompleteRecall(UnitControl control, GameObject unit)
         {
             if (!control.deployed.Remove(unit)) return;
+            if (unit != null && portalWarehouse != null) portalWarehouse.ShowPortalEntry(unit);
             MilitaryExperience experience = unit != null ? unit.GetComponent<MilitaryExperience>() : null;
             experience?.CaptureHealth();
             experience?.ReturnToBase();

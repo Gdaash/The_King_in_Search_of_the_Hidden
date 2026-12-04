@@ -1,5 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Linq;
+using GameFoundation.Base;
 using UnityEngine;
 
 [CreateAssetMenu(menuName = "Game Foundation/Scientific Upgrade Table")]
@@ -26,9 +28,29 @@ public sealed class ScientificUpgradeTable : ScriptableObject
         public ResourceType costResource;
         [Min(0)] public int cost;
         public float effectValue;
+        [NonSerialized] public EquipmentKind equipment;
         public string GroupId => string.IsNullOrEmpty(groupId) ? id : groupId;
     }
 
     public List<Entry> entries = new();
-    public Entry Find(string id) => entries.Find(entry => entry.id == id);
+    public IEnumerable<Entry> Levels => entries.Concat(EquipmentLevels());
+
+    private static IEnumerable<Entry> EquipmentLevels()
+    {
+        foreach (var research in EquipmentUpgrades.LaboratoryResearch)
+        {
+            var item = ResourceCatalog.Find(research.equipment.ToString());
+            if (item == null) continue;
+            string group = "equipment." + research.equipment;
+            for (int i = 0; i < research.prices.Length; i++)
+                yield return new Entry {
+                    id = group + "." + (i + 1), groupId = group, level = i + 1,
+                    equipment = research.equipment, title = item.DisplayName, icon = item.resourceIcon,
+                    costResource = research.resource, cost = research.prices[i], effectValue = research.percentPerLevel
+                };
+        }
+    }
+
+    public Entry Find(string id) => id != null && id.StartsWith("equipment.", StringComparison.Ordinal)
+        ? EquipmentLevels().FirstOrDefault(entry => entry.id == id) : entries.Find(entry => entry.id == id);
 }

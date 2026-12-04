@@ -148,6 +148,42 @@ public class HexMapGenerator : MonoBehaviour
         }
     }
 
+    // Coordinates use the same two basis vectors as the generated rings.
+    public Vector2 TileHalfSize => new Vector2(RingDirections[1].x * 2f / 3f, RingDirections[0].y / 2f) * hexScale;
+
+    public Vector2 NeighborStepTowards(Vector2 direction)
+    {
+        Vector2 best = default;
+        float alignment = float.NegativeInfinity;
+        foreach (var local in RingDirections)
+        {
+            Vector2 step = transform.TransformVector(local * hexScale);
+            float score = Vector2.Dot(step.normalized, direction);
+            if (score <= alignment) continue;
+            best = step;
+            alignment = score;
+        }
+        return best;
+    }
+
+    public bool TryGetTileCenter(Vector2 point, out Vector2 center)
+    {
+        center = default;
+        if (hexScale <= 0) return false;
+        Vector2 local = ((Vector2)transform.InverseTransformPoint(point) - (Vector2)centerPosition) / hexScale;
+        float q = local.x / RingDirections[1].x;
+        float r = (local.y - q * RingDirections[1].y) / RingDirections[0].y;
+        float s = -q - r;
+        int iq = Mathf.RoundToInt(q), ir = Mathf.RoundToInt(r), iz = Mathf.RoundToInt(s);
+        float dq = Mathf.Abs(q - iq), dr = Mathf.Abs(r - ir), ds = Mathf.Abs(s - iz);
+        if (dq > dr && dq > ds) iq = -ir - iz;
+        else if (dr > ds) ir = -iq - iz;
+        int ring = Mathf.Max(Mathf.Abs(iq), Mathf.Max(Mathf.Abs(ir), Mathf.Abs(iq + ir)));
+        if (ring > rings.Count) return false;
+        center = transform.TransformPoint(centerPosition + (RingDirections[1] * iq + RingDirections[0] * ir) * hexScale);
+        return true;
+    }
+
     internal bool ContainsStartingHex(Vector2 point)
     {
         // World can leave the central tile empty so that the portal supplies its artwork.

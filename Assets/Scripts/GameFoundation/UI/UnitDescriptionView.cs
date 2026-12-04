@@ -106,7 +106,9 @@ namespace GameFoundation.UI
         }
         public void Show(UnitDescriptionDefinition unit, MilitaryProfile warrior = null, GameObject deployedUnit = null)
         {
-            definition = unit; profile = warrior; liveUnit = deployedUnit;
+            definition = unit;
+            liveUnit = deployedUnit;
+            profile = warrior ?? (liveUnit != null ? liveUnit.GetComponent<MilitaryExperience>()?.Profile : null);
             CacheSources();
             Refresh();
             if (scroll != null) scroll.verticalNormalizedPosition = 1f;
@@ -135,14 +137,15 @@ namespace GameFoundation.UI
             int stars = profile != null ? MilitaryExperienceService.Stars(profile) :
                 definition.isEnemy ? 0 : RecruitTraining.StartingLevel(definition.resource);
             int enemyLevel = liveUnit != null ? liveUnit.GetComponent<EnemyLevel>()?.Level ?? 1 : AlarmSystem.Instance != null ? AlarmSystem.Instance.EnemyLevel : 1;
-            float multiplier = definition.isEnemy ? EnemyLevel.MultiplierForLevel(enemyLevel) : 1f + stars * .1f;
+            float multiplier = definition.isEnemy ? EnemyLevel.MultiplierForLevel(enemyLevel) * (liveUnit != null ? EnemyLevel.EliteFactor(liveUnit.transform) : 1f) : MilitaryExperienceService.StatMultiplier(stars);
             if (enemyLevelStars != null) { enemyLevelStars.gameObject.SetActive(definition.isEnemy); enemyLevelStars.SetStars(enemyLevel, AlarmSystem.MaximumEnemyLevel); }
             if (title != null) title.text = definition.Title;
             if (role != null) role.text = definition.Role;
             if (description != null)
             {
                 description.text = definition.Description;
-                if (combat != null && combat.weapon != null)
+                if (combat != null && combat.weapon != null && (combat.weapon.damageType != DamageType.Physical ||
+                    combat.weapon.physicalImpact == CombatWeapon.PhysicalImpact.UseDefault))
                     description.text += "\n\n" + GameFoundation.Combat.CombatEffectText.Description(combat.weapon.damageType);
             }
             LayoutDescription();
@@ -257,17 +260,19 @@ namespace GameFoundation.UI
         {
             value = ""; color = normalColor;
             float number = 0f;
+            float damageMultiplier = definition.isEnemy ? multiplier * (AlarmSystem.Instance?.ReinforcementDamageMultiplier ?? 1f) : multiplier;
             switch (entry.stat)
             {
                 case UnitStat.Health:
-                    float max = (combat!=null?combat.HealthBeforeLevel:(healthStats != null ? healthStats.TotalMaxHealth : 100f)) * multiplier;
+                    float max = (combat!=null?combat.HealthFor(profile):(healthStats != null ? healthStats.TotalMaxHealth : 100f)) * multiplier;
+                    if (definition.isEnemy) max *= liveUnit != null ? liveUnit.GetComponent<EnemyLevel>()?.WaveHealthMultiplier ?? 1f : AlarmSystem.Instance?.SpawnHealthMultiplier ?? 1f;
                     float current = liveUnit != null && health != null ? health.CurrentHealth : max * MilitaryExperienceService.HealthPercent(profile);
                     value = N(current) + " / " + N(max);
                     color = current < max * .25f ? criticalColor : current < max ? normalColor : positiveColor;
                     return true;
                 case UnitStat.PhysicalDamage: case UnitStat.FireDamage: case UnitStat.IceDamage: case UnitStat.MagicDamage: case UnitStat.ElectricDamage:
-                    if (combat != null && combat.weapon != null) number = combat.DamageBeforeLevel * multiplier;
-                    else number = (damageStats != null ? damageStats.UnifiedDamage : 0) * multiplier;
+                    if (combat != null && combat.weapon != null) number = combat.DamageFor(profile) * damageMultiplier;
+                    else number = (damageStats != null ? damageStats.UnifiedDamage : 0) * damageMultiplier;
                     value = N(number); break;
                 case UnitStat.AttackRate:
                     // Attacks per second is the reciprocal of the base interval, with the level bonus applied.
@@ -279,7 +284,7 @@ namespace GameFoundation.UI
                     number = (combat != null ? combat.RangeBeforeLevel : ranged != null ? ranged.CurrentAttackRange / MilitaryExperience.Multiplier(ranged) : melee != null ? melee.BaseAttackRange : 0f) * multiplier;
                     value = N(number) + T("distance", GameFoundation.Localization.GameText.Get(" ед.")); break;
                 case UnitStat.MovementSpeed:
-                    float speed = combat!=null?combat.SpeedBeforeLevel:movementStats != null ? movementStats.TotalSpeed : 3f;
+                    float speed = combat!=null?combat.SpeedFor(profile):movementStats != null ? movementStats.TotalSpeed : 3f;
                     float spread = movement != null ? movement.SpeedVariation : 0f;
                     value = (liveUnit != null && movement != null ? N(movement.CombatSpeed) : Range((speed - spread) * multiplier, (speed + spread) * multiplier)) + T("speed_unit", GameFoundation.Localization.GameText.Get(" ед./с")); return true;
                 case UnitStat.DetectionRange:
@@ -289,10 +294,12 @@ namespace GameFoundation.UI
                     return false;
                 case UnitStat.Armor:
                     int rank=definition.isEnemy?(liveUnit!=null?liveUnit.GetComponent<EnemyLevel>()?.Level??1:AlarmSystem.Instance?.EnemyLevel??1):1;
-                    number=combat!=null?combat.ArmorForLevel(rank):0;if(number<=0)return false;value=N(number);break;
+                    number=combat!=null?combat.ArmorFor(profile,rank):0;
+                    if (definition.isEnemy && liveUnit != null) number *= EnemyLevel.EliteFactor(liveUnit.transform);
+                    if(number<=0)return false;value=N(number);break;
                 case UnitStat.Dps:
                     if(combat==null || combat.weapon==null)return false;
-                    number=combat.DamageBeforeLevel*multiplier*combat.weapon.count/Cooldown(multiplier);value=N(number);break;
+                    number=combat.DamageFor(profile)*damageMultiplier*combat.weapon.count/Cooldown(multiplier);value=N(number);break;
                 case UnitStat.Defense:
                     return false;
                 case UnitStat.Regeneration:
@@ -307,9 +314,9 @@ namespace GameFoundation.UI
                     value = number > 0f ? N(number) + T("percent_per_second", GameFoundation.Localization.GameText.Get("% HP/с")) : T("not_researched", GameFoundation.Localization.GameText.Get("Не изучено"));
                     color = number > 0f ? positiveColor : mutedColor; return true;
                 case UnitStat.Retreat:
-                    bool retreat = RoyalDecreeService.IsEnabled(RoyalDecreeService.CautiousWarriors);
-                    value = retreat ? T("retreat_threshold", GameFoundation.Localization.GameText.Get("При HP ≤ 10%")) : T("decree_off", GameFoundation.Localization.GameText.Get("Указ выключен"));
-                    color = retreat ? positiveColor : mutedColor; return true;
+                    int threshold = ExpeditionRetreatSettings.Percent;
+                    value = threshold > 0 ? string.Format(T("retreat_threshold", "При здоровье ≤ {0}%"), threshold) : T("retreat_never", "Никогда");
+                    color = threshold > 0 ? positiveColor : mutedColor; return true;
                 case UnitStat.Food:
                     value = T("food_amount", GameFoundation.Localization.GameText.Get("1 / день")); return definition.food != null;
                 case UnitStat.TargetPriority:
@@ -332,7 +339,7 @@ namespace GameFoundation.UI
         }
 
         private float Cooldown(float multiplier) => Mathf.Max(.05f,
-            (combat!=null?combat.IntervalBeforeLevel:ranged != null ? (ranged.GetStats() != null ? ranged.GetStats().TotalCooldown : 2f) : melee != null ? melee.BaseAttackCooldown : 1.5f) / multiplier);
+            (combat!=null?combat.IntervalFor(profile):ranged != null ? (ranged.GetStats() != null ? ranged.GetStats().TotalCooldown : 2f) : melee != null ? melee.BaseAttackCooldown : 1.5f) / multiplier);
         private static string N(float value) => value.ToString("0.##", CultureInfo.InvariantCulture);
         private static string Range(float low, float high) => Mathf.Approximately(low, high) ? N(low) : N(low) + "–" + N(high);
         private static string T(string suffix, string fallback) => UnitDescriptionText.Get("unit.details." + suffix, fallback);

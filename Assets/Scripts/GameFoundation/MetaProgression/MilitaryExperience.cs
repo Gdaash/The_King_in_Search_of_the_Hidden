@@ -13,6 +13,7 @@ namespace GameFoundation.MetaProgression
         public string type;
         public int experience;
         public float combatSecondsRemainder;
+        public GameFoundation.Base.EquipmentItem weaponItem, armorItem;
         // Kept as a percentage so level bonuses to maximum health remain compatible.
         public float healthPercent = 1f;
     }
@@ -66,6 +67,29 @@ namespace GameFoundation.MetaProgression
             return matching.Take(requiredCount).ToList();
         }
 
+        // Ordinary residents share the Human count. Only residents with training need a personal record.
+        internal static List<MilitaryProfile> TrainedResidents() =>
+            SaveData.profiles.Where(p => p.type == "Human").OrderBy(p => p.experience).ToList();
+
+        internal static void LimitResidents(ResourceType resource, int count)
+        {
+            if (resource?.Id != "Human") return;
+            var trained = TrainedResidents();
+            int excess = trained.Count - Mathf.Max(0, count);
+            if (excess <= 0) return;
+            foreach (var profile in trained.Take(excess)) SaveData.profiles.Remove(profile);
+            Persist();
+        }
+
+        internal static void ChangeRole(MilitaryProfile profile, string role, GameFoundation.Base.EquipmentItem weapon,
+            GameFoundation.Base.EquipmentItem armor)
+        {
+            profile.type = role;
+            profile.weaponItem = weapon;
+            profile.armorItem = armor;
+            Persist();
+        }
+
         public static void Deploy(MilitaryProfile profile) { if (profile != null) deployed.Add(profile.id); }
         public static void Return(MilitaryProfile profile) { if (profile != null) deployed.Remove(profile.id); }
         public static void Remove(MilitaryProfile profile)
@@ -73,12 +97,13 @@ namespace GameFoundation.MetaProgression
             if (profile == null) return;
             deployed.Remove(profile.id); SaveData.profiles.RemoveAll(item => item.id == profile.id); Persist();
         }
-        public static void RemoveStored(ResourceType resource)
+        public static MilitaryProfile RemoveStored(ResourceType resource)
         {
-            if (resource == null) return;
+            if (resource == null) return null;
             MilitaryProfile profile = SaveData.profiles.Where(item => item.type == resource.Id && !deployed.Contains(item.id))
                 .OrderBy(item => item.experience).FirstOrDefault();
             Remove(profile);
+            return profile;
         }
         public static void Award(MilitaryProfile profile, int amount)
         {
@@ -96,11 +121,11 @@ namespace GameFoundation.MetaProgression
             for (int i = 0; i < Mathf.Clamp(level, 0, MaximumRank); i++) experience += ExperienceForNextStar(i);
             return experience;
         }
-        public static MilitaryProfile CreateRecruit(ResourceType resource, int level)
+        public static MilitaryProfile CreateRecruit(ResourceType resource, int level, GameFoundation.Base.EquipmentItem weapon = null, GameFoundation.Base.EquipmentItem armor = null)
         {
             if (resource == null) return null;
             var profile = new MilitaryProfile { id = Guid.NewGuid().ToString("N"), type = resource.Id,
-                experience = ExperienceForLevel(level), healthPercent = 1f };
+                experience = ExperienceForLevel(level), healthPercent = 1f, weaponItem = weapon, armorItem = armor };
             SaveData.profiles.Add(profile); Persist();
             return profile;
         }
@@ -117,6 +142,7 @@ namespace GameFoundation.MetaProgression
             foreach (MilitaryProfile profile in SaveData.profiles) profile.healthPercent = 1f;
             Persist();
         }
+        internal static float StatMultiplier(int rank) => 1f + rank * (GameFoundation.Base.EntityBalance.Progression?.statGrowthPerRank ?? .1f);
         public static int Stars(MilitaryProfile profile) => profile == null ? 0 : Stars(profile.experience);
         public const int VeteranRank = 10;
         public const int MaximumRank = 19;
@@ -154,7 +180,7 @@ namespace GameFoundation.MetaProgression
         private float supportedVisionRange;
         public MilitaryProfile Profile => profile;
         public int Stars => MilitaryExperienceService.Stars(profile);
-        public float StatMultiplier => 1f + Stars * (GameFoundation.Base.EntityBalance.Progression?.statGrowthPerRank ?? .1f);
+        public float StatMultiplier => MilitaryExperienceService.StatMultiplier(Stars);
 
         private void Awake() { health = GetComponent<Health>(); melee = GetComponent<EnemyAI>(); ranged = GetComponent<EnemyAI_Ranged>(); }
         public bool ParticipatingInCombat => profile != null && isActiveAndEnabled &&
@@ -190,6 +216,8 @@ namespace GameFoundation.MetaProgression
         public void Initialize(MilitaryProfile value)
         {
             profile = value;
+            GetComponent<GameFoundation.Combat.Combatant>()?.BindEquipment(value);
+            GetComponent<EnemyMovement>()?.UpdateSpeed();
             returningToPortal = false;
             supportedCombatFrame = -1; supportedVisionRange = 0;
             MilitaryExperienceService.Deploy(profile);
@@ -214,5 +242,9 @@ namespace GameFoundation.MetaProgression
         public void ReturnToBase() { returningToPortal = false; MilitaryExperienceService.Return(profile); }
         public void Die() => MilitaryExperienceService.Remove(profile);
         public static float Multiplier(Component component) => component != null ? component.GetComponent<EnemyLevel>()?.StatMultiplier ?? component.GetComponent<MilitaryExperience>()?.StatMultiplier ?? 1f : 1f;
+        public static float DamageMultiplier(Component component) =>
+            component.TryGetComponent<EnemyLevel>(out var enemy)
+                ? enemy.StatMultiplier * (AlarmSystem.Instance?.ReinforcementDamageMultiplier ?? 1f)
+                : Multiplier(component);
     }
 }

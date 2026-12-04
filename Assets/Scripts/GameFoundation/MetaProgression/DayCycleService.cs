@@ -348,7 +348,13 @@ namespace GameFoundation.MetaProgression
                     population[j] = (entry.Type, entry.Count - 1);
                     if (entry.Type.isMilitaryUnit)
                     {
-                        MilitaryExperienceService.RemoveStored(entry.Type);
+                        var lost = MilitaryExperienceService.RemoveStored(entry.Type);
+                        if (lost?.weaponItem?.Valid == true)
+                        {
+                            resources.AddResource(Find(lost.weaponItem.type), 1, lost.weaponItem);
+                            if (lost.armorItem?.Valid == true) resources.AddResource(Find(lost.armorItem.type), 1, lost.armorItem);
+                            break;
+                        }
                         var recruitment = GameFoundation.Base.EntityBalance.Recruitment(entry.Type);
                         if (recruitment != null)
                         {

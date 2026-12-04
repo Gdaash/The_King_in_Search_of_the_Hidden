@@ -62,7 +62,7 @@ public class EnemyAI_Ranged : MonoBehaviour, IEnemyAI
     public Vector3 AssignedHomePoint => _assignedHomePoint;
     public float CooldownVariation => cooldownVariation;
     [SerializeField, Min(0), InspectorName("Обнаружение: запас сверх дальности атаки")] private float detectionMargin = .3f;
-    public float DetectionRange => CurrentAttackRange + detectionMargin;
+    public float DetectionRange => CurrentAttackRange + detectionMargin * EnemyLevel.EliteFactor(this);
     public bool HasVisibleCombatTarget => _target != null && _target.CompareTag("Enemy1") &&
         CombatTargetRegistry.IsAlive(_target) && ((Vector2)(_target.position - transform.position)).sqrMagnitude <= DetectionRange * DetectionRange;
 

@@ -175,8 +175,8 @@ public class EnemyVisuals_Ranged : MonoBehaviour
                 if (stats != null)
                 {
                     var combat=GetComponent<Combatant>();
-                    if(combat!=null && combat.weapon!=null)p.SetupHit(worldDir,ai.GetTargetTag(),combat.Damage,combat.weapon.damageType,transform, mode:combat.weapon.targetMode);
-                    else p.Setup(worldDir, ai.GetTargetTag(), stats.damageSettings, transform, MilitaryExperience.Multiplier(this));
+                    if(combat!=null && combat.weapon!=null)p.SetupHit(worldDir,ai.GetTargetTag(),combat.Damage,combat.weapon.damageType,transform, mode:combat.weapon.targetMode, firingWeapon:combat.weapon);
+                    else p.Setup(worldDir, ai.GetTargetTag(), stats.damageSettings, transform, MilitaryExperience.DamageMultiplier(this));
                 }
                 else
                 {

@@ -20,6 +20,7 @@ namespace GameFoundation.Base
         public Text researchLabel;
         private LaboratoryUpgradeRow[] rows;
         private LaboratoryUpgradeRow selected;
+        private ILookup<string, ScientificUpgradeTable.Entry> available;
         private LocalizationService language;
 
         private void OnEnable()
@@ -50,8 +51,12 @@ namespace GameFoundation.Base
             if (portalProgression != null) { RefreshPortal(); return; }
             if (stats == null || stats.UpgradeTable == null || content == null) return;
             rows ??= content.GetComponentsInChildren<LaboratoryUpgradeRow>(true);
-            var groups = stats.UpgradeTable.entries.Where(e => e != null && e.IsAvailable).GroupBy(e => e.GroupId).ToArray();
-            foreach (var row in rows) row.gameObject.SetActive(groups.Any(g => g.Key == row.groupId));
+            available = stats.UpgradeTable.Levels.Where(e => e != null && e.IsAvailable).ToLookup(e => e.GroupId);
+            var groups = available.OrderBy(g => g.First().equipment == EquipmentKind.None)
+                .ThenBy(g => g.Min(e => e.requiredPurchases))
+                .ThenBy(g => g.First().equipment == EquipmentKind.None ? g.Key : "", System.StringComparer.Ordinal);
+            foreach (var row in rows) row.gameObject.SetActive(available.Contains(row.groupId));
+            int index = 0;
             foreach (var group in groups)
             {
                 var row = rows.FirstOrDefault(r => r.groupId == group.Key);
@@ -64,16 +69,13 @@ namespace GameFoundation.Base
                 }
                 if (row == null) continue;
                 var levels = group.OrderBy(e => e.level).ToArray();
-                var next = levels.FirstOrDefault(e => !stats.HasUpgrade(e.id)) ?? levels.Last();
+                var next = levels.FirstOrDefault(e => !stats.HasUpgrade(e)) ?? levels.Last();
                 row.gameObject.SetActive(true);
-                row.Bind(this);
-                row.Refresh(next, levels.Count(e => stats.HasUpgrade(e.id)), levels.Length, stats);
-            }
-            int index = 0;
-            foreach (var row in rows.Where(r => r.gameObject.activeSelf && r.Entry != null)
-                         .OrderBy(r => stats.UpgradeTable.entries.Where(e => e.GroupId == r.groupId).OrderBy(e => e.level).First().requiredPurchases).ThenBy(r => r.groupId, System.StringComparer.Ordinal))
                 row.transform.SetSiblingIndex(index++);
-            totalLabel.text = Tr("laboratory.total", GameFoundation.Localization.GameText.Get("Изучено улучшений")) + ": " + stats.PurchasedUpgradeCount + " / " + stats.UpgradeTable.entries.Count(e => e.IsAvailable);
+                row.Bind(this);
+                row.Refresh(next, levels.Count(stats.HasUpgrade), levels.Length, stats);
+            }
+            totalLabel.text = Tr("laboratory.total", GameFoundation.Localization.GameText.Get("Изучено улучшений")) + ": " + stats.PurchasedUpgradeCount + " / " + available.Sum(group => group.Count());
             if (selected == null || !selected.gameObject.activeSelf)
                 selected = rows.Where(r => r.gameObject.activeSelf).OrderBy(r => r.transform.GetSiblingIndex()).FirstOrDefault();
             if (selected != null) Select(selected);
@@ -84,32 +86,45 @@ namespace GameFoundation.Base
                 detailPrice.SetActive(false); detailIcon.enabled = false;
             }
         }
-        public string Title(ScientificUpgradeTable.Entry entry) => portalProgression != null ? entry.title :
+        public string Title(ScientificUpgradeTable.Entry entry) => portalProgression != null || entry.equipment != EquipmentKind.None ? entry.title :
             Tr("laboratory.group." + entry.GroupId, string.IsNullOrEmpty(entry.groupTitle) ? entry.title : entry.groupTitle);
         public void Select(LaboratoryUpgradeRow row)
         {
             if (row.Entry == null) return;
             selected = row;
-            foreach (var item in rows) item.SetSelected(item == row);
+            foreach (var item in rows)
+                if (item.gameObject.activeSelf && item.Entry != null) item.SetSelected(item == row);
             if (portalProgression != null) { SelectPortal(row); RefreshResearch(row); return; }
             var entry = row.Entry;
-            var levels = stats.UpgradeTable.entries.Where(e => e.GroupId == entry.GroupId && e.IsAvailable).ToArray();
+            var levels = available[entry.GroupId];
             detailTitle.text = Title(entry);
-            detailLevel.text = Tr("laboratory.learned_levels", GameFoundation.Localization.GameText.Get("Изучено уровней")) + ": " + levels.Count(e => stats.HasUpgrade(e.id)) + " / " + levels.Length;
-            detailDescription.text = Tr("skill." + entry.id + ".description", entry.description);
+            detailLevel.text = Tr("laboratory.learned_levels", GameFoundation.Localization.GameText.Get("Изучено уровней")) + ": " + levels.Count(stats.HasUpgrade) + " / " + levels.Count();
+            bool equipment = entry.equipment != EquipmentKind.None;
+            detailDescription.text = equipment ? EquipmentDescription(entry, row.IsComplete) : Tr("skill." + entry.id + ".description", entry.description);
             ResourceIconSizing.Apply(detailIcon, entry.icon);
             detailIcon.enabled = entry.icon != null;
-            detailRequirement.text = Tr("laboratory.requirement", GameFoundation.Localization.GameText.Get("Нужно изучить улучшений")) + ": " + entry.requiredPurchases +
+            detailRequirement.text = equipment ? "" : Tr("laboratory.requirement", GameFoundation.Localization.GameText.Get("Нужно изучить улучшений")) + ": " + entry.requiredPurchases +
                 "\n" + Tr("laboratory.already", GameFoundation.Localization.GameText.Get("Уже изучено")) + ": " + stats.PurchasedUpgradeCount;
             detailPrice.SetActive(true);
             ResourceIconSizing.Apply(detailCostIcon, entry.costResource != null ? entry.costResource.resourceIcon : null);
             detailCost.text = entry.cost.ToString();
             detailStatus.text = row.IsComplete ? Tr("laboratory.maximum", GameFoundation.Localization.GameText.Get("Все уровни этого улучшения изучены")) :
                 !stats.IsUpgradeUnlocked(entry) ? Tr("laboratory.unlock_hint", GameFoundation.Localization.GameText.Get("Изучайте другие улучшения, чтобы открыть этот уровень")) :
-                stats.CanPurchaseUpgrade(entry) ? Tr("laboratory.buy_hint", GameFoundation.Localization.GameText.Get("Нажмите кнопку исследования, чтобы изучить улучшение")) :
+                row.CanPurchase ? string.Empty :
                 Tr("laboratory.no_resources", GameFoundation.Localization.GameText.Get("Не хватает ресурсов"));
             detailStatus.color = row.statusLabel.color;
             RefreshResearch(row);
+        }
+        private static string EquipmentDescription(ScientificUpgradeTable.Entry entry, bool complete)
+        {
+            string stat = entry.equipment switch
+            {
+                EquipmentKind.Cart => Tr("laboratory.equipment.speed", "Скорость телег"),
+                EquipmentKind.LeatherArmor or EquipmentKind.IronArmor => Tr("laboratory.equipment.health", "Дополнительное здоровье от доспехов"),
+                _ => Tr("laboratory.equipment.damage", "Урон этого оружия")
+            };
+            int current = EquipmentUpgrades.Level(entry.equipment) * (int)entry.effectValue;
+            return stat + "\n+" + current + "%" + (complete ? "" : " → +" + (current + (int)entry.effectValue) + "%");
         }
         private void ResearchSelected()
         {

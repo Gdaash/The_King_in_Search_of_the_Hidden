@@ -26,6 +26,7 @@ namespace GameFoundation.Quests
         private bool temporaryConversation;
         private int line;
         private bool presenting;
+        internal bool Busy => current != null || presenting;
         private GameObject presentationOverlay;
         private QuestPanel presentationDestination;
         private Coroutine rewardPresentation;

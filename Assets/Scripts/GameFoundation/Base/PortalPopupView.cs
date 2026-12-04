@@ -19,6 +19,8 @@ namespace GameFoundation.Base
         }
         public PortalLocationRow[] locations;
         public Button closeButton, travelButton;
+        [SerializeField] private GameFoundation.Tutorials.TutorialStep departHint;
+        internal void CompleteDepartureHint() => departHint?.Complete();
         public Text portalLevel, title, description, status, travelLabel;
         public Image[] dangerSkulls;
         public ResourceRow[] resourceRows;
@@ -64,10 +66,12 @@ namespace GameFoundation.Base
             GameFoundation.Quests.QuestTutorialArrow.Attach(travelButton, () => reconOverlay == null &&
                 travelButton.IsInteractable() && !(CraftLesson && Selected?.LocationId != LessonLocation && !GameFoundation.Quests.RequiredTutorialProgress.PreparingForRuins) && !(GuidedReconnaissance && Reconnaissance.Level > 0 && !HasLessonTarget(confirmedTargets)) &&
                 (GameFoundation.Quests.RequiredTutorialProgress.MilitarySortie || GameFoundation.Quests.RequiredTutorialProgress.TowerSortie ||
-                 GameFoundation.Quests.StartingExpeditionQuests.Active("first_expedition_supplies") ||
                  GameFoundation.Quests.StartingExpeditionQuests.Active("smithy_materials") ||
                  GameFoundation.Quests.StartingExpeditionQuests.Active("first_reconnaissance") ||
                  GameFoundation.Quests.RequiredTutorialProgress.CraftPractice), pointFromLeft: true);
+            GameFoundation.Quests.QuestTutorialArrow.AttachHint(travelButton, departHint, () =>
+                travelButton.IsInteractable() && reconOverlay == null && aidOverlay == null &&
+                !ResidentAdmissionWarning.IsOpen && PopupMotion.IsTopWindow(gameObject), (RectTransform)closeButton.transform.parent);
             foreach (var row in locations) if (row != null) row.Bind(this);
             BuildingUpgradeService.Changed += Refresh;
             WeaponRingDiagram.SectorUpgradesChanged += Refresh;
@@ -214,6 +218,7 @@ namespace GameFoundation.Base
             var site = service.Portals.FirstOrDefault(s => s.locationId == Selected.LocationId);
             if (service.Enter(site))
             {
+                CompleteDepartureHint();
                 Reconnaissance.Prepare(targets);
                 CloseReconnaissance(false);
                 router.EnterRun();
